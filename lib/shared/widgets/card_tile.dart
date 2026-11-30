@@ -116,7 +116,8 @@ class RarityMarkerSetting extends Notifier<RarityMarker> {
 
 /// Width over height of a card: Yu-Gi-Oh! cards are 59 × 86 mm, MtG and
 /// One Piece ones 63 × 88 mm.
-double cardAspectRatio(CardData card) => card.passcode != null ? 59 / 86 : 63 / 88;
+double cardAspectRatio(CardData card) =>
+    card.passcode != null || card.id.startsWith('YGO-') ? 59 / 86 : 63 / 88;
 
 /// Width over height of [game]'s cards (see [cardAspectRatio]).
 double gameCardAspect(Game game) => game == Game.ygo ? 59 / 86 : 63 / 88;

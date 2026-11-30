@@ -928,6 +928,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get editCard => 'Modifier la carte';
 
   @override
+  String get newCustomCard => 'Nouvelle carte personnalisée';
+
+  @override
+  String get cardName => 'Nom de la carte';
+
+  @override
   String get editCardHint =>
       'Changez n\'importe quel champ pour ce pool ; l\'original reste et revient à la demande.';
 

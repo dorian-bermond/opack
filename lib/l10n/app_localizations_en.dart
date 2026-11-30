@@ -923,6 +923,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editCard => 'Edit the card';
 
   @override
+  String get newCustomCard => 'New custom card';
+
+  @override
+  String get cardName => 'Card name';
+
+  @override
   String get editCardHint =>
       'Change any field for this pool; the original stays and comes back on demand.';
 

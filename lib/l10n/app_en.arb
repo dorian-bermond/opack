@@ -379,6 +379,8 @@
   "tabBooster": "Booster",
   "tabTransfer": "Import / export",
   "editCard": "Edit the card",
+  "newCustomCard": "New custom card",
+  "cardName": "Card name",
   "editCardHint": "Change any field for this pool; the original stays and comes back on demand.",
   "customField": "Custom",
   "revertField": "Back to the original: {value}",

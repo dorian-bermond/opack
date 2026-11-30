@@ -320,6 +320,8 @@
   "tabBooster": "Booster",
   "tabTransfer": "Import / export",
   "editCard": "Modifier la carte",
+  "newCustomCard": "Nouvelle carte personnalisée",
+  "cardName": "Nom de la carte",
   "editCardHint": "Changez n'importe quel champ pour ce pool ; l'original reste et revient à la demande.",
   "customField": "Personnalisé",
   "revertField": "Revenir à l'original : {value}",

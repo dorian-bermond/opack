@@ -1622,6 +1622,18 @@ abstract class AppLocalizations {
   /// **'Edit the card'**
   String get editCard;
 
+  /// No description provided for @newCustomCard.
+  ///
+  /// In en, this message translates to:
+  /// **'New custom card'**
+  String get newCustomCard;
+
+  /// No description provided for @cardName.
+  ///
+  /// In en, this message translates to:
+  /// **'Card name'**
+  String get cardName;
+
   /// No description provided for @editCardHint.
   ///
   /// In en, this message translates to:

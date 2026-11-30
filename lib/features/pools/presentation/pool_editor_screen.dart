@@ -25,6 +25,7 @@ import '../data/pool_repository.dart';
 import '../domain/play_pool.dart';
 import '../domain/pool.dart';
 import 'marquee_selection.dart';
+import 'card_edit_sheet.dart';
 import 'pool_actions.dart';
 import 'pool_loader.dart';
 import 'pool_widgets.dart';
@@ -200,7 +201,34 @@ class _PoolEditorState extends ConsumerState<_PoolEditor> {
     });
   }
 
-    /// Adds one found card as a picked card, with its details; it joins the
+    /// Makes a card of the user's own, from its name: a picked card with
+  /// nothing but that name, opened in the editor to fill in.
+  Future<void> _newCustomCard() async {
+    final l10n = AppLocalizations.of(context);
+    final name = await askName(context, l10n.newCustomCard, label: l10n.cardName);
+    if (name == null || name.trim().isEmpty || !mounted) return;
+    final pool = _pool;
+    final taken = {for (final e in widget.pool.entries) e.card.id};
+    final prefix = '${pool.game.name.toUpperCase()}-CUSTOM-';
+    var n = 1;
+    while (taken.contains('$prefix$n')) {
+      n++;
+    }
+    final card = CardData(id: '$prefix$n', names: {'en': name.trim()}, rarity: Rarity.common);
+    final picked = pool.sources.whereType<CardsSource>().firstOrNull ?? const CardsSource([]);
+    final rest = [for (final source in pool.sources) if (source is! CardsSource) source];
+    _save(pool.copyWith(sources: rest).withSource(
+      picked.plus([card]),
+      cards: [card],
+      existing: widget.pool.entries.map((e) => e.card),
+    ));
+    // Opened once the pool shows it.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    await editCardFields(context, play: widget.pool, card: card);
+  }
+
+  /// Adds one found card as a picked card, with its details; it joins the
   /// rarity tags so it gets dealt.
   Future<void> _addFound(FoundCard found) async {
     final pool = _pool;
@@ -881,6 +909,12 @@ class _PoolEditorState extends ConsumerState<_PoolEditor> {
       appBar: AppBar(
         title: InkWell(onTap: _rename, child: Text(pool.name)),
         actions: [
+          IconButton(
+            key: const Key('newCustomCard'),
+            tooltip: l10n.newCustomCard,
+            icon: const Icon(Icons.add_card_outlined),
+            onPressed: _newCustomCard,
+          ),
           IconButton(
             key: const Key('copiesButton'),
             tooltip: l10n.poolCopies,
