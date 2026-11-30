@@ -491,7 +491,8 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
         else if (!(split && (key == ygoSetKey || key == ygoCodeKey)) &&
             _controllers.containsKey(key) &&
             !_isDerived(key) &&
-            !hiddenFields.contains(key))
+            !hiddenFields.contains(key) &&
+            _applies(key))
           key,
     ];
     final picked = await showPrefillDialog(
@@ -565,6 +566,24 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
   /// The fields told from the subtypes rather than edited; the tribe (or a
   /// spell's kind) is a field of its own.
   bool _isDerived(String key) => _game == Game.ygo && derivedFields.contains(key) && key != 'race';
+
+  /// Whether [key] applies to the card as it reads now: a spell or a trap
+  /// has no attribute, level, stats nor subtypes; a link monster has a
+  /// link rating and markers instead of a level; a scale is a pendulum's.
+  bool _applies(String key) {
+    if (_game != Game.ygo) return true;
+    final monster = _ygoMonster;
+    final picked = _controllers.containsKey(ygoSubtypesKey) ? _picked(ygoSubtypesKey) : const <String>[];
+    return switch (key) {
+      'attribute' || 'level' || 'atk' || 'def' || 'linkRating' || 'linkMarkers' || 'scale' || ygoSubtypesKey
+          when !monster =>
+        false,
+      'linkRating' || 'linkMarkers' => picked.contains('Link'),
+      'level' || 'def' => !picked.contains('Link'),
+      'scale' => picked.contains('Pendulum'),
+      _ => true,
+    };
+  }
 
   /// The type line the card reads with, from the fields as they are.
   /// The Yu-Gi-Oh! details as the fields make them now, to draw the card
@@ -1149,6 +1168,8 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
                       // The names of other languages than the data one are not edited.
                       if (key.startsWith('${cardFieldPrefix}name') && key != _nameKey)
                         const SizedBox.shrink()
+                      else if (!_applies(key))
+                        const SizedBox.shrink()
                       else if (key == ygoSetKey && _controllers.containsKey(ygoCodeKey))
                         // The set code as one line: its set, a dash, its number.
                         row(
@@ -1168,7 +1189,7 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
                         const SizedBox.shrink()
                       else if (_isMultiChoice(key))
                         row(key, multiChoiceField(key))
-                      else if (key == 'atk' && _keys.contains('def'))
+                      else if (key == 'atk' && _keys.contains('def') && _applies('def'))
                         Padding(
                           key: const Key('statsRow'),
                           padding: const EdgeInsets.symmetric(vertical: 4),

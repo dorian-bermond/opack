@@ -163,6 +163,12 @@ void main() {
     expect(find.text('Set code'), findsOneWidget);
     expect(find.text('Set'), findsNothing);
     expect(find.byKey(const ValueKey('field-setName')), findsNothing);
+    // What does not apply is not shown: no link rating, markers nor scale
+    // on an effect monster; once a Link, its rating instead of a level.
+    for (final key in ['linkRating', 'linkMarkers', 'scale']) {
+      expect(find.byKey(ValueKey('field-$key')), findsNothing, reason: key);
+    }
+    expect(find.byKey(const ValueKey('field-level')), findsOneWidget);
     expect(find.byKey(const ValueKey('field-setCode')), findsNothing, reason: 'edited as its two parts');
     // A click on either part of the drawn print code sends the focus there,
     // and what is typed is printed.
@@ -296,6 +302,32 @@ void main() {
     await tester.tap(find.widgetWithText(ListTile, 'Tuner'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('pick-$ygoSubtypesKey-Tuner')), findsOneWidget);
+
+    // A Link monster: its rating and markers appear, its level and DEF go.
+    await tester.enterText(field, 'Lin');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Link'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('field-linkRating')), findsOneWidget);
+    expect(find.byKey(const ValueKey('field-linkMarkers')), findsOneWidget);
+    expect(find.byKey(const ValueKey('field-level')), findsNothing);
+    expect(find.byKey(const ValueKey('field-def')), findsNothing);
+    expect(find.byKey(const ValueKey('field-atk')), findsOneWidget);
+    await remove('Link');
+    expect(find.byKey(const ValueKey('field-level')), findsOneWidget);
+    // A spell: no attribute, level, stats nor subtypes.
+    await tester.tap(find.byKey(const ValueKey('field-supertype')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('choice-supertype-Spell')));
+    await tester.pumpAndSettle();
+    for (final key in ['attribute', 'level', 'atk', 'def', ygoSubtypesKey]) {
+      expect(find.byKey(ValueKey('field-$key')), findsNothing, reason: key);
+    }
+    await tester.tap(find.byKey(const ValueKey('field-supertype')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('choice-supertype-Monster')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('field-atk')), findsOneWidget);
 
     // Fields and values carry their icons: the attribute its own, in color.
     // (the attribute was changed to FIRE on the card above)
