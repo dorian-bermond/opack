@@ -86,9 +86,11 @@ void main() {
     );
     for (final marker in ['top', 'bottom-left', 'bottom-right']) {
       expect(find.byKey(ValueKey('ygoArrow-$marker-true')), findsOneWidget);
+      expect(find.byKey(ValueKey('ygoArrowLit-$marker')), findsOneWidget, reason: 'lit red over the dark arrow');
     }
     for (final marker in ['bottom', 'left', 'right', 'top-left', 'top-right']) {
       expect(find.byKey(ValueKey('ygoArrow-$marker-false')), findsOneWidget);
+      expect(find.byKey(ValueKey('ygoArrowLit-$marker')), findsNothing);
     }
     expect(find.byKey(const Key('ygoLink')), findsOneWidget);
     expect(find.text('3'), findsOneWidget);

@@ -714,9 +714,10 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
                     : IconButton.filledTonal(
                         key: ValueKey('marker-$marker'),
                         isSelected: markers.contains(marker),
-                        selectedIcon: Icon(icon, color: theme.colorScheme.onPrimary),
+                        selectedIcon: Icon(icon, color: Colors.white),
+                        // Lit red, as the arrow is on the card.
                         style: IconButton.styleFrom(
-                          backgroundColor: markers.contains(marker) ? theme.colorScheme.primary : null,
+                          backgroundColor: markers.contains(marker) ? const Color(0xFFD9321C) : null,
                         ),
                         icon: Icon(icon),
                         onPressed: () {

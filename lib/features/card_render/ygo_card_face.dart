@@ -261,9 +261,15 @@ class YgoCardFace extends StatelessWidget {
                   child: _PartButton(
                     key: ValueKey('ygoMarker-$marker'),
                     onTap: switch (onMarker) { null => null, final on => () => on(markerName(marker)) },
-                    child: Image.asset(
-                      '$_assets/link-$marker-${markers.contains(marker) ? 'active' : 'inactive'}.png',
-                      fit: BoxFit.fill,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Image.asset('$_assets/link-$marker-inactive.png', fit: BoxFit.fill),
+                        // The template draws no lit arrow: the dark one is
+                        // lit here, red as printed.
+                        if (markers.contains(marker))
+                          CustomPaint(key: ValueKey('ygoArrowLit-$marker'), painter: _LitArrow(marker)),
+                      ],
                     ),
                   ),
                 ),
@@ -404,6 +410,54 @@ class YgoCardFace extends StatelessWidget {
 
   static TextStyle _smallStyle(Color color) =>
       TextStyle(fontFamily: 'YgoSmall', fontSize: 37, color: color, height: 1, letterSpacing: 1.5);
+}
+
+/// A link arrow lit: a red triangle over the dark one, the frame around
+/// it left showing, pointing as the arrow does.
+class _LitArrow extends CustomPainter {
+  const _LitArrow(this.marker);
+
+  final String marker;
+
+  /// The dark triangle of each arrow, in its box's units.
+  static const _shapes = <String, List<Offset>>{
+    'top': [Offset(0, 1), Offset(0.5, 0), Offset(1, 1)],
+    'bottom': [Offset(0, 0), Offset(1, 0), Offset(0.5, 1)],
+    'left': [Offset(1, 0), Offset(1, 1), Offset(0, 0.5)],
+    'right': [Offset(0, 0), Offset(1, 0.5), Offset(0, 1)],
+    'top-left': [Offset(0, 0), Offset(1, 0), Offset(0, 1)],
+    'top-right': [Offset(0, 0), Offset(1, 0), Offset(1, 1)],
+    'bottom-left': [Offset(0, 0), Offset(0, 1), Offset(1, 1)],
+    'bottom-right': [Offset(1, 0), Offset(1, 1), Offset(0, 1)],
+  };
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final shape = _shapes[marker];
+    if (shape == null) return;
+    // Drawn a little inside the dark triangle, its frame kept.
+    final points = [for (final p in shape) Offset(p.dx * size.width, p.dy * size.height)];
+    final center = points.reduce((a, b) => a + b) / points.length.toDouble();
+    final inset = [for (final p in points) center + (p - center) * 0.78];
+    final path = Path()..addPolygon(inset, true);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..shader = RadialGradient(
+          colors: const [Color(0xFFFF7A4D), Color(0xFFD9321C)],
+        ).createShader(Rect.fromCircle(center: center, radius: size.longestSide / 2)),
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = size.shortestSide * 0.06
+        ..color = const Color(0xFFFFB199),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_LitArrow old) => old.marker != marker;
 }
 
 /// A part of the card that can be clicked: outlined while the pointer is
