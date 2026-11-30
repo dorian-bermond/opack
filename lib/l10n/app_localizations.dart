@@ -2204,6 +2204,24 @@ abstract class AppLocalizations {
   /// **'Quality'**
   String get tierlistQuality;
 
+  /// No description provided for @wheel.
+  ///
+  /// In en, this message translates to:
+  /// **'Wheel'**
+  String get wheel;
+
+  /// No description provided for @wheelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Press and hold the middle of a card, move to a value, release. The middle takes the value away.'**
+  String get wheelHint;
+
+  /// No description provided for @wheelNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get wheelNone;
+
   /// No description provided for @tierlistGroup.
   ///
   /// In en, this message translates to:

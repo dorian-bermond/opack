@@ -1257,6 +1257,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tierlistQuality => 'Quality';
 
   @override
+  String get wheel => 'Wheel';
+
+  @override
+  String get wheelHint =>
+      'Press and hold the middle of a card, move to a value, release. The middle takes the value away.';
+
+  @override
+  String get wheelNone => 'None';
+
+  @override
   String get tierlistGroup => 'Cards';
 
   @override

@@ -12,6 +12,7 @@ import '../features/pools/presentation/pool_details_screen.dart';
 import '../features/pools/presentation/pool_editor_screen.dart';
 import '../features/pools/presentation/pool_formats_screen.dart';
 import '../features/pools/presentation/pools_screen.dart';
+import '../features/pools/presentation/tag_wheel_screen.dart';
 import '../features/pools/presentation/tierlist_screen.dart';
 import '../shared/widgets/settings_screen.dart';
 import '../features/sealed/presentation/sealed_screen.dart';
@@ -97,6 +98,10 @@ final router = GoRouter(
             GoRoute(
               path: 'pool/:pool/room',
               builder: (context, state) => RoomScreen(poolId: _pool(state)),
+            ),
+            GoRoute(
+              path: 'pool/:pool/wheel',
+              builder: (context, state) => TagWheelScreen(poolId: _pool(state), quality: state.uri.queryParameters['quality']),
             ),
             GoRoute(
               path: 'pool/:pool/copies',

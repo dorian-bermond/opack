@@ -893,6 +893,12 @@ class _PoolEditorState extends ConsumerState<_PoolEditor> {
             onPressed: () => context.push(poolModePath(pool.game, pool.id, 'tierlist')),
           ),
           IconButton(
+            key: const Key('wheelButton'),
+            tooltip: l10n.wheel,
+            icon: const Icon(Icons.donut_large_outlined),
+            onPressed: () => context.push(poolModePath(pool.game, pool.id, 'wheel')),
+          ),
+          IconButton(
             key: const Key('basketsToggle'),
             tooltip: l10n.tagBaskets,
             isSelected: _baskets,

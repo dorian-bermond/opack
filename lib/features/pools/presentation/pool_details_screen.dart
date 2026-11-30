@@ -59,6 +59,11 @@ class _PoolDetails extends ConsumerWidget {
             onPressed: () => context.push(poolModePath(saved.game, saved.id, 'tierlist')),
           ),
           IconButton(
+            tooltip: l10n.wheel,
+            icon: const Icon(Icons.donut_large_outlined),
+            onPressed: () => context.push(poolModePath(saved.game, saved.id, 'wheel')),
+          ),
+          IconButton(
             tooltip: l10n.editPool,
             icon: const Icon(Icons.edit_note),
             onPressed: () => context.push(poolModePath(saved.game, saved.id, 'edit')),

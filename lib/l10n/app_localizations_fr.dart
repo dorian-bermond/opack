@@ -1264,6 +1264,16 @@ class AppLocalizationsFr extends AppLocalizations {
   String get tierlistQuality => 'Qualité';
 
   @override
+  String get wheel => 'Roue';
+
+  @override
+  String get wheelHint =>
+      'Maintenez le milieu d\'une carte, glissez vers une valeur, relâchez. Le milieu retire la valeur.';
+
+  @override
+  String get wheelNone => 'Aucune';
+
+  @override
   String get tierlistGroup => 'Cartes';
 
   @override
