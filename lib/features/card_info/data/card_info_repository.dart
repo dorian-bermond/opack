@@ -5,7 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
+import '../../card_text/data/card_text_repository.dart';
+import '../../card_text/domain/card_text.dart';
 import '../../catalog/domain/models.dart';
+import '../../pools/domain/ygo_localize.dart';
 import '../domain/card_info.dart';
 import 'dotgg_one_piece.dart';
 
@@ -216,6 +219,7 @@ class PoolCardInfo extends AsyncNotifier<CardInfoState> {
     state = AsyncData(current.copyWith(fetching: true, failed: false));
     try {
       final fetched = await fetcher.fetch(game, missing, language: language);
+      if (game == Game.ygo) await _localize(fetched, missing, language);
       final infos = {...current.infos, ...fetched};
       await ref.read(cardInfoStoreProvider).save(poolId, infos);
       state = AsyncData(CardInfoState(infos: infos));
@@ -230,6 +234,37 @@ class PoolCardInfo extends AsyncNotifier<CardInfoState> {
     final merged = {...current.infos, ...infos};
     await ref.read(cardInfoStoreProvider).save(poolId, merged);
     state = AsyncData(current.copyWith(infos: merged));
+  }
+
+  /// Gives the [fetched] details of [cards] the wording the app carries
+  /// in [language] where YGOPRODeck had none (the English one, or no
+  /// card at all): what the texts know of the card is used first.
+  Future<void> _localize(Map<String, CardInfo> fetched, List<CardData> cards, String language) async {
+    final Map<String, CardTexts> texts;
+    try {
+      texts = await ref.read(cardTextsProvider.future);
+    } on Object {
+      return;
+    }
+    final prefs = ref.read(textPreferencesProvider);
+    for (final card in cards) {
+      final passcode = card.passcode;
+      if (passcode == null) continue;
+      final versions = texts[textKey(passcode)]?[language];
+      if (versions == null || versions.isEmpty) continue;
+      final version = versions[chooseVersion(
+        versions,
+        printCode: card.id,
+        mode: prefs.mode,
+        override: prefs.overrideFor(passcode, language),
+      )];
+      final info = fetched[card.id];
+      if (info is YgoCardInfo) {
+        if (language != 'en' && version.text.isNotEmpty) fetched[card.id] = ygoInfoWithText(info, version.text);
+      } else if (info == null) {
+        fetched[card.id] = ygoInfoFromText(version, language: language, name: card.nameFor('en'));
+      }
+    }
   }
 
   /// Forgets every detail (to download again, e.g. in another language).

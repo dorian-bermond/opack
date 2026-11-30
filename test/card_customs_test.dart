@@ -6,6 +6,8 @@ import 'package:opack/features/catalog/domain/models.dart';
 import 'package:opack/features/pools/domain/card_customs.dart';
 import 'package:opack/features/pools/domain/play_pool.dart';
 import 'package:opack/features/pools/domain/pool.dart';
+import 'package:opack/features/pools/domain/ygo_localize.dart';
+import 'package:opack/features/card_text/domain/card_text.dart';
 
 void main() {
   const card = CardData(id: 'X-1', names: {'en': 'Alpha', 'fr': 'Alpha'}, rarity: Rarity.rare, passcode: '1');
@@ -163,5 +165,36 @@ void main() {
     expect(parseFieldText('X000', 2500), 'X000', reason: 'kept as typed where a number was');
     final number = customizeInfo(unknown, {'atk': parseFieldText('3000', '?')})! as YgoCardInfo;
     expect((number.atk, number.atkLabel), (3000, '3000'));
+  });
+  test('details take the wording the app carries, or are made from it', () {
+    final fetched = YgoCardInfo.fromYgoprodeck(const {
+      'name': 'Pumpking', 'type': 'Effect Monster', 'frameType': 'effect', 'race': 'Zombie', 'attribute': 'DARK',
+      'level': 6, 'atk': 1950, 'def': 1800, 'desc': 'English text.',
+    });
+    final french = ygoInfoWithText(fetched, 'Texte en français.');
+    expect(french.text, 'Texte en français.');
+    expect(french.atk, 1950, reason: 'everything else stays');
+    expect(french.race, 'Zombie');
+
+    // No card at YGOPRODeck: the wording alone, its type line telling the kind.
+    final monster = ygoInfoFromText(
+      const TextVersion(text: 'Texte.', name: 'Nom', typeLine: '[Zombie / Syntoniseur / Effet]'),
+      language: 'fr',
+    );
+    expect(monster.kind, YgoKind.monster);
+    expect(monster.race, 'Zombie');
+    expect(monster.categories, ['Effect', 'Tuner']);
+    expect(monster.frameType, 'effect');
+    expect(monster.text, 'Texte.');
+    expect(monster.name, 'Nom');
+    final spell = ygoInfoFromText(const TextVersion(text: 'T.', typeLine: '34px [ Spell Card 20px ]'));
+    expect(spell.kind, YgoKind.spell);
+    expect(spell.frameType, 'spell');
+    final quick = ygoInfoFromText(const TextVersion(text: 'T.', typeLine: '[Carte Magie / Jeu-Rapide]'), language: 'fr');
+    expect(quick.kind, YgoKind.spell);
+    expect(quick.race, 'Quick-Play');
+    final plain = ygoInfoFromText(const TextVersion(text: 'T.'), name: 'X');
+    expect(plain.kind, YgoKind.monster);
+    expect(plain.name, 'X');
   });
 }
