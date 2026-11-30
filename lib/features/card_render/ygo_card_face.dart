@@ -38,8 +38,13 @@ class YgoCardFace extends StatelessWidget {
     this.artwork,
     this.language = 'en',
     this.onPart,
+    this.onMarker,
     this.sharp = false,
   });
+
+  /// When given, a link arrow can be clicked: called with its marker
+  /// (`Top`, `Bottom-Left`…) as YGOPRODeck names them.
+  final void Function(String marker)? onMarker;
 
   /// Drawn as printed whatever its size on screen: no thickening of the
   /// thin texts, for a picture taken of it at full size.
@@ -87,6 +92,15 @@ class YgoCardFace extends StatelessWidget {
   static const _setNumber = Rect.fromLTWH(813, 1463, 432, 29);
   static const _setNumberLink = Rect.fromLTWH(708, 1463, 432, 29);
   static const _code = Rect.fromLTWH(65, 1937, 400, 30);
+
+  /// The link markers as YGOPRODeck names them, in reading order.
+  static const linkMarkerNames = [
+    'Top-Left', 'Top', 'Top-Right', 'Left', 'Right', 'Bottom-Left', 'Bottom', 'Bottom-Right',
+  ];
+
+  /// A marker's name (`Bottom-Left`) from its arrow's key (`bottom-left`).
+  static String markerName(String key) =>
+      key.split('-').map((w) => w[0].toUpperCase() + w.substring(1)).join('-');
 
   /// The link arrows' boxes, by YGOPRODeck's marker names.
   static const _arrows = <String, Rect>{
@@ -244,9 +258,13 @@ class YgoCardFace extends StatelessWidget {
                 Positioned.fromRect(
                   key: ValueKey('ygoArrow-$marker-${markers.contains(marker)}'),
                   rect: rect,
-                  child: Image.asset(
-                    '$_assets/link-$marker-${markers.contains(marker) ? 'active' : 'inactive'}.png',
-                    fit: BoxFit.fill,
+                  child: _PartButton(
+                    key: ValueKey('ygoMarker-$marker'),
+                    onTap: switch (onMarker) { null => null, final on => () => on(markerName(marker)) },
+                    child: Image.asset(
+                      '$_assets/link-$marker-${markers.contains(marker) ? 'active' : 'inactive'}.png',
+                      fit: BoxFit.fill,
+                    ),
                   ),
                 ),
             if (!monster)

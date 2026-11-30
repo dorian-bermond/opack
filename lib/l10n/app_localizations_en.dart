@@ -941,6 +941,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get customOption => 'Custom…';
 
   @override
+  String get linkMarkersTitle => 'Link arrows';
+
+  @override
+  String get close => 'Close';
+
+  @override
   String get noDetailsHint =>
       'No details were fetched for this card: fill them in, prefill them from another printing, or fetch them.';
 
@@ -1486,9 +1492,6 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String get close => 'Close';
 
   @override
   String get groupNone => 'No grouping';

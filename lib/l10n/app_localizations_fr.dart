@@ -946,6 +946,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get customOption => 'Personnalisé…';
 
   @override
+  String get linkMarkersTitle => 'Flèches Lien';
+
+  @override
+  String get close => 'Fermer';
+
+  @override
   String get noDetailsHint =>
       'Aucun détail n\'a été récupéré pour cette carte : remplissez-les, préremplissez-les depuis une autre impression, ou récupérez-les.';
 
@@ -1494,9 +1500,6 @@ class AppLocalizationsFr extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String get close => 'Fermer';
 
   @override
   String get groupNone => 'Sans regroupement';

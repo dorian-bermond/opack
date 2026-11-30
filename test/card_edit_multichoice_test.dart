@@ -309,8 +309,32 @@ void main() {
     await tester.tap(find.widgetWithText(ListTile, 'Link'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('field-linkRating')), findsOneWidget);
-    expect(find.byKey(const ValueKey('field-linkMarkers')), findsOneWidget);
+    expect(find.byKey(const ValueKey('field-linkMarkers')), findsNothing, reason: 'the arrows are picked in a dialog');
     expect(find.byKey(const ValueKey('field-level')), findsNothing);
+    // The arrows: a dialog from the rating's button, each arrow toggled by
+    // a click, the drawn card following...
+    await tester.tap(find.byKey(const Key('linkMarkersButton')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('linkMarkersDialog')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('marker-Top')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('marker-Bottom-Left')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('ygoArrow-top-true')), findsOneWidget);
+    expect(find.byKey(const ValueKey('ygoArrow-bottom-left-true')), findsOneWidget);
+    expect(find.byKey(const ValueKey('ygoArrow-right-false')), findsOneWidget);
+    // ...or from a click on an arrow of the drawn card.
+    await tester.tap(find.byKey(const ValueKey('ygoMarker-right')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('linkMarkersDialog')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('marker-Top')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('ygoArrow-top-false')), findsOneWidget);
+    expect(find.byKey(const ValueKey('ygoArrow-bottom-left-true')), findsOneWidget);
     expect(find.byKey(const ValueKey('field-def')), findsNothing);
     expect(find.byKey(const ValueKey('field-atk')), findsOneWidget);
     await remove('Link');

@@ -680,6 +680,75 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
     }
   }
 
+  /// The link markers as the field reads them.
+  List<String> get _markers => _picked('linkMarkers');
+
+  /// Turns [marker] on or off among the card's link markers.
+  void _toggleMarker(String marker) {
+    final markers = _markers;
+    setState(() {
+      _controllers['linkMarkers']?.text = (markers.contains(marker)
+              ? markers.where((m) => m != marker)
+              : [for (final m in YgoCardFace.linkMarkerNames) if (m == marker || markers.contains(m)) m])
+          .join(', ');
+    });
+  }
+
+  /// Lets the user turn the link arrows on and off, in a dialog drawn as
+  /// the card's corners: a click on an arrow toggles it, the card follows.
+  Future<void> _pickLinkMarkers() async {
+    if (!_controllers.containsKey('linkMarkers')) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final l10n = AppLocalizations.of(context);
+          final theme = Theme.of(context);
+          final markers = _markers;
+          Widget arrow(String? marker, IconData icon) => SizedBox(
+                width: 56,
+                height: 56,
+                child: marker == null
+                    ? Center(
+                        child: Text(_controllers['linkRating']?.text.trim() ?? '', style: theme.textTheme.titleLarge))
+                    : IconButton.filledTonal(
+                        key: ValueKey('marker-$marker'),
+                        isSelected: markers.contains(marker),
+                        selectedIcon: Icon(icon, color: theme.colorScheme.onPrimary),
+                        style: IconButton.styleFrom(
+                          backgroundColor: markers.contains(marker) ? theme.colorScheme.primary : null,
+                        ),
+                        icon: Icon(icon),
+                        onPressed: () {
+                          _toggleMarker(marker);
+                          setDialogState(() {});
+                        },
+                      ),
+              );
+          return AlertDialog(
+            key: const Key('linkMarkersDialog'),
+            title: Text(l10n.linkMarkersTitle),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final row in [
+                  [('Top-Left', Icons.north_west), ('Top', Icons.north), ('Top-Right', Icons.north_east)],
+                  [('Left', Icons.west), (null, Icons.circle), ('Right', Icons.east)],
+                  [('Bottom-Left', Icons.south_west), ('Bottom', Icons.south), ('Bottom-Right', Icons.south_east)],
+                ])
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [for (final (marker, icon) in row) arrow(marker, icon)],
+                  ),
+              ],
+            ),
+            actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.close))],
+          );
+        },
+      ),
+    );
+  }
+
   /// Picks the level (or rank) from none to twelve.
   Future<void> _pickLevel() async {
     final controller = _controllers['level'];
@@ -1175,8 +1244,25 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
                       // The names of other languages than the data one are not edited.
                       if (key.startsWith('${cardFieldPrefix}name') && key != _nameKey)
                         const SizedBox.shrink()
-                      else if (!_applies(key))
+                      else if (!_applies(key) || key == 'linkMarkers')
                         const SizedBox.shrink()
+                      else if (key == 'linkRating')
+                        // The rating, and the arrows picked in a dialog.
+                        row(
+                          key,
+                          Row(
+                            children: [
+                              Expanded(child: textField(key)),
+                              const SizedBox(width: 4),
+                              IconButton(
+                                key: const Key('linkMarkersButton'),
+                                tooltip: l10n.linkMarkersTitle,
+                                icon: const Icon(Icons.open_with),
+                                onPressed: _pickLinkMarkers,
+                              ),
+                            ],
+                          ),
+                        )
                       else if (key == ygoSetKey && _controllers.containsKey(ygoCodeKey))
                         // The set code as one line: its set, a dash, its number.
                         row(
@@ -1293,6 +1379,7 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
                               name: _drawnName,
                               code: _valueOf('setCode') as String? ?? '',
                               onPart: _editPart,
+                              onMarker: (_) => _pickLinkMarkers(),
                               sharp: _capturing,
                             ),
                           ),

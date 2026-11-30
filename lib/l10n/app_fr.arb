@@ -325,6 +325,8 @@
   "revertField": "Revenir à l'original : {value}",
   "fieldEmpty": "(aucun)",
   "customOption": "Personnalisé…",
+  "linkMarkersTitle": "Flèches Lien",
+  "close": "Fermer",
   "noDetailsHint": "Aucun détail n'a été récupéré pour cette carte : remplissez-les, préremplissez-les depuis une autre impression, ou récupérez-les.",
   "fetchDetails": "Récupérer",
   "detailsFetched": "Détails récupérés : rouvrez la carte.",

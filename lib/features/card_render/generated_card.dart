@@ -64,8 +64,12 @@ class GeneratedYgoCard extends ConsumerWidget {
     this.name,
     this.code,
     this.onPart,
+    this.onMarker,
     this.sharp = false,
   });
+
+  /// Makes the link arrows clickable (see [YgoCardFace.onMarker]).
+  final void Function(String marker)? onMarker;
 
   /// Drawn as printed whatever its size on screen (see [YgoCardFace.sharp]).
   final bool sharp;
@@ -95,6 +99,7 @@ class GeneratedYgoCard extends ConsumerWidget {
       artwork: artwork == null ? null : FileImage(artwork),
       language: language,
       onPart: onPart,
+      onMarker: onMarker,
       sharp: sharp,
     );
   }

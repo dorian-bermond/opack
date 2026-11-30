@@ -1652,6 +1652,18 @@ abstract class AppLocalizations {
   /// **'Custom…'**
   String get customOption;
 
+  /// No description provided for @linkMarkersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Link arrows'**
+  String get linkMarkersTitle;
+
+  /// No description provided for @close.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get close;
+
   /// No description provided for @noDetailsHint.
   ///
   /// In en, this message translates to:
@@ -2599,12 +2611,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 filter} other{{count} filters}}'**
   String filtersCount(int count);
-
-  /// No description provided for @close.
-  ///
-  /// In en, this message translates to:
-  /// **'Close'**
-  String get close;
 
   /// No description provided for @groupNone.
   ///
