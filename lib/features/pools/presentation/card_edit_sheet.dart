@@ -107,8 +107,15 @@ const derivedFields = {'race', 'categories', 'frameType', 'type', 'setCode'};
 /// The fields the editor keeps as they are, without a line of their own:
 /// the rarities and whether the card has an effect.
 // The details' own name is the card's: the card's name field edits it;
-// the set name follows the set.
-const hiddenFields = {'${cardFieldPrefix}rarity', '${cardFieldPrefix}printedRarity', 'hasEffect', 'name', 'setName'};
+// the set name follows the set; the archetype is not edited.
+const hiddenFields = {
+  '${cardFieldPrefix}rarity',
+  '${cardFieldPrefix}printedRarity',
+  'hasEffect',
+  'name',
+  'setName',
+  'archetype',
+};
 
 /// The virtual field standing for a Yu-Gi-Oh! card's type and categories.
 const ygoSubtypesKey = 'subtypes';
