@@ -234,9 +234,24 @@ void main() {
         _card('CIBR-FR001', passcode: '92327802'),
         _card('XXX-FR001', passcode: '00000001'),
       ], language: 'fr');
-      expect(queried, ['92327802,1', '92327802', '1']);
+      // The one unknown in French is asked for in English, where it is unknown too.
+      expect(queried, ['92327802,1', '92327802', '1', '1']);
       expect((infos['CIBR-FR001'] as YgoCardInfo).setCode, 'CIBR-EN001');
       expect(infos.containsKey('XXX-FR001'), isFalse);
+    });
+
+    test('a Yu-Gi-Oh! card without a French entry is fetched in English', () async {
+      final queried = <String>[];
+      final fetcher = CardInfoFetcher(client: MockClient((request) async {
+        final language = request.url.queryParameters['language'] ?? 'en';
+        queried.add('$language:${request.url.queryParameters['id']}');
+        // Known in English only.
+        if (language == 'fr') return http.Response('{"error":"No card matching your query was found"}', 400);
+        return http.Response.bytes(utf8.encode(jsonEncode({'data': [_ygoMonster]})), 200);
+      }));
+      final infos = await fetcher.fetch(Game.ygo, [_card('MZMU-FR001', passcode: '92327802')], language: 'fr');
+      expect(queried, ['fr:92327802', 'en:92327802']);
+      expect(infos['MZMU-FR001'], isA<YgoCardInfo>());
     });
   });
 }

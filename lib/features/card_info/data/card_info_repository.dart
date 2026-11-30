@@ -119,14 +119,11 @@ class CardInfoFetcher {
     final ids = byPasscode.keys.toList();
     for (var start = 0; start < ids.length; start += 50) {
       final chunk = ids.sublist(start, (start + 50).clamp(0, ids.length));
-      var found = await _ygoCards(chunk, language);
-      // A chunk fails as a whole when one passcode is unknown: retry one by one.
-      if (found == null) {
-        found = [];
-        for (final id in chunk) {
-          found.addAll(await _ygoCards([id], language) ?? const []);
-        }
-      }
+      final found = [...await _ygoChunk(chunk, language)];
+      // A card YGOPRODeck has no [language] entry for (a new one) is
+      // known in English: asked again there.
+      final missing = [for (final id in chunk) if (!found.any((c) => '${c['id']}' == id)) id];
+      if (language != 'en' && missing.isNotEmpty) found.addAll(await _ygoChunk(missing, 'en'));
       for (final card in found) {
         final passcode = '${card['id']}';
         for (final owner in byPasscode[passcode] ?? const <CardData>[]) {
@@ -136,6 +133,20 @@ class CardInfoFetcher {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
     return result;
+  }
+
+  /// The cards of [chunk] YGOPRODeck knows in [language]: a chunk fails as
+  /// a whole when one passcode is unknown, then one by one.
+  Future<List<Map<String, dynamic>>> _ygoChunk(List<String> chunk, String language) async {
+    final found = await _ygoCards(chunk, language);
+    if (found != null) return found;
+    // One passcode asked alone and refused: unknown, nothing to retry.
+    if (chunk.length == 1) return [];
+    final one = <Map<String, dynamic>>[];
+    for (final id in chunk) {
+      one.addAll(await _ygoCards([id], language) ?? const []);
+    }
+    return one;
   }
 
   /// The cards YGOPRODeck knows among [ids]; `null` when it refused the
