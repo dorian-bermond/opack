@@ -246,7 +246,10 @@ class PlayPool {
   int seatsForFormat(PlayFormat format) {
     var seats = format.seats;
     for (final MapEntry(key: name, value: packs) in format.packsPerPlayer.entries) {
-      final count = boosterPlay(name)?.packCount;
+      // No such booster, nor a default one: no one can be seated.
+      final play = boosterPlay(name);
+      if (play == null) return 0;
+      final count = play.packCount;
       if (count != null) seats = seats < count ~/ packs ? seats : count ~/ packs;
     }
     return seats.clamp(0, 8);

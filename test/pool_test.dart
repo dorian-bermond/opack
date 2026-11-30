@@ -206,6 +206,9 @@ void main() {
     expect(play.seatsForFormat(draft), 1);
     expect(play.seatsForFormat(draft.copyWith(rounds: const [FormatRound('Booster')])), 4,
         reason: '70 cards in packs of 15');
+    // A pool without any booster seats no one, rather than failing on the draft.
+    final empty = PlayPool.resolve(Pool.empty(Game.mtg, name: 'e', id: 'e'), sets: const {}, cubes: const {});
+    expect(empty.seatsForFormat(draft), 0);
 
     // Dropping a booster moves the rounds on it to the default one.
     final dropped = saved.withoutBooster('Fixing');
