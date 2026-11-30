@@ -140,19 +140,30 @@ def main():
     for kind in SPELL_TRAP_TYPES:
         save(f'icon-{kind.lower()}', pil(layers[kind]), box(layers[kind]))
 
+    # Each arrow is a group of two states, "Active" and "Inactive", which
+    # the template shows one at a time; the lit look is a layer style (a
+    # color overlay), so each state is composited with its effects rather
+    # than read pixel by pixel, every layer of it made visible first.
     arrows = {g.name: g for g in psd.descendants() if g.is_group() and g.name.startswith('Link: ')}
     for label, name in LINK_ARROWS.items():
         group = arrows[f'Link: {label} Arrow']
+        group.visible = True
         for state in group:
-            parts = list(state)
-            left = min(p.bbox[0] for p in parts)
-            top = min(p.bbox[1] for p in parts)
-            right = max(p.bbox[2] for p in parts)
-            bottom = max(p.bbox[3] for p in parts)
-            canvas = Image.new('RGBA', (right - left, bottom - top), (0, 0, 0, 0))
-            for part in parts:
-                canvas.alpha_composite(pil(part), (part.bbox[0] - left, part.bbox[1] - top))
-            save(f'link-{name}-{state.name.lower()}', canvas, [left - ox, top - oy, right - left, bottom - top])
+            state.visible = True
+            for part in (state.descendants() if state.is_group() else []):
+                part.visible = True
+            left, top, right, bottom = state.bbox
+            image = state.composite(layer_filter=lambda _: True).convert('RGBA')
+            save(f'link-{name}-{state.name.lower()}', image, [left - ox, top - oy, right - left, bottom - top])
+            print('arrow', name, state.name, image.getextrema())
+    # The two states must differ: say so when the effects were not rendered.
+    for name in LINK_ARROWS.values():
+        active = Image.open(os.path.join(out, f'link-{name}-active.png')).tobytes()
+        inactive = Image.open(os.path.join(out, f'link-{name}-inactive.png')).tobytes()
+        if active == inactive:
+            print(f'WARNING: link-{name}: the active and inactive arrows came out the same; '
+                  'the lit look is probably a layer effect psd-tools did not render. '
+                  'Rasterize the layer styles in Photoshop (Layer > Rasterize > Layer Style) and export again.')
 
     save('link-label', pil(layers['LINK Label']), box(layers['LINK Label']))
 
