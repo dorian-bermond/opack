@@ -172,7 +172,7 @@ class CardTile extends ConsumerWidget {
 
     return AspectRatio(
       aspectRatio: cardAspectRatio(card),
-      child: _HoverPreview(
+      child: HoverPreview(
         enabled: preview,
         size: previewSize,
         image: image,
@@ -312,11 +312,13 @@ class CardTile extends ConsumerWidget {
   }
 }
 
-/// Shows [image] large, next to the pointer, once it has hovered [child]
-/// for a moment, until it leaves; nothing on touch screens, where there is
-/// no hover.
-class _HoverPreview extends StatefulWidget {
-  const _HoverPreview({
+/// Shows [image] (or [face]) large, next to the pointer, once it has
+/// hovered [child] for a moment, until it leaves, at the chosen [size]: a
+/// card, or any picture ([ratio] its width over height). Nothing on touch
+/// screens, where there is no hover.
+class HoverPreview extends StatefulWidget {
+  const HoverPreview({
+    super.key,
     required this.enabled,
     required this.size,
     required this.image,
@@ -349,16 +351,16 @@ class _HoverPreview extends StatefulWidget {
   static const margin = 8.0;
 
   @override
-  State<_HoverPreview> createState() => _HoverPreviewState();
+  State<HoverPreview> createState() => _HoverPreviewState();
 }
 
-class _HoverPreviewState extends State<_HoverPreview> {
+class _HoverPreviewState extends State<HoverPreview> {
   Timer? _timer;
   OverlayEntry? _entry;
   Offset _pointer = Offset.zero;
 
   @override
-  void didUpdateWidget(_HoverPreview oldWidget) {
+  void didUpdateWidget(HoverPreview oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!widget.enabled || widget.image != oldWidget.image || widget.size != oldWidget.size) _hide();
   }
@@ -373,7 +375,7 @@ class _HoverPreviewState extends State<_HoverPreview> {
     if (!widget.enabled) return;
     _pointer = event.position;
     _timer?.cancel();
-    _timer = Timer(_HoverPreview.delay, _show);
+    _timer = Timer(HoverPreview.delay, _show);
   }
 
   void _move(PointerHoverEvent event) {
@@ -407,7 +409,7 @@ class _HoverPreviewState extends State<_HoverPreview> {
     final overlay = Overlay.of(context);
     _entry = OverlayEntry(builder: (context) {
       final size = MediaQuery.sizeOf(context);
-      const margin = _HoverPreview.margin;
+      const margin = HoverPreview.margin;
       // The largest card the window holds.
       final roomHeight = (size.height - 2 * margin).clamp(1.0, double.infinity);
       final roomWidth = (size.width - 2 * margin).clamp(1.0, double.infinity);
@@ -440,8 +442,8 @@ class _HoverPreviewState extends State<_HoverPreview> {
       }
       // The large one never taller than the window.
       final width = widget.size == HoverPreviewSize.large
-          ? (_HoverPreview.largeWidth < fitWidth ? _HoverPreview.largeWidth : fitWidth)
-          : _HoverPreview.width;
+          ? (HoverPreview.largeWidth < fitWidth ? HoverPreview.largeWidth : fitWidth)
+          : HoverPreview.width;
       final height = width / widget.ratio;
       // Beside the pointer, flipped to the left or clamped when short on room.
       var left = _pointer.dx + 24;

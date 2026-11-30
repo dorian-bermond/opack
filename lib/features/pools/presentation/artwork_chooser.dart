@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/images/artwork_search.dart';
 import '../../../shared/images/card_image_cache.dart';
+import '../../../shared/widgets/card_tile.dart';
 import '../../catalog/domain/models.dart';
 
 /// The answer of [chooseYgoArtwork] when the user wants a picture of their own.
@@ -99,13 +100,21 @@ class _ArtworkChooser extends ConsumerWidget {
                   final key = artworks[i];
                   final source = ygoArtworkSource(card.withArtwork(key))!;
                   final file = ref.watch(cardImageProvider(source)).value;
-                  return _Tile(
-                    key: ValueKey('artwork-$key'),
-                    chosen: key == shown,
-                    onTap: () => Navigator.pop(context, key),
-                    child: file == null
-                        ? const Center(child: Icon(Icons.image_outlined))
-                        : Image.file(file, fit: BoxFit.cover),
+                  final previewSize = ref.watch(cardHoverPreviewSizeProvider);
+                  // Hovered, the artwork shows large, as a card does.
+                  return HoverPreview(
+                    enabled: file != null && previewSize != HoverPreviewSize.none,
+                    size: previewSize,
+                    image: file,
+                    ratio: 1,
+                    child: _Tile(
+                      key: ValueKey('artwork-$key'),
+                      chosen: key == shown,
+                      onTap: () => Navigator.pop(context, key),
+                      child: file == null
+                          ? const Center(child: Icon(Icons.image_outlined))
+                          : Image.file(file, fit: BoxFit.cover),
+                    ),
                   );
                 },
               ),
