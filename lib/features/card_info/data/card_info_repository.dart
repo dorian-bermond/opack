@@ -152,6 +152,19 @@ class CardInfoFetcher {
     return one;
   }
 
+  /// The printings of the Yu-Gi-Oh! card of [passcode], as YGOPRODeck
+  /// lists its sets: print code, set name and rarity, in its order.
+  Future<List<CardPrinting>> ygoPrintings(String passcode) async {
+    final cards = await _ygoCards([passcode], 'en') ?? const [];
+    final card = cards.firstOrNull;
+    if (card == null) return const [];
+    return [
+      for (final set in (card['card_sets'] as List? ?? const []).cast<Map<String, dynamic>>())
+        if (set['set_code'] case final String code)
+          (code: code, setName: set['set_name'] as String? ?? '', rarity: set['set_rarity'] as String? ?? ''),
+    ];
+  }
+
   /// The cards YGOPRODeck knows among [ids]; `null` when it refused the
   /// query (unknown id) rather than when the list is empty.
   Future<List<Map<String, dynamic>>?> _ygoCards(List<String> ids, String language) async {
@@ -169,6 +182,17 @@ class CardInfoFetcher {
     return (json['data'] as List? ?? const []).cast<Map<String, dynamic>>();
   }
 }
+
+/// One printing of a card: its print code, set and rarity.
+typedef CardPrinting = ({String code, String setName, String rarity});
+
+/// The printings of a Yu-Gi-Oh! card, fetched once per passcode; none
+/// without a fetcher.
+final ygoPrintingsProvider = FutureProvider.family<List<CardPrinting>, String>((ref, passcode) async {
+  final fetcher = ref.watch(cardInfoFetcherProvider);
+  if (fetcher == null) return const [];
+  return fetcher.ygoPrintings(passcode);
+});
 
 final cardInfoStoreProvider =
     Provider<CardInfoStore>((ref) => CardInfoStore(CardInfoStore.defaultDirectory()));

@@ -2858,6 +2858,30 @@ abstract class AppLocalizations {
   /// **'Change the version'**
   String get swapArtwork;
 
+  /// No description provided for @versionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The card takes the printing\'s set code and the wording printed on it in the data language, and is drawn anew.'**
+  String get versionHint;
+
+  /// No description provided for @versionsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The printings could not be fetched.'**
+  String get versionsFailed;
+
+  /// No description provided for @noVersionFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No printing is known for this card.'**
+  String get noVersionFound;
+
+  /// No description provided for @rendering.
+  ///
+  /// In en, this message translates to:
+  /// **'Drawing the card…'**
+  String get rendering;
+
   /// No description provided for @chooseArtwork.
   ///
   /// In en, this message translates to:

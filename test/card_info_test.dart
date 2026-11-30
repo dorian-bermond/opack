@@ -253,5 +253,15 @@ void main() {
       expect(queried, ['fr:92327802', 'en:92327802']);
       expect(infos['MZMU-FR001'], isA<YgoCardInfo>());
     });
+    test('lists the printings of a Yu-Gi-Oh! card, in English whatever the language', () async {
+      final fetcher = CardInfoFetcher(client: MockClient((request) async {
+        expect(request.url.queryParameters['id'], '1');
+        expect(request.url.queryParameters.containsKey('language'), isFalse);
+        return http.Response.bytes(utf8.encode(jsonEncode({'data': [_ygoMonster]})), 200);
+      }));
+      final printings = await fetcher.ygoPrintings('1');
+      expect(printings.map((p) => p.code), ['MP18-EN104', 'CIBR-EN001']);
+      expect(printings.first.setName, '2018 Mega-Tin Mega Pack');
+    });
   });
 }

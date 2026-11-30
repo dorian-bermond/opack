@@ -8,6 +8,7 @@ import '../../card_render/generated_card.dart';
 import '../../pools/presentation/card_edit_sheet.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/images/artwork_picker.dart';
+import 'version_picker.dart';
 import '../../../shared/images/card_image_cache.dart';
 import '../../../shared/widgets/card_tile.dart';
 import '../../catalog/domain/models.dart';
@@ -104,13 +105,23 @@ class CardDetailsSheet extends ConsumerWidget {
                 spacing: 8,
                 runSpacing: 4,
                 children: [
-                  if (source != null)
+                  if (play case final play? when card.passcode != null)
                     OutlinedButton.icon(
-                      icon: const Icon(Icons.brush_outlined),
+                      key: const Key('changeVersion'),
+                      icon: const Icon(Icons.style_outlined),
                       label: Text(l10n.swapArtwork),
                       onPressed: () async {
                         // The sheet holds the card as it was: once the pool
                         // changed, close it so the screen shows the new picture.
+                        final changed = await pickCardVersion(context, play: play, card: card);
+                        if (changed && context.mounted) Navigator.pop(context);
+                      },
+                    )
+                  else if (source != null && play == null)
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.brush_outlined),
+                      label: Text(l10n.swapArtwork),
+                      onPressed: () async {
                         final changed = await pickArtwork(context, poolId: poolId!, card: card);
                         if (changed && context.mounted) Navigator.pop(context);
                       },

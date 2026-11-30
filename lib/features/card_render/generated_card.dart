@@ -43,6 +43,16 @@ YgoCardInfo? generatedYgoInfo(WidgetRef ref, PlayPool? play, CardData card) {
   return info is YgoCardInfo ? info : null;
 }
 
+/// [localizedYgoInfo] read once, outside a build.
+CardInfo? readLocalizedYgoInfo(WidgetRef ref, CardData card, CardInfo? info) {
+  if (info is! YgoCardInfo) return info;
+  final language =
+      ref.read(cardLanguagesProvider).data ?? WidgetsBinding.instance.platformDispatcher.locale.languageCode;
+  final version = readShownVersion(ref, card, language);
+  if (version == null || version.text.isEmpty || version.text == info.text) return info;
+  return ygoInfoWithText(info, version.text);
+}
+
 /// [info] reading the text the app carries for [card] in the data
 /// language, where it has one: the details fetched may read English.
 CardInfo? localizedYgoInfo(WidgetRef ref, CardData card, CardInfo? info) {

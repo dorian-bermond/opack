@@ -1653,6 +1653,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get swapArtwork => 'Change the version';
 
   @override
+  String get versionHint =>
+      'The card takes the printing\'s set code and the wording printed on it in the data language, and is drawn anew.';
+
+  @override
+  String get versionsFailed => 'The printings could not be fetched.';
+
+  @override
+  String get noVersionFound => 'No printing is known for this card.';
+
+  @override
+  String get rendering => 'Drawing the card…';
+
+  @override
   String get chooseArtwork => 'Change the artwork';
 
   @override

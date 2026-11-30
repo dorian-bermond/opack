@@ -1661,6 +1661,20 @@ class AppLocalizationsFr extends AppLocalizations {
   String get swapArtwork => 'Changer la version';
 
   @override
+  String get versionHint =>
+      'La carte prend le code d\'extension de l\'impression et le texte qui y est imprimé dans la langue des données, et est redessinée.';
+
+  @override
+  String get versionsFailed => 'Les impressions n\'ont pas pu être récupérées.';
+
+  @override
+  String get noVersionFound =>
+      'Aucune impression n\'est connue pour cette carte.';
+
+  @override
+  String get rendering => 'Dessin de la carte…';
+
+  @override
   String get chooseArtwork => 'Changer l\'illustration';
 
   @override
