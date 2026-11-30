@@ -398,6 +398,8 @@
   "searchChoice": "Search…",
   "prefillFromVersion": "Prefill from a version",
   "prefillField": "Take this field from another version",
+  "pickFieldValue": "Pick among the versions and languages",
+  "latestText": "Today's text",
   "prefillTitle": "Prefill from a version",
   "prefillNoChange": "This version reads the same.",
   "prefillSame": "Same as now",

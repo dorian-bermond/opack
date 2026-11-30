@@ -16,6 +16,7 @@ import 'package:opack/features/pools/domain/pool.dart';
 import 'package:opack/features/pools/presentation/card_edit_sheet.dart';
 import 'package:opack/features/pools/presentation/card_field_icons.dart';
 import 'package:opack/l10n/app_localizations.dart';
+import 'package:opack/shared/images/artwork_picker.dart' show LanguageFlag;
 import 'package:opack/shared/images/card_image_cache.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -438,9 +439,9 @@ void main() {
 
     // A field another printing reads otherwise offers to take it; one every
     // printing reads the same does not.
-    expect(find.byKey(const ValueKey('prefill-text')), findsOneWidget);
-    expect(find.byKey(const ValueKey('prefill-attribute')), findsOneWidget);
-    expect(find.byKey(const ValueKey('prefill-level')), findsNothing);
+    expect(find.byKey(const ValueKey('values-text')), findsOneWidget);
+    expect(find.byKey(const ValueKey('values-attribute')), findsOneWidget);
+    expect(find.byKey(const ValueKey('values-level')), findsNothing);
 
     // The whole card: the one version (the two alike printings are one),
     // its changed fields picked, shown as a diff, the others not pickable.
@@ -479,14 +480,15 @@ void main() {
     expect(reads('text'), 'Send 1 card from your hand to the GY.');
     expect(reads('attribute'), 'EARTH');
     expect(find.byKey(const ValueKey('custom-text')), findsOneWidget, reason: 'flagged custom like any change');
-    expect(find.byKey(const ValueKey('prefill-text')), findsNothing, reason: 'now reads like the version');
+    expect(find.byKey(const ValueKey('values-text')), findsNothing, reason: 'now reads like the version');
 
-    // One field alone, from its own button.
-    await tester.tap(find.byKey(const ValueKey('prefill-attribute')));
+    // One field alone, from its own button: the values it may take, the
+    // other printing's among them.
+    await tester.tap(find.byKey(const ValueKey('values-attribute')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('prefillField-attribute')), findsOneWidget);
-    expect(find.byKey(const ValueKey('prefillField-text')), findsNothing, reason: 'that field alone');
-    await tester.tap(find.byKey(const Key('applyPrefill')));
+    expect(find.byKey(const ValueKey('fieldValues-attribute')), findsOneWidget);
+    expect(find.text('p1 · rare'), findsOneWidget, reason: 'told by its printing');
+    await tester.tap(find.widgetWithText(ListTile, 'DARK'));
     await tester.pumpAndSettle();
     expect(reads('attribute'), 'DARK');
   });
@@ -513,6 +515,7 @@ void main() {
       cardImageCacheProvider.overrideWithValue(null),
       cardTextsProvider.overrideWith((ref) async => {
         '92826944': {
+          'en': [const TextVersion(text: 'Text.', name: 'Mezuki')],
           'fr': [const TextVersion(text: 'Texte.', name: 'Chariot de Feu')],
         },
       }),
@@ -544,6 +547,31 @@ void main() {
     expect(find.byKey(const ValueKey('custom-text')), findsNothing);
     expect(find.descendant(of: find.byKey(const Key('editDrawnCard')), matching: find.text('Texte.')),
         findsOneWidget);
+    // The name may read the English one, the text the English wording: a
+    // flag says which language each comes from.
+    await tester.tap(find.byKey(const ValueKey('values-card.name.fr')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('fieldValues-card.name.fr')), findsOneWidget);
+    expect(find.byType(LanguageFlag), findsNWidgets(2), reason: 'French and English');
+    await tester.tap(find.widgetWithText(ListTile, 'Mezuki'));
+    await tester.pumpAndSettle();
+    expect(reads('card.name.fr'), 'Mezuki');
+    expect(find.byKey(const ValueKey('custom-card.name.fr')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('values-text')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Text.'));
+    await tester.pumpAndSettle();
+    expect(reads('text'), 'Text.');
+    // Back to the French ones, picked the same way: no change any more.
+    await tester.tap(find.byKey(const ValueKey('values-card.name.fr')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Chariot de Feu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('values-text')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Texte.'));
+    await tester.pumpAndSettle();
+    expect(reads('text'), 'Texte.');
     expect(find.byKey(const ValueKey('custom-card.name.fr')), findsNothing);
     expect(find.descendant(of: find.byKey(const Key('editDrawnCard')), matching: find.text('Chariot de Feu')),
         findsOneWidget);

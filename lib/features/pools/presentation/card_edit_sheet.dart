@@ -18,6 +18,7 @@ import '../../card_render/ygo_card_face.dart';
 import '../../card_text/data/card_text_repository.dart';
 import '../../card_text/presentation/card_details_sheet.dart';
 import 'artwork_chooser.dart';
+import '../../../shared/images/artwork_picker.dart' show LanguageFlag;
 import '../../../shared/images/square_crop_dialog.dart';
 import '../../catalog/domain/models.dart';
 import '../data/pool_repository.dart';
@@ -190,6 +191,10 @@ List<String> orderedFieldKeys(Iterable<String> keys) {
 
 bool fieldAppliesTo(String key, Game game) => key != '${cardFieldPrefix}colors' || game == Game.mtg;
 
+/// A value a field may take: as shown, the language it comes from (a
+/// name or a text) and what tells it apart (a printing, a version).
+typedef _FieldValue = ({String value, String? language, String? label});
+
 class CardEditSheet extends ConsumerStatefulWidget {
   const CardEditSheet({super.key, required this.play, required this.card});
 
@@ -224,6 +229,10 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
 
   /// The card's own name put in the name field while the texts had none.
   String? _fellBackTo;
+
+  /// Whether the rows keep room for the values button: a card with other
+  /// printings, or texts in several languages.
+  bool get _valuesSlot => _versions.isNotEmpty || widget.card.passcode != null;
 
   /// Asks the card's details again; once there, the sheet closes to open
   /// on them.
@@ -484,8 +493,95 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
     return versions;
   }
 
-  /// Whether some other printing reads [key] otherwise than this card now.
-  bool _hasPrefill(String key) => _versions.any((v) => (v.fields[key] ?? '') != _shown(key, _valueOf(key)));
+  /// What [key] may read, from the card's names and texts per language
+  /// (the flag says which) and from the other printings in the pool: each
+  /// value once, as the editor shows it.
+  List<_FieldValue> _valuesOf(String key) {
+    final out = <_FieldValue>[];
+    void add(String value, {String? language, String? label}) {
+      final shown = _shown(key, value);
+      if (shown.trim().isEmpty || out.any((v) => v.value == shown)) return;
+      out.add((value: shown, language: language, label: label));
+    }
+
+    final card = widget.play.bases[_id] ?? widget.card;
+    if (key.startsWith('${cardFieldPrefix}name')) {
+      final languages = {ref.read(cardLanguagesProvider).data ?? _language, 'en', 'fr', ...card.names.keys};
+      for (final language in languages) {
+        if (readShownVersion(ref, card, language)?.name case final name?) add(name, language: language);
+        if (card.names[language] case final name?) add(name, language: language);
+      }
+    } else if (key == 'text' && card.passcode != null) {
+      final texts = ref.read(cardTextsProvider).value?[textKey(card.passcode!)] ?? const {};
+      final l10n = AppLocalizations.of(context);
+      for (final MapEntry(key: language, value: versions) in texts.entries) {
+        for (final version in versions) {
+          add(version.text,
+              language: language,
+              label: version.printings.isEmpty ? l10n.latestText : version.printings.join(', '));
+        }
+      }
+    }
+    for (final version in _versions) {
+      if (version.fields[key] case final value?) add(value, label: version.label);
+    }
+    return out;
+  }
+
+  /// Whether [key] may read something else than it does now.
+  bool _hasValues(String key) {
+    final now = _shown(key, _valueOf(key));
+    return _valuesOf(key).any((v) => v.value != now);
+  }
+
+  /// Lets the user pick what [key] reads among [_valuesOf].
+  Future<void> _pickValue(String key) async {
+    final values = _valuesOf(key);
+    final now = _shown(key, _valueOf(key));
+    final l10n = AppLocalizations.of(context);
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: ValueKey('fieldValues-$key'),
+        title: Text(_label(key)),
+        content: SizedBox(
+          width: 560,
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (final (i, value) in values.indexed)
+                ListTile(
+                  key: ValueKey('fieldValue-$key-$i'),
+                  dense: true,
+                  selected: value.value == now,
+                  leading: value.language == null
+                      ? const Icon(Icons.style_outlined, size: 20)
+                      : LanguageFlag(value.language!),
+                  title: Text(value.value, maxLines: 6, overflow: TextOverflow.ellipsis),
+                  subtitle: value.label == null ? null : Text(value.label!),
+                  trailing: value.value == now ? const Icon(Icons.check, size: 18) : null,
+                  onTap: () => Navigator.pop(context, value.value),
+                ),
+            ],
+          ),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.cancel))],
+      ),
+    );
+    if (picked == null || !mounted) return;
+    if (key == 'setCode' && _controllers.containsKey(ygoSetKey)) {
+      final (:set, :code) = splitPrintCode(picked);
+      setState(() {
+        _controllers[ygoSetKey]!.text = set;
+        _controllers[ygoCodeKey]!.text = code;
+      });
+      return;
+    }
+    setState(() {
+      _controllers[key]?.text = picked;
+      if (_isMultiChoice(key)) _refreshOptions(key);
+    });
+  }
 
   /// Takes fields from another printing: every field, or [field] alone,
   /// each change shown before it is made.
@@ -964,7 +1060,7 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
     List<Widget> leading(String key, {double nameWidth = 150}) {
       final custom = _isCustom(key);
       final base = _shown(key, _bases[key]);
-      final prefill = (_controllers.containsKey(key) || key == 'setCode') && _hasPrefill(key);
+      final choices = (_controllers.containsKey(key) || key == 'setCode') && _hasValues(key);
       return [
         SizedBox(
           width: nameWidth,
@@ -984,18 +1080,19 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
             ],
           ),
         ),
-        // The slot of the prefill button, only when there are versions.
-        if (_versions.isNotEmpty)
+        // The slot of the values button: what the field may read, from
+        // the card's languages and its other printings.
+        if (_valuesSlot)
           SizedBox(
             width: 24,
-            child: prefill
+            child: choices
                 ? IconButton(
-                    key: ValueKey('prefill-$key'),
-                    tooltip: l10n.prefillField,
-                    icon: const Icon(Icons.file_download_outlined, size: 18),
+                    key: ValueKey('values-$key'),
+                    tooltip: l10n.pickFieldValue,
+                    icon: const Icon(Icons.unfold_more, size: 18),
                     visualDensity: VisualDensity.compact,
                     padding: EdgeInsets.zero,
-                    onPressed: () => _prefill(field: key),
+                    onPressed: () => _pickValue(key),
                   )
                 : null,
           ),
@@ -1317,7 +1414,7 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
                                 ),
                               ),
                               // As wide as a row's prefill, custom flag and revert buttons.
-                              SizedBox(width: _versions.isEmpty ? 64 : 88),
+                              SizedBox(width: _valuesSlot ? 88 : 64),
                               Expanded(
                                 child: Text(_typeLine, key: const Key('typeLine'), style: theme.textTheme.titleSmall),
                               ),

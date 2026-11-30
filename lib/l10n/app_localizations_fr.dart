@@ -987,6 +987,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get prefillField => 'Prendre ce champ d\'une autre version';
 
   @override
+  String get pickFieldValue => 'Choisir parmi les versions et les langues';
+
+  @override
+  String get latestText => 'Texte actuel';
+
+  @override
   String get prefillTitle => 'Remplacer les étiquettes et emplacements ?';
 
   @override

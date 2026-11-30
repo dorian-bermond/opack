@@ -338,6 +338,8 @@
   "searchChoice": "Rechercher…",
   "prefillFromVersion": "Préremplir depuis une version",
   "prefillField": "Prendre ce champ d'une autre version",
+  "pickFieldValue": "Choisir parmi les versions et les langues",
+  "latestText": "Texte actuel",
   "prefillTitle": "Préremplir depuis une version",
   "prefillNoChange": "Cette version se lit pareil.",
   "prefillSame": "Identique",

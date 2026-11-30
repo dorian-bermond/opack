@@ -1730,6 +1730,18 @@ abstract class AppLocalizations {
   /// **'Take this field from another version'**
   String get prefillField;
 
+  /// No description provided for @pickFieldValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick among the versions and languages'**
+  String get pickFieldValue;
+
+  /// No description provided for @latestText.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s text'**
+  String get latestText;
+
   /// No description provided for @prefillTitle.
   ///
   /// In en, this message translates to:

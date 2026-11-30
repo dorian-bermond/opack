@@ -982,6 +982,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get prefillField => 'Take this field from another version';
 
   @override
+  String get pickFieldValue => 'Pick among the versions and languages';
+
+  @override
+  String get latestText => 'Today\'s text';
+
+  @override
   String get prefillTitle => 'Replace tags and slots?';
 
   @override
