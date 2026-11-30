@@ -30,8 +30,11 @@ class _ArtworkChooser extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final found = ref.watch(artworksProvider(artworkKeyOf(card)));
     // The artworks YGOPRODeck draws the card with: numbered, one per art.
+    final passcode = card.passcode;
+    final found = passcode == null
+        ? const AsyncValue<List<Artwork>>.data([])
+        : ref.watch(ygoArtworksProvider(passcode));
     final artworks = [
       for (final artwork in found.value ?? const <Artwork>[])
         if (int.tryParse(artwork.key) != null) artwork.key,
@@ -47,7 +50,22 @@ class _ArtworkChooser extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (found.isLoading) const LinearProgressIndicator(),
-            if (artworks.isEmpty && !found.isLoading)
+            if (found.hasError)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(l10n.artworksFailed, style: TextStyle(color: theme.colorScheme.error)),
+                    ),
+                    TextButton(
+                      onPressed: passcode == null ? null : () => ref.invalidate(ygoArtworksProvider(passcode)),
+                      child: Text(l10n.joinAgain),
+                    ),
+                  ],
+                ),
+              )
+            else if (artworks.isEmpty && !found.isLoading)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Text(l10n.noArtworkFound, style: theme.textTheme.bodySmall),

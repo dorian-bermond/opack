@@ -1662,6 +1662,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Aucune autre illustration n\'est connue pour cette carte.';
 
   @override
+  String get artworksFailed =>
+      'Les illustrations n\'ont pas pu être récupérées.';
+
+  @override
   String get uploadArtwork => 'Image personnelle';
 
   @override

@@ -2858,6 +2858,12 @@ abstract class AppLocalizations {
   /// **'No other artwork is known for this card.'**
   String get noArtworkFound;
 
+  /// No description provided for @artworksFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The artworks could not be fetched.'**
+  String get artworksFailed;
+
   /// No description provided for @uploadArtwork.
   ///
   /// In en, this message translates to:

@@ -1653,6 +1653,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noArtworkFound => 'No other artwork is known for this card.';
 
   @override
+  String get artworksFailed => 'The artworks could not be fetched.';
+
+  @override
   String get uploadArtwork => 'Picture of your own';
 
   @override

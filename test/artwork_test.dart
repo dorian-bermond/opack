@@ -161,7 +161,15 @@ void main() {
             },
           }), 200);
         }
-        expect(request.url.queryParameters['id'], '423705');
+        // By passcode, the one art and the name; by name, every art.
+        if (request.url.queryParameters['id'] == '423705') {
+          return http.Response(jsonEncode({
+            'data': [
+              {'id': 423705, 'name': 'Gearfried the Iron Knight', 'card_images': [{'id': 423705, 'image_url': 'x'}]},
+            ],
+          }), 200);
+        }
+        expect(request.url.queryParameters['name'], 'Gearfried the Iron Knight');
         return http.Response(jsonEncode({
           'data': [
             {

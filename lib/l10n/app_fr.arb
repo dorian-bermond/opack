@@ -609,6 +609,7 @@
   "swapArtwork": "Changer la version",
   "chooseArtwork": "Changer l'illustration",
   "noArtworkFound": "Aucune autre illustration n'est connue pour cette carte.",
+  "artworksFailed": "Les illustrations n'ont pas pu être récupérées.",
   "uploadArtwork": "Image personnelle",
   "cropArtworkTitle": "Cadrer l'illustration",
   "cropArtworkHint": "Déplacez et zoomez : ce que montre le carré est l'illustration.",

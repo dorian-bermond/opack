@@ -682,6 +682,7 @@
   "swapArtwork": "Change the version",
   "chooseArtwork": "Change the artwork",
   "noArtworkFound": "No other artwork is known for this card.",
+  "artworksFailed": "The artworks could not be fetched.",
   "uploadArtwork": "Picture of your own",
   "cropArtworkTitle": "Frame the artwork",
   "cropArtworkHint": "Drag and zoom: what the square shows is the artwork.",

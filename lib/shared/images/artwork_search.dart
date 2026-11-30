@@ -150,12 +150,25 @@ class ArtworkSearch {
   static String wikiFileName(String english) =>
       english.replaceAll(RegExp(r' \(.*\)$'), '').replaceAll(RegExp(r'[^A-Za-z0-9]'), '');
 
+  /// The artworks YGOPRODeck draws the card of [passcode] with: its
+  /// image ids, the card's own first, one per alternate art.
+  Future<List<Artwork>> ygoprodeckArtworks(String passcode) => _ygoprodeck(passcode);
+
   Future<List<Artwork>> _ygoprodeck(String passcode) async {
     final number = int.tryParse(passcode);
-    final json = await _getJson(Uri.https('db.ygoprodeck.com', '/api/v7/cardinfo.php',
+    var json = await _getJson(Uri.https('db.ygoprodeck.com', '/api/v7/cardinfo.php',
         number == null ? {'name': passcode} : {'id': '$number'}));
-    final card = (json?['data'] as List? ?? const []).cast<Map<String, dynamic>>().firstOrNull;
+    var card = (json?['data'] as List? ?? const []).cast<Map<String, dynamic>>().firstOrNull;
     if (card == null) return const [];
+    // Asked by passcode, YGOPRODeck lists that art alone; asked by name,
+    // every art of the card (its alternate arts have passcodes of their
+    // own). The name learnt, the card is asked again by it.
+    if (number != null) {
+      if (card['name'] case final String name) {
+        json = await _getJson(Uri.https('db.ygoprodeck.com', '/api/v7/cardinfo.php', {'name': name}));
+        card = (json?['data'] as List? ?? const []).cast<Map<String, dynamic>>().firstOrNull ?? card;
+      }
+    }
     final images = (card['card_images'] as List? ?? const []).cast<Map<String, dynamic>>();
     return [
       for (final (i, image) in images.indexed)
@@ -226,6 +239,15 @@ typedef ArtworkKey = ({String id, String? name, String? scryfallId, String? pass
 
 ArtworkKey artworkKeyOf(CardData card) =>
     (id: card.id, name: card.names['en'], scryfallId: card.scryfallId, passcode: card.passcode);
+
+/// The artworks YGOPRODeck knows for a Yu-Gi-Oh! card (by passcode, or
+/// English name for a card without one), fetched once per card: what a
+/// drawn card may show.
+final ygoArtworksProvider = FutureProvider.family<List<Artwork>, String>((ref, passcode) async {
+  final search = ref.watch(artworkSearchProvider);
+  if (search == null) return const [];
+  return search.ygoprodeckArtworks(passcode);
+});
 
 /// The scans of a card, fetched once per card.
 final artworksProvider = FutureProvider.family<List<Artwork>, ArtworkKey>((ref, key) async {
