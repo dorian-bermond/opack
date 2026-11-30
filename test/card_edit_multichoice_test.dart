@@ -483,6 +483,11 @@ void main() {
     // The card has no French name of its own: the texts know it, as the
     // list shows it, and it is no custom change.
     expect(reads('card.name.fr'), 'Chariot de Feu');
+    // The text too, as the original the field reverts to.
+    expect(reads('text'), 'Texte.');
+    expect(find.byKey(const ValueKey('custom-text')), findsNothing);
+    expect(find.descendant(of: find.byKey(const Key('editDrawnCard')), matching: find.text('Texte.')),
+        findsOneWidget);
     expect(find.byKey(const ValueKey('custom-card.name.fr')), findsNothing);
     expect(find.descendant(of: find.byKey(const Key('editDrawnCard')), matching: find.text('Chariot de Feu')),
         findsOneWidget);

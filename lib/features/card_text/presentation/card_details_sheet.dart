@@ -43,6 +43,21 @@ TextVersion? shownVersion(WidgetRef ref, CardData card, String lang) {
   )];
 }
 
+/// [shownVersion] read once, outside a build (an editor opening).
+TextVersion? readShownVersion(WidgetRef ref, CardData card, String lang) {
+  final passcode = card.passcode;
+  if (passcode == null) return null;
+  final versions = ref.read(cardTextsProvider).value?[textKey(passcode)]?[lang];
+  if (versions == null || versions.isEmpty) return null;
+  final prefs = ref.read(textPreferencesProvider);
+  return versions[chooseVersion(
+    versions,
+    printCode: card.id,
+    mode: prefs.mode,
+    override: prefs.overrideFor(passcode, lang),
+  )];
+}
+
 /// The name [card] is shown under for [lang]: its shown text version's, which
 /// knows translations the card itself may lack, else the card's own.
 String shownName(WidgetRef ref, CardData card, String lang) =>

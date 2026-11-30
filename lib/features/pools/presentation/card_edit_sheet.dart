@@ -16,7 +16,6 @@ import '../../card_info/domain/ygo_words.dart';
 import '../../card_render/generated_card.dart';
 import '../../card_render/ygo_card_face.dart';
 import '../../card_text/data/card_text_repository.dart';
-import '../../card_text/domain/card_text.dart';
 import '../../card_text/presentation/card_details_sheet.dart';
 import 'artwork_chooser.dart';
 import '../../../shared/images/square_crop_dialog.dart';
@@ -388,6 +387,7 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
     _language = language;
     _versions = _otherVersions(_infos);
     _seedName();
+    _seedText();
     _fallbackName(ref.read(cardLanguagesProvider).data ?? language);
   }
 
@@ -402,21 +402,28 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
     final base = fieldText(_bases[nameKey]);
     if (base.isNotEmpty && base != _fellBackTo) return;
     final card = widget.play.bases[_id] ?? widget.card;
-    final passcode = card.passcode;
-    if (passcode == null) return;
-    final versions = ref.read(cardTextsProvider).value?[textKey(passcode)]?[data];
-    if (versions == null || versions.isEmpty) return;
-    final prefs = ref.read(textPreferencesProvider);
-    final shown = versions[chooseVersion(
-      versions,
-      printCode: card.id,
-      mode: prefs.mode,
-      override: prefs.overrideFor(passcode, data),
-    )].name;
+    final shown = readShownVersion(ref, card, data)?.name;
     if (shown == null || shown.isEmpty) return;
     _bases[nameKey] = shown;
     if (controller.text.isEmpty || controller.text == _fellBackTo) controller.text = shown;
     _fellBackTo = null;
+  }
+
+  /// Gives the text field the wording the app carries in the data
+  /// language (the details fetched may read English), unless the user
+  /// typed another; the original the field reverts to is that wording.
+  void _seedText() {
+    final controller = _controllers['text'];
+    if (controller == null) return;
+    final data = ref.read(cardLanguagesProvider).data ?? _language;
+    final card = widget.play.bases[_id] ?? widget.card;
+    final version = readShownVersion(ref, card, data);
+    if (version == null || version.text.isEmpty) return;
+    final base = fieldText(_bases['text']);
+    if (base == version.text) return;
+    final untouched = controller.text == base;
+    _bases['text'] = version.text;
+    if (untouched) controller.text = version.text;
   }
 
   /// The name shown for [data] when the texts have none: the card's own
@@ -851,7 +858,10 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     // The texts may load after the sheet opened: the name follows.
-    ref.listen(cardTextsProvider, (_, _) => setState(_seedName));
+    ref.listen(cardTextsProvider, (_, _) => setState(() {
+      _seedName();
+      _seedText();
+    }));
 
     // What leads a field on its line: its icon and name, then the custom
     // flag and the way back to the original.

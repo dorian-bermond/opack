@@ -7,6 +7,7 @@ import '../card_info/data/card_info_repository.dart';
 import '../card_info/domain/card_info.dart';
 import '../card_text/data/card_text_repository.dart';
 import '../card_text/presentation/card_details_sheet.dart';
+import '../pools/domain/ygo_localize.dart';
 import '../catalog/domain/models.dart';
 import '../pools/domain/play_pool.dart';
 import 'ygo_card_face.dart';
@@ -38,8 +39,19 @@ YgoCardInfo? generatedYgoInfo(WidgetRef ref, PlayPool? play, CardData card) {
   if (renderedArtworkKey(card.artwork) != null) return null;
   if (!ref.watch(generatedCardsProvider)) return null;
   final infos = ref.watch(poolCardInfoProvider(play.pool.id)).value?.infos;
-  final info = play.customizedInfo(card.id, infos?[card.id]);
+  final info = play.customizedInfo(card.id, localizedYgoInfo(ref, card, infos?[card.id]));
   return info is YgoCardInfo ? info : null;
+}
+
+/// [info] reading the text the app carries for [card] in the data
+/// language, where it has one: the details fetched may read English.
+CardInfo? localizedYgoInfo(WidgetRef ref, CardData card, CardInfo? info) {
+  if (info is! YgoCardInfo) return info;
+  final language =
+      ref.watch(cardLanguagesProvider).data ?? WidgetsBinding.instance.platformDispatcher.locale.languageCode;
+  final version = shownVersion(ref, card, language);
+  if (version == null || version.text.isEmpty || version.text == info.text) return info;
+  return ygoInfoWithText(info, version.text);
 }
 
 /// [card] drawn from [info] (see [YgoCardFace]) in the data language, with
