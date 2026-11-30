@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../card_render/generated_card.dart';
 import '../../../shared/widgets/card_tile.dart';
 import '../../card_info/data/card_info_repository.dart';
 import '../../card_info/domain/card_filter.dart';
@@ -260,7 +261,7 @@ class _TierlistState extends ConsumerState<_Tierlist> {
 
     final allItems = [
       for (final e in play.entries)
-        (card: e.card, info: play.customizedInfo(e.card.id, infos[e.card.id]), tags: play.tagsOfCard(e.card.id)),
+        (card: e.card, info: play.customizedInfo(e.card.id, localizedYgoInfo(ref, e.card, infos[e.card.id])), tags: play.tagsOfCard(e.card.id)),
     ];
     final inTag = _tag == null ? null : {for (final c in play.tagCards[_tag] ?? const <CardData>[]) c.id};
     final group = [

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/settings/card_languages.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../card_render/generated_card.dart';
 import '../../card_info/data/card_info_repository.dart';
 import '../../card_text/presentation/card_details_sheet.dart';
 import '../data/pool_repository.dart';
@@ -56,7 +57,7 @@ class _CopiesState extends ConsumerState<_Copies> {
     final items = [
       for (final e in play.entries)
         if (query.isEmpty || shownName(ref, e.card, language).toLowerCase().contains(query) || e.card.id.toLowerCase().contains(query))
-          (card: e.card, info: play.customizedInfo(e.card.id, infos[e.card.id]), tags: play.tagsOfCard(e.card.id)),
+          (card: e.card, info: play.customizedInfo(e.card.id, localizedYgoInfo(ref, e.card, infos[e.card.id])), tags: play.tagsOfCard(e.card.id)),
     ]..sort((a, b) => shownName(ref, a.card, language).compareTo(shownName(ref, b.card, language)));
 
     final actions = PoolCardActions(

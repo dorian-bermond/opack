@@ -7,6 +7,7 @@ import '../../../core/router.dart';
 import '../../../core/settings/ygo_settings.dart';
 import '../../../core/settings/card_languages.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../card_render/generated_card.dart';
 import '../../../shared/images/card_image_cache.dart';
 import '../../card_info/data/card_info_repository.dart';
 import '../../card_info/data/card_search.dart';
@@ -715,7 +716,7 @@ class _PoolEditorState extends ConsumerState<_PoolEditor> {
     final query = _query.trim().toLowerCase();
     final allItems = [
       for (final e in play.entries)
-        (card: e.card, info: play.customizedInfo(e.card.id, infos[e.card.id]), tags: play.tagsOfCard(e.card.id)),
+        (card: e.card, info: play.customizedInfo(e.card.id, localizedYgoInfo(ref, e.card, infos[e.card.id])), tags: play.tagsOfCard(e.card.id)),
     ];
     final shownNames = {for (final e in play.entries) e.card.id: shownName(ref, e.card, language)};
     String nameOf(CardData card) => shownNames[card.id] ?? card.nameFor(language);
