@@ -99,10 +99,26 @@ void main() {
     expect(parseFieldText('a, b ,c', ['z']), ['a', 'b', 'c']);
     expect(parseFieldText('  ', 'old'), isNull);
     expect(parseFieldText('true', false), isTrue);
+    // Nothing to shape by: the field's kind tells.
+    expect(parseFieldText('2400', null, key: 'atk'), 2400);
+    expect(parseFieldText('Top, Bottom', null, key: 'linkMarkers'), ['Top', 'Bottom']);
+    expect(parseFieldText('Zombie', null, key: 'race'), 'Zombie');
+    // A blank card offers every field, empty.
+    expect(editableInfoFields(blankYgoInfo()).keys, containsAll(['atk', 'def', 'level', 'race', 'attribute', 'text']));
+    expect(editableInfoFields(blankYgoInfo())['atk'], isNull);
   });
 
   test('a pool keeps its customs, applies them when resolved and remembers the originals', () {
     var pool = Pool.empty(Game.ygo, name: 'p').withSource(const CardsSource([card]), cards: [card]);
+    // A Yu-Gi-Oh! card without details takes its customs on a blank one.
+    final blank = customizeInfo(null, const {'atk': 1000, 'race': 'Zombie'}, game: Game.ygo);
+    expect(blank, isA<YgoCardInfo>());
+    final blankYgo = blank! as YgoCardInfo;
+    expect(blankYgo.atk, 1000);
+    expect(blankYgo.race, 'Zombie');
+    expect(blankYgo.kind, YgoKind.monster);
+    expect(customizeInfo(null, const {'atk': 1000}, game: Game.mtg), isNull);
+    expect(customizeInfo(null, const {'card.name.en': 'X'}, game: Game.ygo), isNull, reason: 'no detail custom');
     pool = pool.withCustom(card.id, 'card.name.en', 'Omega').withCustom(card.id, 'atk', 3000);
     expect(pool.customsOf(card.id), {'card.name.en': 'Omega', 'atk': 3000});
     final reloaded = Pool.fromJson(jsonDecode(jsonEncode(pool.toJson())) as Map<String, dynamic>);

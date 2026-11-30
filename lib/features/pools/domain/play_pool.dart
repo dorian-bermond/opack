@@ -189,7 +189,8 @@ class PlayPool {
   final Map<String, CardData> bases;
 
   /// [info] as the pool shows it for [cardId]: its custom fields applied.
-  CardInfo? customizedInfo(String cardId, CardInfo? info) => customizeInfo(info, pool.customsOf(cardId));
+  CardInfo? customizedInfo(String cardId, CardInfo? info) =>
+      customizeInfo(info, pool.customsOf(cardId), game: pool.game);
 
   /// Distinct cards of the pool, for the editor.
   final List<PoolEntry> entries;

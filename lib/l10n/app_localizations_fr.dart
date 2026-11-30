@@ -946,6 +946,19 @@ class AppLocalizationsFr extends AppLocalizations {
   String get customOption => 'Personnalisé…';
 
   @override
+  String get noDetailsHint =>
+      'Aucun détail n\'a été récupéré pour cette carte : remplissez-les, préremplissez-les depuis une autre impression, ou récupérez-les.';
+
+  @override
+  String get fetchDetails => 'Récupérer';
+
+  @override
+  String get detailsFetched => 'Détails récupérés : rouvrez la carte.';
+
+  @override
+  String get detailsNotFound => 'Aucun détail trouvé pour cette carte.';
+
+  @override
   String get saveRender => 'Enregistrer le rendu';
 
   @override
@@ -1636,7 +1649,24 @@ class AppLocalizationsFr extends AppLocalizations {
   String get useDefaultVersion => 'Par défaut';
 
   @override
-  String get swapArtwork => 'Changer l\'illustration';
+  String get swapArtwork => 'Changer la version';
+
+  @override
+  String get chooseArtwork => 'Changer l\'illustration';
+
+  @override
+  String get noArtworkFound =>
+      'Aucune autre illustration n\'est connue pour cette carte.';
+
+  @override
+  String get uploadArtwork => 'Image personnelle';
+
+  @override
+  String get cropArtworkTitle => 'Cadrer l\'illustration';
+
+  @override
+  String get cropArtworkHint =>
+      'Déplacez et zoomez : ce que montre le carré est l\'illustration.';
 
   @override
   String get artworkOwn => 'Illustration d\'origine';

@@ -37,6 +37,9 @@ class ImageSource {
 /// through an `allimages` lookup, see [wikiScanLookup]), then YGOPRODeck by
 /// passcode. `null` when the card has no usable key.
 ImageSource? cardImageSource(CardData card, {String language = 'en'}) {
+  // An artwork of the user's own goes on the drawn card: the card's own
+  // picture stays its scan.
+  if (customArtworkKey(card.artwork) != null) return cardImageSource(card.withArtwork(null), language: language);
   // A chosen artwork is one precise picture: no language variant, no fallback.
   if (card.artwork case final artwork?) return artworkImageSource(card, artwork);
   if (card.scryfallId case final id?) {
@@ -72,6 +75,10 @@ ImageSource? cardImageSource(CardData card, {String language = 'en'}) {
 /// cropped picture of the artwork chosen for it when that is one of
 /// theirs, else of its passcode. `null` without either.
 ImageSource? ygoArtworkSource(CardData card) {
+  if (customArtworkKey(card.artwork) case final key?) {
+    // A square picture of the user's own, in the cache already.
+    return ImageSource(key, Uri(scheme: 'render', host: 'local', path: '/$key'), extension: 'png');
+  }
   final id = int.tryParse(card.artwork ?? '') ?? int.tryParse(card.passcode ?? '');
   if (id == null) return null;
   return ImageSource('ygo-art-$id', Uri.https('images.ygoprodeck.com', '/images/cards_cropped/$id.jpg'));
@@ -152,6 +159,14 @@ ImageSource artworkImageSource(CardData card, String artwork, {bool small = fals
 /// The artwork value a card takes to be shown as a render the app saved
 /// (see [CardImageCache.store]): `render:` and the cache key.
 String renderedArtwork(String key) => 'render:$key';
+
+/// The artwork value a card takes to be drawn with a square picture of
+/// the user's own (see [CardImageCache.store]): `art:` and the cache key.
+String customArtwork(String key) => 'art:$key';
+
+/// The cache key of a custom [artwork], `null` for any other artwork.
+String? customArtworkKey(String? artwork) =>
+    artwork != null && artwork.startsWith('art:') ? artwork.substring(4) : null;
 
 /// The cache key of a rendered [artwork], `null` for any other artwork.
 String? renderedArtworkKey(String? artwork) =>

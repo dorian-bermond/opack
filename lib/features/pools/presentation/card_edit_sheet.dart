@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/settings/card_languages.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/images/card_image_cache.dart';
+import 'package:file_picker/file_picker.dart';
 import '../../card_info/data/card_info_repository.dart';
 import '../../card_info/domain/card_info.dart';
 import '../../card_info/domain/ygo_words.dart';
@@ -16,7 +18,8 @@ import '../../card_render/ygo_card_face.dart';
 import '../../card_text/data/card_text_repository.dart';
 import '../../card_text/domain/card_text.dart';
 import '../../card_text/presentation/card_details_sheet.dart';
-import '../../../shared/images/artwork_picker.dart';
+import 'artwork_chooser.dart';
+import '../../../shared/images/square_crop_dialog.dart';
 import '../../catalog/domain/models.dart';
 import '../data/pool_repository.dart';
 import '../domain/card_customs.dart';
@@ -207,8 +210,28 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
   /// The original values, by key: what a custom field reverts to.
   late final Map<String, Object?> _bases;
 
-  /// The card's original details, `null` when none were downloaded.
+  /// The card's original details, `null` when none were downloaded (a
+  /// Yu-Gi-Oh! card then edits a blank one).
   CardInfo? _baseInfo;
+  bool _hasDetails = true;
+  bool _fetching = false;
+
+  /// The card's own name put in the name field while the texts had none.
+  String? _fellBackTo;
+
+  /// Asks the card's details again; once there, the sheet closes to open
+  /// on them.
+  Future<void> _fetchDetails() async {
+    final l10n = AppLocalizations.of(context);
+    setState(() => _fetching = true);
+    final notifier = ref.read(poolCardInfoProvider(widget.play.pool.id).notifier);
+    await notifier.fetchMissing(_game, [widget.card], language: dataLanguage(ref, context));
+    if (!mounted) return;
+    final found = ref.read(poolCardInfoProvider(widget.play.pool.id)).value?.infos.containsKey(_id) ?? false;
+    setState(() => _fetching = false);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(found ? l10n.detailsFetched : l10n.detailsNotFound)));
+    if (found) Navigator.pop(context, false);
+  }
 
   /// The field keys in order: the card's, then its details'.
   late final List<String> _keys;
@@ -243,12 +266,41 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
   Pool get _latestPool =>
       ref.read(poolsProvider).value?.where((p) => p.id == widget.play.pool.id).firstOrNull ?? widget.play.pool;
 
-  /// Opens the artwork picker for the card; the drawn card follows the choice.
-  Future<void> _pickArtwork() async {
-    final changed = await pickArtwork(context, poolId: widget.play.pool.id, card: _shownCard);
-    if (!changed || !mounted) return;
+  /// Takes a picture of the user's own as the card's artwork, framed
+  /// square by them, kept in the cache; the drawn card follows.
+  Future<void> _uploadArtwork() async {
+    final cache = ref.read(cardImageCacheProvider);
+    if (cache == null) return;
+    final file = await FilePicker.pickFile(type: FileType.image);
+    if (file == null || !mounted) return;
+    await _cropAndUse(cache, await file.readAsBytes());
+  }
+
+  Future<void> _cropAndUse(CardImageCache cache, Uint8List bytes) async {
+    final cropped = await cropSquareDialog(context, bytes);
+    if (cropped == null || !mounted) return;
+    final key = 'art-${widget.play.pool.id}-$_id-${DateTime.now().millisecondsSinceEpoch}'
+        .replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+    await cache.store(key, cropped);
+    await ref.read(poolsProvider.notifier).save(_latestPool.withArtwork(_id, customArtwork(key)));
+    if (!mounted) return;
     setState(() {
-      _artwork = _latestPool.artworks[_id];
+      _artwork = customArtwork(key);
+      _artworkChanged = true;
+    });
+  }
+
+  /// Lets the user pick the artwork the drawn card shows: one of the
+  /// card's arts, or a picture of their own; the drawn card follows.
+  Future<void> _pickArtwork() async {
+    final current = _artworkChanged ? _artwork : widget.card.artwork;
+    final picked = await chooseYgoArtwork(context, card: widget.card, current: current);
+    if (picked == null || !mounted) return;
+    if (picked == uploadArtworkChoice) return _uploadArtwork();
+    await ref.read(poolsProvider.notifier).save(_latestPool.withArtwork(_id, picked));
+    if (!mounted) return;
+    setState(() {
+      _artwork = picked;
       _artworkChanged = true;
     });
   }
@@ -275,7 +327,9 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
     super.initState();
     final base = widget.play.bases[_id] ?? widget.card;
     final infos = ref.read(poolCardInfoProvider(widget.play.pool.id)).value?.infos ?? const {};
-    final baseInfo = infos[_id];
+    // A Yu-Gi-Oh! card without details is a blank one to fill in.
+    _hasDetails = infos.containsKey(_id);
+    final baseInfo = infos[_id] ?? (_game == Game.ygo ? blankYgoInfo(name: base.nameFor('en')) : null);
     _baseInfo = baseInfo;
     _bases = {
       // The names are not edited here: a card keeps its own.
@@ -334,6 +388,7 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
     _language = language;
     _versions = _otherVersions(_infos);
     _seedName();
+    _fallbackName(ref.read(cardLanguagesProvider).data ?? language);
   }
 
   /// Gives the name field of the data language the name the card is
@@ -343,7 +398,9 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
     final data = ref.read(cardLanguagesProvider).data ?? _language;
     final nameKey = '${cardFieldPrefix}name.$data';
     final controller = _controllers[nameKey];
-    if (controller == null || fieldText(_bases[nameKey]).isNotEmpty) return;
+    if (controller == null) return;
+    final base = fieldText(_bases[nameKey]);
+    if (base.isNotEmpty && base != _fellBackTo) return;
     final card = widget.play.bases[_id] ?? widget.card;
     final passcode = card.passcode;
     if (passcode == null) return;
@@ -358,7 +415,21 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
     )].name;
     if (shown == null || shown.isEmpty) return;
     _bases[nameKey] = shown;
-    if (controller.text.isEmpty) controller.text = shown;
+    if (controller.text.isEmpty || controller.text == _fellBackTo) controller.text = shown;
+    _fellBackTo = null;
+  }
+
+  /// The name shown for [data] when the texts have none: the card's own
+  /// in that language, else in English.
+  void _fallbackName(String data) {
+    final nameKey = '${cardFieldPrefix}name.$data';
+    final controller = _controllers[nameKey];
+    if (controller == null || controller.text.isNotEmpty) return;
+    final own = widget.card.nameFor(data);
+    if (own.isEmpty) return;
+    if (fieldText(_bases[nameKey]).isEmpty) _bases[nameKey] = own;
+    controller.text = own;
+    _fellBackTo = own;
   }
 
   /// The other printings of the card (same base id) with details, as the
@@ -481,7 +552,7 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
         _ => ygoTypeString(categories, '${_bases[key] ?? ''}'),
       };
     }
-    return parseFieldText(_kept(key, _controllers[key]!.text), _bases[key]);
+    return parseFieldText(_kept(key, _controllers[key]!.text), _bases[key], key: key);
   }
 
   /// The fields told from the subtypes rather than edited; the tribe (or a
@@ -1013,6 +1084,23 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (!_hasDetails)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          children: [
+                            Icon(Icons.info_outline, size: 18, color: theme.colorScheme.onSurfaceVariant),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text(l10n.noDetailsHint, style: theme.textTheme.bodySmall)),
+                            TextButton.icon(
+                              key: const Key('fetchDetails'),
+                              onPressed: _fetching || ref.read(cardInfoFetcherProvider) == null ? null : _fetchDetails,
+                              icon: const Icon(Icons.cloud_download_outlined, size: 18),
+                              label: Text(l10n.fetchDetails),
+                            ),
+                          ],
+                        ),
+                      ),
                     // What can be done with the whole card: prefilled from
                     // another printing, kept as a picture.
                     Wrap(
@@ -1025,12 +1113,13 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
                             icon: const Icon(Icons.file_download_outlined, size: 18),
                             label: Text(l10n.prefillFromVersion),
                           ),
-                        TextButton.icon(
-                          key: const Key('editArtwork'),
-                          onPressed: _pickArtwork,
-                          icon: const Icon(Icons.image_outlined, size: 18),
-                          label: Text(l10n.swapArtwork),
-                        ),
+                        if (_game == Game.ygo && ref.watch(cardImageCacheProvider) != null)
+                          TextButton.icon(
+                            key: const Key('editArtwork'),
+                            onPressed: _pickArtwork,
+                            icon: const Icon(Icons.image_outlined, size: 18),
+                            label: Text(l10n.chooseArtwork),
+                          ),
                         if (_drawnInfo != null && ref.watch(cardImageCacheProvider) != null)
                           Tooltip(
                             message: l10n.saveRenderHint,

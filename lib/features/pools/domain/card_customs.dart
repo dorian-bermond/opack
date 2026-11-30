@@ -71,13 +71,37 @@ const ygoSupertypeKey = 'supertype';
 /// a Yu-Gi-Oh! card's kind as its supertype.
 Map<String, Object?> editableInfoFields(CardInfo info) => {
       if (info is YgoCardInfo) ygoSupertypeKey: info.kind.label,
+      // Every field a Yu-Gi-Oh! card may have, empty ones included: a card
+      // without details has them all to fill in.
+      if (info is YgoCardInfo) for (final key in ygoDetailFields) key: null,
       for (final MapEntry(key: key, value: value) in info.toJson().entries)
         if (key != 'game' && key != 'kind' && (value is! List || value.every((e) => e is String))) key: value,
     };
 
+/// The fields of a Yu-Gi-Oh! card's details, in the order they are kept.
+const ygoDetailFields = [
+  'race', 'attribute', 'level', 'linkRating', 'linkMarkers', 'scale', 'atk', 'def', 'archetype', 'text', 'setCode',
+];
+
+/// The fields that hold a number, and the ones that hold words, when
+/// nothing tells their shape (an empty field of a blank card).
+const numberFields = {'level', 'linkRating', 'scale', 'atk', 'def', 'manaValue', 'cost', 'power', 'counter', 'life', 'loyalty'};
+const wordListFields = {'linkMarkers', 'categories', 'keywords', 'types', 'supertypes', 'subtypes', 'colorIdentity'};
+
+/// The details of a Yu-Gi-Oh! card none were fetched for: a plain effect
+/// monster, every field to fill in.
+YgoCardInfo blankYgoInfo({String name = ''}) =>
+    YgoCardInfo(name: name, kind: YgoKind.monster, type: 'Effect Monster', categories: const ['Effect'], frameType: 'effect');
+
+/// Whether [customs] hold a detail field (not a `card.…` one).
+bool hasDetailCustoms(CardCustoms customs) => customs.keys.any((k) => !k.startsWith(cardFieldPrefix));
+
 /// [info] with [customs] applied (the `card.…` ones aside); `null` without
-/// details, and [info] itself when the result cannot be read back.
-CardInfo? customizeInfo(CardInfo? info, CardCustoms customs) {
+/// details, unless the [game] is Yu-Gi-Oh! and the customs hold details:
+/// they fill in a blank card. [info] itself when the result cannot be
+/// read back.
+CardInfo? customizeInfo(CardInfo? info, CardCustoms customs, {Game? game}) {
+  if (info == null && game == Game.ygo && hasDetailCustoms(customs)) info = blankYgoInfo();
   if (info == null || customs.isEmpty) return info;
   final json = info.toJson();
   var changed = false;
@@ -113,11 +137,16 @@ String fieldText(Object? value) => switch (value) {
       _ => '$value',
     };
 
-/// A field value typed back, shaped like [base]: a number for a number,
-/// words for a list, `null` for nothing.
-Object? parseFieldText(String text, Object? base) {
+/// A field value typed back, shaped like [base] (a number for a number,
+/// words for a list), or like [key]'s fields when [base] is nothing;
+/// `null` for nothing.
+Object? parseFieldText(String text, Object? base, {String? key}) {
   final trimmed = text.trim();
   if (trimmed.isEmpty) return null;
+  if (base == null && key != null) {
+    if (numberFields.contains(key)) return int.tryParse(trimmed) ?? trimmed;
+    if (wordListFields.contains(key)) return [for (final w in trimmed.split(',')) if (w.trim().isNotEmpty) w.trim()];
+  }
   return switch (base) {
     int() => int.tryParse(trimmed) ?? trimmed,
     double() => double.tryParse(trimmed) ?? trimmed,

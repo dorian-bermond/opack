@@ -247,6 +247,9 @@ void main() {
     await tester.tap(find.byKey(const Key('editCard')));
     await settleLoading(tester);
     expect(find.byKey(const ValueKey('field-card.name.en')), findsOneWidget, reason: 'the name of the data language');
+    // No details fetched: a blank Yu-Gi-Oh! card to fill in, said so.
+    expect(find.byKey(const ValueKey('field-atk')), findsOneWidget);
+    expect(find.byKey(const Key('fetchDetails')), findsOneWidget);
     expect(find.byKey(const ValueKey('field-card.colors')), findsNothing, reason: 'no color letters on a Yu-Gi-Oh! card');
     await tester.tap(find.byKey(const Key('applyCardEdit')));
     await settleLoading(tester);

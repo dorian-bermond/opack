@@ -1652,6 +1652,30 @@ abstract class AppLocalizations {
   /// **'Custom…'**
   String get customOption;
 
+  /// No description provided for @noDetailsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'No details were fetched for this card: fill them in, prefill them from another printing, or fetch them.'**
+  String get noDetailsHint;
+
+  /// No description provided for @fetchDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetch'**
+  String get fetchDetails;
+
+  /// No description provided for @detailsFetched.
+  ///
+  /// In en, this message translates to:
+  /// **'Details fetched: open the card again.'**
+  String get detailsFetched;
+
+  /// No description provided for @detailsNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No details found for this card.'**
+  String get detailsNotFound;
+
   /// No description provided for @saveRender.
   ///
   /// In en, this message translates to:
@@ -2813,8 +2837,38 @@ abstract class AppLocalizations {
   /// No description provided for @swapArtwork.
   ///
   /// In en, this message translates to:
-  /// **'Swap artwork'**
+  /// **'Change the version'**
   String get swapArtwork;
+
+  /// No description provided for @chooseArtwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the artwork'**
+  String get chooseArtwork;
+
+  /// No description provided for @noArtworkFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No other artwork is known for this card.'**
+  String get noArtworkFound;
+
+  /// No description provided for @uploadArtwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Picture of your own'**
+  String get uploadArtwork;
+
+  /// No description provided for @cropArtworkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Frame the artwork'**
+  String get cropArtworkTitle;
+
+  /// No description provided for @cropArtworkHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag and zoom: what the square shows is the artwork.'**
+  String get cropArtworkHint;
 
   /// No description provided for @artworkOwn.
   ///

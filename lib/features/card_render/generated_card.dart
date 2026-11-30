@@ -32,7 +32,8 @@ class GeneratedCardsSetting extends Notifier<bool> {
 /// rather than shown as its scan: a Yu-Gi-Oh! card of the pool with edited
 /// fields, whose details are known. `null` otherwise.
 YgoCardInfo? generatedYgoInfo(WidgetRef ref, PlayPool? play, CardData card) {
-  if (play == null || play.pool.game != Game.ygo || card.customFields.isEmpty) return null;
+  if (play == null || play.pool.game != Game.ygo) return null;
+  if (card.customFields.isEmpty && customArtworkKey(card.artwork) == null) return null;
   // A render the app saved is the card's picture: shown as it is.
   if (renderedArtworkKey(card.artwork) != null) return null;
   if (!ref.watch(generatedCardsProvider)) return null;

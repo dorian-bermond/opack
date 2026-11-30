@@ -941,6 +941,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get customOption => 'Custom…';
 
   @override
+  String get noDetailsHint =>
+      'No details were fetched for this card: fill them in, prefill them from another printing, or fetch them.';
+
+  @override
+  String get fetchDetails => 'Fetch';
+
+  @override
+  String get detailsFetched => 'Details fetched: open the card again.';
+
+  @override
+  String get detailsNotFound => 'No details found for this card.';
+
+  @override
   String get saveRender => 'Save the render';
 
   @override
@@ -1628,7 +1641,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get useDefaultVersion => 'Use default';
 
   @override
-  String get swapArtwork => 'Swap artwork';
+  String get swapArtwork => 'Change the version';
+
+  @override
+  String get chooseArtwork => 'Change the artwork';
+
+  @override
+  String get noArtworkFound => 'No other artwork is known for this card.';
+
+  @override
+  String get uploadArtwork => 'Picture of your own';
+
+  @override
+  String get cropArtworkTitle => 'Frame the artwork';
+
+  @override
+  String get cropArtworkHint =>
+      'Drag and zoom: what the square shows is the artwork.';
 
   @override
   String get artworkOwn => 'Own artwork';
