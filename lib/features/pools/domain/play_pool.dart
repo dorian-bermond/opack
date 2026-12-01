@@ -32,6 +32,7 @@ class PlayPool {
     required this.entries,
     required this.boosters,
     required this.tagCards,
+    this.dealtTagCards = const {},
     this.bases = const {},
     this.sets = const {},
     this.layoutSet,
@@ -78,10 +79,15 @@ class PlayPool {
       BoosterLayout(:final booster) => booster,
       RandomLayout() => null,
     };
-    // The sideboard is set aside: its cards are listed, not dealt.
     final tagCards = {
       for (final MapEntry(key: tag, value: def) in pool.tags.entries)
-        tag: [for (final id in def.cards) if (!pool.isSideboard(id)) if (byId[id] case final entry?) entry.card],
+        tag: [for (final id in def.cards) if (byId[id] case final entry?) entry.card],
+    };
+    // The sideboard is set aside: its cards keep their tags (the tierlist
+    // places them), but are not dealt.
+    final dealtTagCards = {
+      for (final MapEntry(key: tag, value: cards) in tagCards.entries)
+        tag: [for (final card in cards) if (!pool.isSideboard(card.id)) card],
     };
     final prefill = layoutSet == null ? null : prefillFromSet(layoutSet, booster: booster);
     final exactTags = prefill != null && sameTags(pool, prefill);
@@ -113,9 +119,9 @@ class PlayPool {
         );
         continue;
       }
-      final formula = poolFormula(pool, kind.slots, tagCards, byId);
+      final formula = poolFormula(pool, kind.slots, dealtTagCards, byId);
       final shortSlot = kind.slots.any(
-          (slot) => slot.options.every((o) => (tagCards[o.tag] ?? const []).isEmpty));
+          (slot) => slot.options.every((o) => (dealtTagCards[o.tag] ?? const []).isEmpty));
       final sample = PoolDealer(formula, copiesOf: copiesOf);
       boosters[kind.name] = BoosterPlay(
         packSize: sample.packSize,
@@ -128,11 +134,11 @@ class PlayPool {
       for (final kind in pool.boosters)
         for (final slot in kind.slots)
           for (final option in slot.options)
-            for (final card in tagCards[option.tag] ?? const <CardData>[]) card.id,
+            for (final card in dealtTagCards[option.tag] ?? const <CardData>[]) card.id,
     };
     final sample = entries.isEmpty || pool.slots.isEmpty
         ? null
-        : PoolDealer(poolFormula(pool, pool.slots, tagCards, byId), copiesOf: copiesOf);
+        : PoolDealer(poolFormula(pool, pool.slots, dealtTagCards, byId), copiesOf: copiesOf);
     // The full formula's other variants reach every card of the set.
     final exactDefault = exactPool && exactTags && sameSlots(pool.slots, prefill.slots);
     return PlayPool(
@@ -142,6 +148,7 @@ class PlayPool {
       sets: sets,
       layoutSet: layoutSet,
       tagCards: tagCards,
+      dealtTagCards: dealtTagCards,
       boosters: boosters,
       cardCount: entries.isEmpty ? 0 : sample?.cardCount,
       unplaced: exactDefault ? 0 : entries.length - placed.length,
@@ -205,6 +212,9 @@ class PlayPool {
   /// Every tag to the pool's cards carrying it (cards no longer in the
   /// pool left out).
   final Map<String, List<CardData>> tagCards;
+
+  /// [tagCards] without the sideboard: what the packs draw from.
+  final Map<String, List<CardData>> dealtTagCards;
 
   /// Each kind of booster, by name.
   final Map<String, BoosterPlay> boosters;

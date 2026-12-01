@@ -430,7 +430,8 @@ void main() {
     expect(back.sideboard, {'X-2'});
     final play = PlayPool.resolve(back, sets: const {}, cubes: const {});
     expect(play.entries.map((e) => e.card.id), ['X-1', 'X-2'], reason: 'listed all the same');
-    expect(play.tagCards['rarity:common']!.map((c) => c.id), ['X-1'], reason: 'not dealt');
+    expect(play.tagCards['rarity:common']!.map((c) => c.id), ['X-1', 'X-2'], reason: 'tagged all the same');
+    expect(play.dealtTagCards['rarity:common']!.map((c) => c.id), ['X-1'], reason: 'not dealt');
     expect(back.withSideboard(['X-2'], aside: false).sideboard, isEmpty);
   });
 
