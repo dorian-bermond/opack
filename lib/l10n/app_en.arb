@@ -508,6 +508,7 @@
   "qualityHint": "Tags of one quality are exclusive: giving a card one takes the others away.",
   "plainTags": "Other tags",
   "tagBaskets": "Tag baskets",
+  "tagModes": "Tags and values",
   "basketsHint": "Drag a card onto a basket to give it that tag. Ctrl+Z undoes the last drop.",
   "undo": "Undo",
   "cardsPerRow": "Per row",

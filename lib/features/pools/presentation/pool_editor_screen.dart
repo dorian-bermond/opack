@@ -910,36 +910,53 @@ class _PoolEditorState extends ConsumerState<_PoolEditor> {
         title: InkWell(onTap: _rename, child: Text(pool.name)),
         actions: [
           IconButton(
-            key: const Key('newCustomCard'),
-            tooltip: l10n.newCustomCard,
-            icon: const Icon(Icons.add_card_outlined),
-            onPressed: _newCustomCard,
-          ),
-          IconButton(
             key: const Key('copiesButton'),
             tooltip: l10n.poolCopies,
             icon: const Icon(Icons.filter_none),
             onPressed: () => context.push(poolModePath(pool.game, pool.id, 'copies')),
           ),
-          IconButton(
-            key: const Key('tierlistButton'),
-            tooltip: l10n.tierlist,
-            icon: const Icon(Icons.leaderboard_outlined),
-            onPressed: () => context.push(poolModePath(pool.game, pool.id, 'tierlist')),
-          ),
-          IconButton(
-            key: const Key('wheelButton'),
-            tooltip: l10n.wheel,
-            icon: const Icon(Icons.donut_large_outlined),
-            onPressed: () => context.push(poolModePath(pool.game, pool.id, 'wheel')),
-          ),
-          IconButton(
-            key: const Key('basketsToggle'),
-            tooltip: l10n.tagBaskets,
-            isSelected: _baskets,
-            icon: const Icon(Icons.shopping_basket_outlined),
-            selectedIcon: const Icon(Icons.shopping_basket),
-            onPressed: () => setState(() => _baskets = !_baskets),
+          // The ways to give cards values and tags, in one menu.
+          PopupMenuButton<String>(
+            key: const Key('tagModesMenu'),
+            tooltip: l10n.tagModes,
+            icon: Icon(_baskets ? Icons.sell : Icons.sell_outlined),
+            onSelected: (mode) => switch (mode) {
+              'baskets' => setState(() => _baskets = !_baskets),
+              _ => context.push(poolModePath(pool.game, pool.id, mode)),
+            },
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                key: const Key('tierlistButton'),
+                value: 'tierlist',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.leaderboard_outlined),
+                  title: Text(l10n.tierlist),
+                ),
+              ),
+              PopupMenuItem(
+                key: const Key('wheelButton'),
+                value: 'wheel',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.donut_large_outlined),
+                  title: Text(l10n.wheel),
+                ),
+              ),
+              PopupMenuItem(
+                key: const Key('basketsToggle'),
+                value: 'baskets',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(_baskets ? Icons.shopping_basket : Icons.shopping_basket_outlined),
+                  title: Text(l10n.tagBaskets),
+                  trailing: _baskets ? const Icon(Icons.check, size: 18) : null,
+                ),
+              ),
+            ],
           ),
           if (ref.watch(cardSearchProvider) != null)
             IconButton(
@@ -1142,6 +1159,7 @@ class _PoolEditorState extends ConsumerState<_PoolEditor> {
       onAddBatch: _addBatch,
       onRemove: _removePicked,
       onClose: () => setState(() => _searchOpen = false),
+      onCustomCard: _newCustomCard,
     );
     return LayoutBuilder(builder: (context, constraints) {
       if (constraints.maxWidth < 900) return panel;

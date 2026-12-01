@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:opack/features/card_info/data/card_search.dart';
 import 'package:opack/features/pools/data/pool_repository.dart';
 import 'package:opack/features/pools/domain/pool.dart';
 import 'package:opack/shared/widgets/card_tile.dart';
@@ -16,9 +19,13 @@ void main() {
   });
 
   testWidgets('a custom card is made from its name and opens in the editor to fill in', (tester) async {
-    final container = await startApp(tester, locale: const Locale('en'));
+    final search = CardSearch(client: MockClient((_) async => http.Response('{"data":[]}', 200)));
+    final container = await startApp(tester, locale: const Locale('en'), cardSearch: search);
     await createPoolFromSet(tester, 'circuit', newPool: 'New pool', fromSet: 'From a set');
 
+    // From the add panel, beside the batch import.
+    await tester.tap(find.byKey(const Key('searchPanelToggle')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('newCustomCard')));
     await tester.pumpAndSettle();
     expect(find.text('New custom card'), findsWidgets);

@@ -2354,6 +2354,12 @@ abstract class AppLocalizations {
   /// **'Tag baskets'**
   String get tagBaskets;
 
+  /// No description provided for @tagModes.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags and values'**
+  String get tagModes;
+
   /// No description provided for @basketsHint.
   ///
   /// In en, this message translates to:

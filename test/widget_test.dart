@@ -523,6 +523,8 @@ void main() {
 
     // Cards are not draggable until basket mode is on.
     expect(find.byKey(const ValueKey('drag-CIBR-FR000')), findsNothing);
+    await tester.tap(find.byKey(const Key('tagModesMenu')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('basketsToggle')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('basket-rarity:rare')), findsOneWidget);
@@ -547,6 +549,8 @@ void main() {
     expect(find.descendant(of: find.byKey(const ValueKey('basket-rarity:rare')), matching: find.text('Rare · 20')), findsOneWidget);
     expect(tester.widget<TextButton>(find.byKey(const Key('undoDrop'))).enabled, isFalse);
 
+    await tester.tap(find.byKey(const Key('tagModesMenu')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('basketsToggle')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('basket-rarity:rare')), findsNothing);
@@ -555,6 +559,8 @@ void main() {
   testWidgets('tierlist: drag cards between tiers and the feed, undo with Ctrl+Z', (tester) async {
     final container = await startApp(tester, locale: const Locale('en'));
     await createPoolFromSet(tester, 'circuit', newPool: 'New pool', fromSet: 'From a set');
+    await tester.tap(find.byKey(const Key('tagModesMenu')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('tierlistButton')));
     await settleLoading(tester);
 
@@ -670,6 +676,8 @@ void main() {
     expect(container.read(poolsProvider).value!.single.tierlistQuality, 'power');
     await tester.pageBack();
     await settleLoading(tester);
+    await tester.tap(find.byKey(const Key('tagModesMenu')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('tierlistButton')));
     await settleLoading(tester);
     expect(find.text('Quality: Power'), findsOneWidget, reason: 'reopened on Power');
@@ -783,6 +791,8 @@ void main() {
     await tester.tap(find.text('List'));
     await tester.pumpAndSettle();
     await setGroupBy(tester, 'No grouping');
+    await tester.tap(find.byKey(const Key('tagModesMenu')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('tierlistButton')));
     await settleLoading(tester);
 

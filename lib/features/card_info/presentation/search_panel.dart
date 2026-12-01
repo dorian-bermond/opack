@@ -29,7 +29,11 @@ class SearchPanel extends ConsumerStatefulWidget {
     required this.onAddBatch,
     required this.onRemove,
     required this.onClose,
+    this.onCustomCard,
   });
+
+  /// Makes a card of the user's own from scratch, when given.
+  final VoidCallback? onCustomCard;
 
   final PlayPool pool;
   final void Function(FoundCard found) onAdd;
@@ -234,6 +238,13 @@ class _SearchPanelState extends ConsumerState<SearchPanel> {
                 label: Text(l10n.batchImport),
                 onPressed: _batch,
               ),
+              if (widget.onCustomCard case final onCustomCard?)
+                TextButton.icon(
+                  key: const Key('newCustomCard'),
+                  icon: const Icon(Icons.add_card_outlined),
+                  label: Text(l10n.newCustomCard),
+                  onPressed: onCustomCard,
+                ),
               if (view == PoolView.gallery) const GalleryColumnsControl(settingKey: 'search'),
             ],
           ),

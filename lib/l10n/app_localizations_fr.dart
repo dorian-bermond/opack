@@ -1345,6 +1345,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get tagBaskets => 'Paniers de tags';
 
   @override
+  String get tagModes => 'Tags et valeurs';
+
+  @override
   String get basketsHint =>
       'Glissez une carte sur un panier pour lui donner ce tag. Ctrl+Z annule le dernier dépôt.';
 
