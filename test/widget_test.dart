@@ -179,8 +179,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Stacks'));
     await tester.pumpAndSettle();
-    // The stacks column header (the layout tag chip is on the details page).
-    expect(find.textContaining('Secret rare · '), findsOneWidget);
+    // The stacks come grouped by frame unless a grouping is chosen: no
+    // rarity columns (the frames are unknown here, the details unfetched).
+    expect(find.byType(PoolStacksSliver), findsOneWidget);
+    expect(find.textContaining('Secret rare · '), findsNothing);
     await tester.tap(find.text('Spoiler'));
     await tester.pumpAndSettle();
     expect(find.textContaining('CIBR-FR0'), findsWidgets);

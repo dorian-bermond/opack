@@ -781,6 +781,11 @@ class _PoolEditorState extends ConsumerState<_PoolEditor> {
     items.removeWhere((item) => pool.isSideboard(item.card.id));
     final listed = {for (final e in play.entries) e.card.id: e.listed};
     final view = ref.watch(poolViewProvider);
+    // Stacks come grouped by frame (type) unless a grouping is chosen.
+    final stacksDefault = view == PoolView.stacks && _groupBy == GroupBy.none;
+    final groupBy = stacksDefault ? GroupBy.type : _groupBy;
+    final groupQuality = stacksDefault ? null : _groupQuality;
+    final groupBy2 = _groupBy2;
     final tagging = _taggingTag != null;
     final actions = PoolCardActions(
       copiesOf: (card) => pool.copiesOf(card.id, listed: listed[card.id] ?? 1),
@@ -1008,28 +1013,28 @@ class _PoolEditorState extends ConsumerState<_PoolEditor> {
         controller: _scroll,
         slivers: [
           SliverList.list(children: header),
-          if (view == PoolView.stacks && (_groupBy == GroupBy.none || _groupBy2 == GroupBy.none))
+          if (view == PoolView.stacks && (groupBy == GroupBy.none || groupBy2 == GroupBy.none))
             PoolStacksSliver(
               items: items,
               actions: actions,
-              labelOf: (item) => _groupBy == GroupBy.none
+              labelOf: (item) => groupBy == GroupBy.none
                   ? [stackLabel(_sort, item, language, nameOf: nameOf)]
-                  : _groupBy.labelsOf(item, language, quality: _groupQuality),
-              compare: (a, b) => _groupBy == GroupBy.none
+                  : groupBy.labelsOf(item, language, quality: groupQuality),
+              compare: (a, b) => groupBy == GroupBy.none
                   ? (a.$1 == '?' ? 1 : b.$1 == '?' ? -1 : _sort.compare(a.$2.first, b.$2.first, language, nameOf: nameOf))
-                  : compareGroups(_groupBy, _pool, language, quality: _groupQuality, a: a, b: b),
-              header: (label) => _groupBy == GroupBy.none
+                  : compareGroups(groupBy, _pool, language, quality: groupQuality, a: a, b: b),
+              header: (label) => groupBy == GroupBy.none
                   ? valueLabel(l10n, label, game: _pool.game)
-                  : groupHeader(l10n, _groupBy, label, game: _pool.game),
+                  : groupHeader(l10n, groupBy, label, game: _pool.game),
               onHeaderMenu: _groupMenu,
             )
           else if (view == PoolView.stacks)
             // Grouped twice: a foldable row of stacks per primary group,
             // its stacks split by the secondary grouping.
-            for (final (label, group) in _grouped(items, language, _groupBy, _groupQuality)) ...[
+            for (final (label, group) in _grouped(items, language, groupBy, groupQuality)) ...[
               _groupHeader(
                 key: label!,
-                title: '${groupHeader(l10n, _groupBy, label, game: _pool.game)} · ${group.length}',
+                title: '${groupHeader(l10n, groupBy, label, game: _pool.game)} · ${group.length}',
                 theme: theme,
                 level: 0,
                 cards: group,
@@ -1039,9 +1044,9 @@ class _PoolEditorState extends ConsumerState<_PoolEditor> {
                   key: ValueKey('stacks-$label'),
                   items: group,
                   actions: actions,
-                  labelOf: (item) => _groupBy2.labelsOf(item, language, quality: _groupQuality2),
-                  compare: (a, b) => compareGroups(_groupBy2, _pool, language, quality: _groupQuality2, a: a, b: b),
-                  header: (sub) => groupHeader(l10n, _groupBy2, sub, game: _pool.game),
+                  labelOf: (item) => groupBy2.labelsOf(item, language, quality: _groupQuality2),
+                  compare: (a, b) => compareGroups(groupBy2, _pool, language, quality: _groupQuality2, a: a, b: b),
+                  header: (sub) => groupHeader(l10n, groupBy2, sub, game: _pool.game),
                   onHeaderMenu: _groupMenu,
                 ),
             ]
