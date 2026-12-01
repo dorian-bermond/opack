@@ -81,6 +81,13 @@ class _TagWheelViewState extends ConsumerState<TagWheelView> {
   /// in the middle then, releasing takes the value away.
   bool _reached = false;
 
+  /// Where the pointer pressed: the wheel may open elsewhere, kept within
+  /// the window, and nothing happens until the pointer moves from there.
+  Offset _press = Offset.zero;
+
+  /// The room kept between the wheel and the window's edges.
+  static const _margin = 12.0;
+
   Pool get _pool => widget.play.pool;
 
   @override
@@ -97,14 +104,38 @@ class _TagWheelViewState extends ConsumerState<TagWheelView> {
 
   void _save(Pool pool) => ref.read(poolsProvider.notifier).save(pool);
 
-  List<String> get _values => _quality == null ? const [] : _pool.orderedValuesOf(_quality!);
+  /// Stands for the plain tags (the ones of no quality) as the wheel's
+  /// choice: a card holds any number of them, each part toggling one.
+  static const plainTags = '\u0000tags';
+
+  bool get _plain => _quality == plainTags;
+
+  /// The plain tags of the pool.
+  List<String> get _plainTagNames => [for (final t in _pool.tags.keys) if (Pool.qualityOf(t) == null) t];
+
+  List<String> get _values => switch (_quality) {
+        null => const [],
+        plainTags => _plainTagNames,
+        final quality => _pool.orderedValuesOf(quality),
+      };
+
+  /// The parts [card] holds: its value of the quality (one at most), or
+  /// its plain tags.
+  List<String> _heldBy(CardData card) {
+    final held = widget.play.tagsOfCard(card.id);
+    return [for (final v in _values) if (held.contains(v)) v];
+  }
 
   /// The value of the quality [card] holds, `null` for none.
-  String? _valueOf(CardData card) {
-    final quality = _quality;
-    if (quality == null) return null;
-    return widget.play.tagsOfCard(card.id).where((t) => Pool.qualityOf(t) == quality).firstOrNull;
-  }
+  String? _valueOf(CardData card) => _heldBy(card).firstOrNull;
+
+  /// A part as the user reads it: a value's name, or a tag's.
+  String _labelOf(AppLocalizations l10n, String tag) =>
+      _plain ? tagLabel(l10n, tag) : tagLabel(l10n, tag.substring(_quality!.length + 1));
+
+  /// A part's color: a value's, or a tag's own (the palette's by rank).
+  Color _colorOf(String tag) =>
+      _plain ? (tagColor(_pool, tag) ?? defaultValueColor(_values.indexOf(tag))) : valueColor(_pool, tag);
 
   Future<void> _pickQuality() async {
     final l10n = AppLocalizations.of(context);
@@ -121,6 +152,15 @@ class _TagWheelViewState extends ConsumerState<TagWheelView> {
                 title: Text(qualityLabel(l10n, quality)),
                 onTap: () => Navigator.pop(context, quality),
               ),
+            // The plain tags, each toggled on its own.
+            if (_plainTagNames.isNotEmpty)
+              ListTile(
+                key: const Key('wheelPlainTags'),
+                leading: Icon(_plain ? Icons.radio_button_checked : Icons.radio_button_unchecked),
+                title: Text(l10n.poolTags),
+                subtitle: Text(_plainTagNames.map((t) => tagLabel(l10n, t)).join(', ')),
+                onTap: () => Navigator.pop(context, plainTags),
+              ),
           ],
         ),
       ),
@@ -136,8 +176,17 @@ class _TagWheelViewState extends ConsumerState<TagWheelView> {
   }
 
   /// Gives [card] the value [tag] of the quality (its other value goes),
-  /// or takes its value away with `null`.
+  /// or takes its value away with `null`; a plain tag is toggled.
   void _apply(CardData card, String? tag) {
+    if (_plain) {
+      if (tag == null) return;
+      _undo.add(_pool);
+      final held = _pool.tags[tag]?.cards ?? const <String>[];
+      _save(held.contains(card.id)
+          ? _pool.withTag(tag, held.where((id) => id != card.id))
+          : _pool.withCardInTag(tag, card.id));
+      return;
+    }
     final current = _valueOf(card);
     if (tag == current) return;
     _undo.add(_pool);
@@ -152,8 +201,13 @@ class _TagWheelViewState extends ConsumerState<TagWheelView> {
 
   void _open(CardData card, Offset at) {
     _held = card;
-    _origin = at;
-    _offset = Offset.zero;
+    _press = at;
+    // The wheel whole within the window: moved in from an edge.
+    final size = MediaQuery.sizeOf(context);
+    final reach = _radius + 40 + _margin;
+    double within(double v, double max) => max < 2 * reach ? max / 2 : v.clamp(reach, max - reach);
+    _origin = Offset(within(at.dx, size.width), within(at.dy, size.height));
+    _offset = at - _origin;
     _reached = false;
     _wheel = OverlayEntry(builder: (_) => _buildWheel());
     Overlay.of(context).insert(_wheel!);
@@ -162,7 +216,8 @@ class _TagWheelViewState extends ConsumerState<TagWheelView> {
   void _move(Offset at) {
     if (_held == null) return;
     _offset = at - _origin;
-    if (_offset.distance >= _deadzone) _reached = true;
+    // Reached once the pointer left where it pressed for a part.
+    if ((at - _press).distance >= 8 && _offset.distance >= _deadzone) _reached = true;
     _wheel?.markNeedsBuild();
   }
 
@@ -176,7 +231,7 @@ class _TagWheelViewState extends ConsumerState<TagWheelView> {
     if (cancel) return;
     // Releasing without having reached the wheel leaves the card as it
     // is; coming back to the middle from a part takes its value away.
-    if (part == null && !_reached) return;
+    if (!_reached) return;
     _apply(card, part == null ? null : _values[part]);
   }
 
@@ -186,7 +241,7 @@ class _TagWheelViewState extends ConsumerState<TagWheelView> {
     final card = _held!;
     final values = _values;
     final part = wheelPartAt(_offset, count: values.length, deadzone: _deadzone);
-    final current = _valueOf(card);
+    final held = _heldBy(card);
     return Positioned(
       left: _origin.dx - _radius - 40,
       top: _origin.dy - _radius - 40,
@@ -196,10 +251,10 @@ class _TagWheelViewState extends ConsumerState<TagWheelView> {
         child: CustomPaint(
           key: const Key('tagWheel'),
           painter: _WheelPainter(
-            labels: [for (final v in values) tagLabel(l10n, v.substring(_quality!.length + 1))],
-            colors: [for (final v in values) valueColor(_pool, v)],
+            labels: [for (final v in values) _labelOf(l10n, v)],
+            colors: [for (final v in values) _colorOf(v)],
             highlighted: part,
-            currentPart: current == null ? null : values.indexOf(current),
+            currentParts: {for (final v in held) values.indexOf(v)},
             radius: _radius,
             deadzone: _deadzone,
             centerLabel: null,
@@ -260,7 +315,7 @@ class _TagWheelViewState extends ConsumerState<TagWheelView> {
                       key: const Key('wheelQuality'),
                       avatar: const Icon(Icons.category_outlined, size: 18),
                       label: Text(
-                          '${l10n.tierlistQuality}: ${quality == null ? l10n.noQualityYet : qualityLabel(l10n, quality)}'),
+                          '${l10n.tierlistQuality}: ${switch (quality) { null => l10n.noQualityYet, plainTags => l10n.poolTags, final q => qualityLabel(l10n, q) }}'),
                       onPressed: _pickQuality,
                     ),
                     Text(l10n.wheelHint, style: theme.textTheme.bodySmall),
@@ -287,12 +342,12 @@ class _TagWheelViewState extends ConsumerState<TagWheelView> {
                   itemCount: cards.length,
                   itemBuilder: (context, i) {
                     final card = cards[i];
-                    final value = _valueOf(card);
+                    final held = _heldBy(card);
                     return _WheelCard(
                       key: ValueKey('wheelCard-${card.id}'),
                       card: card,
-                      valueLabel: value == null ? null : tagLabel(l10n, value.substring(quality!.length + 1)),
-                      valueColor: value == null ? null : valueColor(_pool, value),
+                      valueLabel: held.isEmpty ? null : held.map((v) => _labelOf(l10n, v)).join(', '),
+                      valueColor: held.isEmpty ? null : _colorOf(held.first),
                       enabled: _values.isNotEmpty,
                       onPress: (at) => _open(card, at),
                       onMove: _move,
@@ -401,7 +456,7 @@ class _WheelPainter extends CustomPainter {
     required this.labels,
     required this.colors,
     required this.highlighted,
-    required this.currentPart,
+    required this.currentParts,
     required this.radius,
     required this.deadzone,
     required this.centerLabel,
@@ -413,7 +468,7 @@ class _WheelPainter extends CustomPainter {
   final List<String> labels;
   final List<Color> colors;
   final int? highlighted;
-  final int? currentPart;
+  final Set<int> currentParts;
   final double radius;
   final double deadzone;
   final String? centerLabel;
@@ -441,8 +496,8 @@ class _WheelPainter extends CustomPainter {
         path,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = i == currentPart ? 3 : 1
-          ..color = i == currentPart ? colors[i] : const Color(0x66FFFFFF),
+          ..strokeWidth = currentParts.contains(i) ? 3 : 1
+          ..color = currentParts.contains(i) ? colors[i] : const Color(0x66FFFFFF),
       );
       final angle = -math.pi / 2 + i * sweep;
       final at = center + Offset(math.cos(angle), math.sin(angle)) * ((outer + deadzone) / 2);
@@ -482,5 +537,5 @@ class _WheelPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_WheelPainter old) =>
-      old.highlighted != highlighted || old.labels != labels || old.currentPart != currentPart;
+      old.highlighted != highlighted || old.labels != labels || old.currentParts != currentParts;
 }

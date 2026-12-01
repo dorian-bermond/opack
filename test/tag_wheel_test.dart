@@ -42,6 +42,8 @@ void main() {
       pool = pool.withTag(Pool.qualityTag('power', value), const []);
     }
     pool = pool.withQualityDescending('power', true).copyWith(tierlistQuality: 'power');
+    // Two plain tags, each a part of its own when the tags are chosen.
+    pool = pool.withTag('mine', const []).withTag('theirs', const []);
     final pools = MemoryPoolStore();
     await pools.save(pool);
     final container = ProviderContainer(overrides: [
@@ -84,25 +86,28 @@ void main() {
     await settle();
     // ...the middle opens the wheel: S at the top, A to the right, B to the left.
     final middle = tester.getCenter(card) - const Offset(0, 11);
-    gesture = await tester.startGesture(middle);
-    await tester.pump();
-    expect(find.byKey(const Key('tagWheel')), findsOneWidget);
-    await gesture.moveBy(const Offset(80, 0));
-    await tester.pump();
-    await gesture.up();
-    await settle();
+    // The wheel opens within the window, away from a card at its edge: the
+    // pointer moves from the wheel's own middle.
+    Future<void> pick(Offset by) async {
+      final gesture = await tester.startGesture(middle);
+      await tester.pump();
+      expect(find.byKey(const Key('tagWheel')), findsOneWidget);
+      final wheel = tester.getCenter(find.byKey(const Key('tagWheel')));
+      expect(tester.getTopLeft(find.byKey(const Key('tagWheel'))).dx, greaterThanOrEqualTo(0), reason: 'kept within');
+      await gesture.moveTo(wheel + by);
+      await tester.pump();
+      await gesture.up();
+      await settle();
+    }
+
+    await pick(const Offset(80, 0));
     expect(find.byKey(const Key('tagWheel')), findsNothing);
     expect(saved().tags['power:A']!.cards, ['X-1']);
     expect(find.byKey(const ValueKey('wheelValue-X-1')), findsOneWidget);
     expect(find.text('A'), findsOneWidget, reason: 'the value under the card');
 
     // Another value takes the place of the first.
-    gesture = await tester.startGesture(middle);
-    await tester.pump();
-    await gesture.moveBy(const Offset(0, -80));
-    await tester.pump();
-    await gesture.up();
-    await settle();
+    await pick(const Offset(0, -80));
     expect(saved().tags['power:S']!.cards, ['X-1']);
     expect(saved().tags['power:A']!.cards, isEmpty);
 
@@ -115,9 +120,10 @@ void main() {
     expect(saved().tags['power:S']!.cards, ['X-1']);
     gesture = await tester.startGesture(middle);
     await tester.pump();
-    await gesture.moveBy(const Offset(0, 80));
+    final wheel = tester.getCenter(find.byKey(const Key('tagWheel')));
+    await gesture.moveTo(wheel + const Offset(0, 80));
     await tester.pump();
-    await gesture.moveBy(const Offset(0, -80));
+    await gesture.moveTo(wheel);
     await tester.pump();
     await gesture.up();
     await settle();
@@ -128,5 +134,21 @@ void main() {
     await tester.tap(find.byKey(const Key('wheelUndo')));
     await settle();
     expect(saved().tags['power:S']!.cards, ['X-1']);
+
+    // The plain tags: each part toggles one, a card holding any number.
+    await tester.tap(find.byKey(const Key('wheelQuality')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('wheelPlainTags')));
+    await settle();
+    expect(find.text('Quality: Tags'), findsOneWidget);
+    await pick(const Offset(0, -80));
+    expect(saved().tags['mine']!.cards, ['X-1']);
+    await pick(const Offset(0, 80));
+    expect(saved().tags['theirs']!.cards, ['X-1']);
+    expect(saved().tags['mine']!.cards, ['X-1'], reason: 'both held');
+    expect(find.text('mine, theirs'), findsOneWidget);
+    await pick(const Offset(0, -80));
+    expect(saved().tags['mine']!.cards, isEmpty, reason: 'toggled off');
+    expect(saved().tags['power:S']!.cards, ['X-1'], reason: 'the quality untouched');
   });
 }
