@@ -417,6 +417,23 @@ void main() {
     expect(dealt.any((c) => c.id == 'm'), isFalse);
   });
 
+  test('a sideboard sets cards aside: kept through JSON, listed, not dealt', () {
+    const cards = [
+      CardData(id: 'X-1', names: {'en': 'A'}, rarity: Rarity.common),
+      CardData(id: 'X-2', names: {'en': 'B'}, rarity: Rarity.common),
+    ];
+    var pool = Pool.empty(Game.ygo, name: 'p', id: 'p').withSource(const CardsSource(cards), cards: cards);
+    pool = pool.withSideboard(['X-2'], aside: true);
+    expect(pool.isSideboard('X-2'), isTrue);
+    expect(pool.isSideboard('X-1'), isFalse);
+    final back = Pool.fromJson(jsonDecode(jsonEncode(pool)) as Map<String, dynamic>);
+    expect(back.sideboard, {'X-2'});
+    final play = PlayPool.resolve(back, sets: const {}, cubes: const {});
+    expect(play.entries.map((e) => e.card.id), ['X-1', 'X-2'], reason: 'listed all the same');
+    expect(play.tagCards['rarity:common']!.map((c) => c.id), ['X-1'], reason: 'not dealt');
+    expect(back.withSideboard(['X-2'], aside: false).sideboard, isEmpty);
+  });
+
   test('pools survive JSON and fall back when their layout set is removed', () {
     final pool = Pool(
       id: 'p',

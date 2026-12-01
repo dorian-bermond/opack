@@ -1544,6 +1544,30 @@ abstract class AppLocalizations {
   /// **'More results exist: refine the search.'**
   String get moreResults;
 
+  /// No description provided for @sideboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Sideboard'**
+  String get sideboard;
+
+  /// No description provided for @moveToSideboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to the sideboard'**
+  String get moveToSideboard;
+
+  /// No description provided for @moveToMainboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to the mainboard'**
+  String get moveToMainboard;
+
+  /// No description provided for @showSideboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the sideboard'**
+  String get showSideboard;
+
   /// No description provided for @selectedCount.
   ///
   /// In en, this message translates to:

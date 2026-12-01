@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/settings/card_languages.dart';
@@ -119,6 +120,25 @@ class RarityMarkerSetting extends Notifier<RarityMarker> {
 double cardAspectRatio(CardData card) =>
     card.passcode != null || card.id.startsWith('YGO-') ? 59 / 86 : 63 / 88;
 
+/// Under this, the cards of the pool's sideboard are drawn in black and
+/// white (the tierlist showing them beside the mainboard).
+class SideboardGrey extends InheritedWidget {
+  const SideboardGrey({super.key, required super.child});
+
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<SideboardGrey>() != null;
+
+  @override
+  bool updateShouldNotify(SideboardGrey oldWidget) => false;
+}
+
+/// Black and white: the look of a card set aside.
+const greyscaleFilter = ColorFilter.matrix(<double>[
+  0.2126, 0.7152, 0.0722, 0, 0,
+  0.2126, 0.7152, 0.0722, 0, 0,
+  0.2126, 0.7152, 0.0722, 0, 0,
+  0, 0, 0, 1, 0,
+]);
+
 /// Width over height of [game]'s cards (see [cardAspectRatio]).
 double gameCardAspect(Game game) => game == Game.ygo ? 59 / 86 : 63 / 88;
 
@@ -126,6 +146,14 @@ double gameCardAspect(Game game) => game == Game.ygo ? 59 / 86 : 63 / 88;
 /// back while [revealed] is false. Long-press or right-click a revealed card
 /// for its text and text versions, or for [onMenu] when given.
 class CardTile extends ConsumerWidget {
+  static bool get _shiftHeld => HardwareKeyboard.instance.isShiftPressed;
+
+  /// [child] in black and white when [greyed].
+  static Widget _greyed(bool greyed, Widget child) =>
+      greyed ? ColorFiltered(colorFilter: greyscaleFilter, child: child) : child;
+
+  bool _toggleSideboard(BuildContext context, WidgetRef ref) => PoolScope.toggleSideboard(context, ref, card);
+
   const CardTile({
     super.key,
     required this.card,
@@ -171,9 +199,10 @@ class CardTile extends ConsumerWidget {
     // The pool may color the marker by another quality than the rarity.
     final markerColor = PoolScope.markerColorOf(context, card) ?? card.rarity.color;
 
+    final greyed = SideboardGrey.of(context) && (PoolScope.poolOf(context)?.isSideboard(card.id) ?? false);
     return AspectRatio(
       aspectRatio: cardAspectRatio(card),
-      child: HoverPreview(
+      child: _greyed(greyed, HoverPreview(
         enabled: preview,
         size: previewSize,
         image: image,
@@ -202,8 +231,14 @@ class CardTile extends ConsumerWidget {
                       menu(box.localToGlobal(box.size.center(Offset.zero)));
                     },
                 },
-          onSecondaryTap: revealed && onMenu == null ? details : null,
-          onSecondaryTapUp: revealed && onMenu != null ? (tap) => onMenu!(tap.globalPosition) : null,
+          onSecondaryTap: revealed && onMenu == null && !_shiftHeld ? details : null,
+          onSecondaryTapUp: !revealed
+              ? null
+              : (tap) {
+                  // Shift held: the card crosses to the sideboard, or back.
+                  if (_shiftHeld && _toggleSideboard(context, ref)) return;
+                  if (onMenu != null) onMenu!(tap.globalPosition);
+                },
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -308,7 +343,7 @@ class CardTile extends ConsumerWidget {
         ),
       ),
     ),
-      ),
+      )),
     );
   }
 }

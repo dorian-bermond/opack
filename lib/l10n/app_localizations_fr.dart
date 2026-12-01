@@ -877,6 +877,18 @@ class AppLocalizationsFr extends AppLocalizations {
       'Il y a d\'autres résultats : affinez la recherche.';
 
   @override
+  String get sideboard => 'Réserve';
+
+  @override
+  String get moveToSideboard => 'Mettre en réserve';
+
+  @override
+  String get moveToMainboard => 'Remettre dans le deck';
+
+  @override
+  String get showSideboard => 'Afficher la réserve';
+
+  @override
   String selectedCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

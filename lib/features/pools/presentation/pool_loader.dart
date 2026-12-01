@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../cube/data/cube_repository.dart';
 import '../../cube/domain/cube.dart';
-import '../data/pool_repository.dart';
 import '../../catalog/domain/models.dart';
+import '../data/pool_repository.dart';
 import '../domain/play_pool.dart';
 import '../domain/pool.dart';
 import 'pool_widgets.dart';
@@ -22,6 +22,18 @@ class PoolScope extends InheritedWidget {
   final PlayPool? play;
 
   static PlayPool? playOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<PoolScope>()?.play;
+
+  static Pool? poolOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<PoolScope>()?.pool;
+
+  /// Moves [card] to the pool's sideboard, or back to its mainboard;
+  /// nothing (false) outside a pool.
+  static bool toggleSideboard(BuildContext context, WidgetRef ref, CardData card) {
+    final scope = context.dependOnInheritedWidgetOfExactType<PoolScope>();
+    if (scope == null) return false;
+    ref.read(poolsProvider.notifier).change(
+        scope.poolId, (p) => p.withSideboard([card.id], aside: !p.isSideboard(card.id)));
+    return true;
+  }
 
   static String? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<PoolScope>()?.poolId;

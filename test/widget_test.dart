@@ -265,6 +265,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('applyCardEdit')), findsNothing);
 
+    // Shift + right-click sets a card aside: the sideboard is listed apart,
+    // and the menu brings it back.
+    final firstCard = find.descendant(of: find.byType(PoolListSliver), matching: find.byType(ListTile)).first;
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.tapAt(tester.getCenter(firstCard), buttons: kSecondaryButton);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await settleLoading(tester);
+    expect(container.read(poolsProvider).value!.single.sideboard, hasLength(1));
+    // Listed apart, at the end: scrolled to.
+    await tester.scrollUntilVisible(find.textContaining('Sideboard · 1'), 400,
+        scrollable: find.descendant(of: find.byType(CustomScrollView), matching: find.byType(Scrollable)).first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Sideboard · 1'), findsOneWidget);
+    final aside = find.descendant(of: find.byType(PoolListSliver), matching: find.byType(ListTile)).last;
+    await tester.tapAt(tester.getCenter(aside), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('selectionMainboard')));
+    await settleLoading(tester);
+    expect(container.read(poolsProvider).value!.single.sideboard, isEmpty);
+    expect(find.textContaining('Sideboard · 1'), findsNothing);
+    tester.binding.focusManager.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+
     // A right-click on the header selects the group and opens its operations.
     await tester.scrollUntilVisible(find.text('mine · 1'), 400,
         scrollable: find.descendant(of: find.byType(CustomScrollView), matching: find.byType(Scrollable)).first);
@@ -567,6 +590,33 @@ void main() {
     // The set's rarities are the first quality: one tier each, no card unvalued.
     expect(find.text('Quality: Rarity'), findsOneWidget);
     expect(find.text('Cards: All cards'), findsOneWidget);
+
+    // A card set aside is out of the tierlist, unless the sideboard is
+    // shown: in black and white then.
+    int shownCards() {
+      final text = tester.widget<Text>(find.textContaining(RegExp(r'^\d+ cards$'))).data!;
+      return int.parse(text.split(' ').first);
+    }
+    final all = shownCards();
+    final poolId = container.read(poolsProvider).value!.single.id;
+    await tester.runAsync(() => container.read(poolsProvider.notifier).change(
+        poolId, (p) => p.withSideboard([p.tags['rarity:common']!.cards.first], aside: true)));
+    await settleLoading(tester);
+    expect(shownCards(), all - 1);
+    expect(find.byType(ColorFiltered), findsNothing);
+    await tester.tap(find.byKey(const Key('tierlistSideboard')));
+    await settleLoading(tester);
+    expect(shownCards(), all);
+    expect(find.byType(ColorFiltered), findsOneWidget, reason: 'the card set aside, greyed');
+    await tester.tap(find.byKey(const Key('tierlistSideboard')));
+    await settleLoading(tester);
+    expect(shownCards(), all - 1);
+    // Back in the mainboard for what follows.
+    await tester.runAsync(() => container.read(poolsProvider.notifier).change(
+        poolId, (p) => p.withSideboard(p.sideboard.toList(), aside: false)));
+    await settleLoading(tester);
+    expect(shownCards(), all);
+    expect(find.byKey(const Key('tierlistSideboard')), findsNothing, reason: 'no sideboard, no toggle');
     final rare = find.byKey(const ValueKey('tier-rarity:rare'));
     final secret = find.byKey(const ValueKey('tier-rarity:secretRare'));
     expect(rare, findsOneWidget);

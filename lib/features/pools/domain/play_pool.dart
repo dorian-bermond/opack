@@ -78,9 +78,10 @@ class PlayPool {
       BoosterLayout(:final booster) => booster,
       RandomLayout() => null,
     };
+    // The sideboard is set aside: its cards are listed, not dealt.
     final tagCards = {
       for (final MapEntry(key: tag, value: def) in pool.tags.entries)
-        tag: [for (final id in def.cards) if (byId[id] case final entry?) entry.card],
+        tag: [for (final id in def.cards) if (!pool.isSideboard(id)) if (byId[id] case final entry?) entry.card],
     };
     final prefill = layoutSet == null ? null : prefillFromSet(layoutSet, booster: booster);
     final exactTags = prefill != null && sameTags(pool, prefill);

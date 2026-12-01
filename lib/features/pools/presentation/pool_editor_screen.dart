@@ -423,6 +423,9 @@ class _PoolEditorState extends ConsumerState<_PoolEditor> {
   /// The cards the pool shows now (searched and filtered), for "select all".
   List<CardData> _shown = const [];
 
+  /// The sideboard's header, folded like a group's.
+  static const _sideboardKey = '\u0000sideboard';
+
   /// What the View chip reads: the sort, the grouping and the filters on,
   /// each named ("Sort by Name · Group by Level / Rank, then ATK").
   String _viewSummary(AppLocalizations l10n) => [
@@ -610,6 +613,16 @@ class _PoolEditorState extends ConsumerState<_PoolEditor> {
             child: ListTile(leading: const Icon(Icons.info_outline), title: Text(l10n.selectionDetails)),
           ),
         const PopupMenuDivider(),
+        // Across the boards: aside when any is in the mainboard, else back.
+        PopupMenuItem(
+          key: Key(cards.any((c) => !_pool.isSideboard(c.id)) ? 'selectionSideboard' : 'selectionMainboard'),
+          value: cards.any((c) => !_pool.isSideboard(c.id)) ? 'sideboard' : 'mainboard',
+          child: ListTile(
+            leading: const Icon(Icons.inventory_2_outlined),
+            title: Text(cards.any((c) => !_pool.isSideboard(c.id)) ? l10n.moveToSideboard : l10n.moveToMainboard),
+          ),
+        ),
+        const PopupMenuDivider(),
         PopupMenuItem(
           key: const Key('selectionAll'),
           value: 'all',
@@ -628,6 +641,10 @@ class _PoolEditorState extends ConsumerState<_PoolEditor> {
         await _editCardsTags(cards);
       case 'details':
         await showCardDetails(context, cards.single, poolId: _pool.id, play: widget.pool);
+      case 'sideboard':
+        _save(_pool.withSideboard(cards.map((c) => c.id), aside: true));
+      case 'mainboard':
+        _save(_pool.withSideboard(cards.map((c) => c.id), aside: false));
       case 'all':
         setState(() => _selected.addAll(_shown.map((c) => c.id)));
       case 'clear':
@@ -759,6 +776,9 @@ class _PoolEditorState extends ConsumerState<_PoolEditor> {
         .toList()
       ..sort((a, b) => _sort.compare(a, b, language, nameOf: nameOf));
     _shown = [for (final item in items) item.card];
+    // The sideboard apart from the mainboard, always.
+    final sideboardItems = [for (final item in items) if (pool.isSideboard(item.card.id)) item];
+    items.removeWhere((item) => pool.isSideboard(item.card.id));
     final listed = {for (final e in play.entries) e.card.id: e.listed};
     final view = ref.watch(poolViewProvider);
     final tagging = _taggingTag != null;
@@ -1051,6 +1071,28 @@ class _PoolEditorState extends ConsumerState<_PoolEditor> {
                       _viewSliver(view, subgroup, actions, language, l10n),
                   ],
             ],
+          if (sideboardItems.isNotEmpty) ...[
+            _groupHeader(
+              key: _sideboardKey,
+              title: '${l10n.sideboard} · ${sideboardItems.length}',
+              theme: theme,
+              level: 0,
+              cards: sideboardItems,
+            ),
+            if (!_collapsed.contains(_sideboardKey))
+              if (view == PoolView.stacks)
+                PoolStacksSliver(
+                  key: const Key('sideboardStacks'),
+                  items: sideboardItems,
+                  actions: actions,
+                  labelOf: (item) => [stackLabel(_sort, item, language, nameOf: nameOf)],
+                  compare: (a, b) => a.$1 == '?' ? 1 : b.$1 == '?' ? -1 : _sort.compare(a.$2.first, b.$2.first, language, nameOf: nameOf),
+                  header: (label) => valueLabel(l10n, label, game: _pool.game),
+                  onHeaderMenu: _groupMenu,
+                )
+              else
+                _viewSliver(view, sideboardItems, actions, language, l10n),
+          ],
           const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
         ],
       ))),

@@ -98,6 +98,9 @@ class _TierlistState extends ConsumerState<_Tierlist> {
 
   /// The tag the group is taken from, `null` for every card.
   String? _tag;
+
+  /// Whether the sideboard's cards are shown, beside the mainboard's.
+  bool _showSideboard = false;
   CardFilter _filter = const CardFilter();
 
   /// The pools before each drop, newest last.
@@ -266,7 +269,10 @@ class _TierlistState extends ConsumerState<_Tierlist> {
     final inTag = _tag == null ? null : {for (final c in play.tagCards[_tag] ?? const <CardData>[]) c.id};
     final group = [
       for (final item in allItems)
-        if ((inTag == null || inTag.contains(item.card.id)) && _filter.matches(item)) item,
+        if ((inTag == null || inTag.contains(item.card.id)) &&
+            _filter.matches(item) &&
+            (_showSideboard || !_pool.isSideboard(item.card.id)))
+          item,
     ];
     final tiers = _tiers;
     // A tier's cards in the tag's order: their rank within the value.
@@ -293,7 +299,7 @@ class _TierlistState extends ConsumerState<_Tierlist> {
           ),
         ],
       ),
-      body: CallbackShortcuts(
+      body: SideboardGrey(child: CallbackShortcuts(
         bindings: {
           const SingleActivator(LogicalKeyboardKey.keyZ, control: true): _undoDrop,
           const SingleActivator(LogicalKeyboardKey.keyZ, meta: true): _undoDrop,
@@ -359,6 +365,14 @@ class _TierlistState extends ConsumerState<_Tierlist> {
                         onChanged: (filter) => setState(() => _filter = filter),
                       ),
                     ),
+                    if (_pool.sideboard.isNotEmpty)
+                      FilterChip(
+                        key: const Key('tierlistSideboard'),
+                        avatar: const Icon(Icons.inventory_2_outlined, size: 18),
+                        label: Text(l10n.showSideboard),
+                        selected: _showSideboard,
+                        onSelected: (on) => setState(() => _showSideboard = on),
+                      ),
                     Text(l10n.cardsCount(group.length), style: theme.textTheme.labelMedium),
                     SizedBox(
                       width: 200,
@@ -458,7 +472,7 @@ class _TierlistState extends ConsumerState<_Tierlist> {
             ],
           ),
         ),
-      ),
+      )),
     );
   }
 }

@@ -359,6 +359,10 @@
   "searchButton": "Search",
   "noResults": "No card found.",
   "moreResults": "More results exist: refine the search.",
+  "sideboard": "Sideboard",
+  "moveToSideboard": "Move to the sideboard",
+  "moveToMainboard": "Move to the mainboard",
+  "showSideboard": "Show the sideboard",
   "selectedCount": "{count, plural, =0{Nothing selected} =1{1 selected} other{{count} selected}}",
   "@selectedCount": {
     "placeholders": {

@@ -872,6 +872,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get moreResults => 'More results exist: refine the search.';
 
   @override
+  String get sideboard => 'Sideboard';
+
+  @override
+  String get moveToSideboard => 'Move to the sideboard';
+
+  @override
+  String get moveToMainboard => 'Move to the mainboard';
+
+  @override
+  String get showSideboard => 'Show the sideboard';
+
+  @override
   String selectedCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

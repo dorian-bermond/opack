@@ -578,7 +578,18 @@ class Pool {
     this.coverPrinted = false,
     this.bestVersions = false,
     this.markerQuality,
+    this.sideboard = const {},
   });
+
+  /// The cards set aside: listed apart, not dealt. The rest is the
+  /// mainboard.
+  final Set<String> sideboard;
+
+  bool isSideboard(String cardId) => sideboard.contains(cardId);
+
+  /// [cardIds] put in the sideboard, or back in the mainboard.
+  Pool withSideboard(Iterable<String> cardIds, {required bool aside}) =>
+      copyWith(sideboard: aside ? {...sideboard, ...cardIds} : sideboard.difference(cardIds.toSet()));
 
   factory Pool.fromJson(Map<String, dynamic> json) => Pool(
         id: json['id'] as String,
@@ -618,6 +629,7 @@ class Pool {
             key: (value as Map<String, dynamic>).cast<String, Object?>(),
         },
         descending: (json['descending'] as Map<String, dynamic>? ?? const {}).cast<String, bool>(),
+        sideboard: (json['sideboard'] as List? ?? const []).cast<String>().toSet(),
         tierlistQuality: json['tierlistQuality'] as String?,
         cover: json['cover'] as String?,
         coverPrinted: json['coverPrinted'] as bool? ?? false,
@@ -685,6 +697,7 @@ class Pool {
         if (artworks.isNotEmpty) 'artworks': artworks,
         if (customs.isNotEmpty) 'customs': customs,
         if (descending.isNotEmpty) 'descending': descending,
+        if (sideboard.isNotEmpty) 'sideboard': sideboard.toList(),
         'tierlistQuality': ?tierlistQuality,
         'cover': ?cover,
         if (coverPrinted) 'coverPrinted': true,
@@ -1087,6 +1100,7 @@ class Pool {
     List<PackSlot>? slots,
     Map<String, String>? artworks,
     Map<String, CardCustoms>? customs,
+    Set<String>? sideboard,
     Map<String, bool>? descending,
     String? tierlistQuality,
     String? Function()? markerQuality,
@@ -1111,6 +1125,7 @@ class Pool {
       formats: formats ?? this.formats,
       artworks: artworks ?? this.artworks,
       customs: customs ?? this.customs,
+      sideboard: sideboard ?? this.sideboard,
       descending: descending ?? this.descending,
       tierlistQuality: tierlistQuality ?? this.tierlistQuality,
       cover: cover,

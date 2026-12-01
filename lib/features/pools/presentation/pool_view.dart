@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -608,9 +609,15 @@ Widget _selectable(CardData card, PoolCardActions actions, Widget row) {
     id: card.id,
     child: onMenu == null
         ? row
-        : GestureDetector(
-            onSecondaryTapUp: (d) => onMenu(card, d.globalPosition),
-            child: row,
+        : Consumer(
+            builder: (context, ref, _) => GestureDetector(
+              onSecondaryTapUp: (d) {
+                // Shift held: the card crosses to the sideboard, or back.
+                if (HardwareKeyboard.instance.isShiftPressed && PoolScope.toggleSideboard(context, ref, card)) return;
+                onMenu(card, d.globalPosition);
+              },
+              child: row,
+            ),
           ),
   );
 }
