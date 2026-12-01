@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/images/card_image_cache.dart';
 import '../../../shared/widgets/card_tile.dart';
 import '../../card_info/domain/card_filter.dart';
 import '../../card_info/domain/card_info.dart';
@@ -461,7 +462,7 @@ class PoolCardActions {
 /// [child] showing [card], dragged as a small picture of it when
 /// [enabled]; a press starts the drag at once, so the list does not
 /// scroll from a card in that mode.
-class DraggableCard extends StatelessWidget {
+class DraggableCard extends ConsumerWidget {
   const DraggableCard({super.key, required this.card, required this.enabled, required this.child});
 
   final CardData card;
@@ -469,14 +470,21 @@ class DraggableCard extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     if (!enabled) return child;
+    // No hover preview while a card is carried: neither of the card
+    // carried nor of the ones passed over.
+    final hover = ref.read(hoverPreviewSuppressedProvider.notifier);
     return Draggable<CardData>(
       key: ValueKey('drag-${card.id}'),
       data: card,
-      feedback: SizedBox(
-        width: 120,
-        child: Material(color: Colors.transparent, child: CardTile(card: card)),
+      onDragStarted: () => hover.set(true),
+      onDragEnd: (_) => hover.set(false),
+      feedback: IgnorePointer(
+        child: SizedBox(
+          width: 120,
+          child: Material(color: Colors.transparent, child: CardTile(card: card)),
+        ),
       ),
       childWhenDragging: Opacity(opacity: 0.4, child: child),
       child: child,
