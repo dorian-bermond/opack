@@ -11,15 +11,14 @@ import 'package:opack/shared/widgets/card_tile.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  test('each pace turns a card after a while, by hand and all at once none', () {
-    expect(SealedReveal.manual.pace, isNull);
-    expect(SealedReveal.all.pace, isNull);
-    expect(SealedReveal.slow.pace!, greaterThan(SealedReveal.steady.pace!));
-    expect(SealedReveal.steady.pace!, greaterThan(SealedReveal.fast.pace!));
+  test('each pace turns a card after a while, faster and faster', () {
+    expect(SealedPace.slow.every, greaterThan(SealedPace.steady.every));
+    expect(SealedPace.steady.every, greaterThan(SealedPace.fast.every));
   });
 
-  testWidgets('a sealed deal reveals all at once, or on its own at a pace, as chosen', (tester) async {
-    tester.view.physicalSize = const Size(800, 900);
+  testWidgets('a sealed deal turns its cards on its own with play, faster, all at once with next; sorted, filtered',
+      (tester) async {
+    tester.view.physicalSize = const Size(1000, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({});
@@ -30,10 +29,10 @@ void main() {
     ]);
     addTearDown(container.dispose);
     const cards = [
-      CardData(id: 'X-1', names: {'en': 'A'}, rarity: Rarity.common),
-      CardData(id: 'X-2', names: {'en': 'B'}, rarity: Rarity.rare),
-      CardData(id: 'X-3', names: {'en': 'C'}, rarity: Rarity.common),
-      CardData(id: 'X-4', names: {'en': 'D'}, rarity: Rarity.common),
+      CardData(id: 'X-1', names: {'en': 'Alpha'}, rarity: Rarity.common),
+      CardData(id: 'X-2', names: {'en': 'Beta'}, rarity: Rarity.rare),
+      CardData(id: 'X-3', names: {'en': 'Gamma'}, rarity: Rarity.common),
+      CardData(id: 'X-4', names: {'en': 'Delta'}, rarity: Rarity.secretRare),
     ];
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
@@ -44,52 +43,61 @@ void main() {
         home: SealedView(
           title: 'Sealed',
           subtitle: 'p',
+          game: Game.ygo,
           deal: () => [cards.sublist(0, 2), cards.sublist(2)],
         ),
       ),
     ));
     await tester.pumpAndSettle();
     int revealed() => tester.widgetList<CardTile>(find.byType(CardTile)).where((t) => t.revealed).length;
+    List<String> shown() => [for (final t in tester.widgetList<CardTile>(find.byType(CardTile))) t.card.id];
 
-    // By hand: nothing turns on its own.
+    // By hand: nothing turns on its own; the grid reads best cards first.
     expect(revealed(), 0);
     await tester.pump(const Duration(seconds: 3));
     expect(revealed(), 0);
+    expect(shown(), ['X-4', 'X-2', 'X-1', 'X-3']);
 
-    // On its own, fast: one card after another.
-    await tester.tap(find.byKey(const Key('sealedReveal')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('sealedReveal-fast')));
-    // The menu closes (settling would let the cards turn meanwhile).
+    // Play: one card after another, slow; faster: the next pace.
+    await tester.tap(find.byKey(const Key('sealedPlay')));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
     expect(revealed(), 0);
-    await tester.pump(SealedReveal.fast.pace!);
+    await tester.pump(SealedPace.slow.every);
     expect(revealed(), 1);
-    await tester.pump(SealedReveal.fast.pace!);
+    await tester.tap(find.byKey(const Key('sealedFaster')));
+    await tester.pump();
+    await tester.pump(SealedPace.steady.every);
     expect(revealed(), 2);
-    await tester.pump(SealedReveal.fast.pace! * 3);
-    expect(revealed(), 4, reason: 'every card, then it stops');
-    await tester.pump(SealedReveal.fast.pace!);
-
-    // All at once turns everything, a new deal too.
-    await tester.tap(find.byKey(const Key('sealedReveal')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('sealedReveal-all')));
-    await tester.pumpAndSettle();
+    // Pause: nothing more turns, and the pace is back to slow.
+    await tester.tap(find.byKey(const Key('sealedPlay')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
+    expect(revealed(), 2);
+    expect(find.byTooltip('Faster · Slow'), findsOneWidget);
+    // Next: everything at once, and the player goes.
+    await tester.tap(find.byKey(const Key('sealedAll')));
+    await tester.pump();
     expect(revealed(), 4);
-    await tester.tap(find.byTooltip('Deal again'));
-    await tester.pumpAndSettle();
-    expect(revealed(), 4, reason: 'a new deal all at once too');
-    expect(prefs.getString('sealedReveal'), 'all', reason: 'kept across launches');
+    expect(find.byKey(const Key('sealedPlay')), findsNothing);
 
-    // By hand again: a new deal stays face down.
-    await tester.tap(find.byKey(const Key('sealedReveal')));
+    // Sorted by name, filtered to the commons.
+    await tester.tap(find.byKey(const Key('sealedSort')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('sealedReveal-manual')));
+    await tester.tap(find.text('Name').last);
     await tester.pumpAndSettle();
+    expect(shown(), ['X-1', 'X-2', 'X-4', 'X-3']);
+    await tester.tap(find.byKey(const Key('sealedFilters')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Common · 2'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(shown(), ['X-1', 'X-3']);
+
+    // Dealt again: face down, by hand.
     await tester.tap(find.byTooltip('Deal again'));
     await tester.pumpAndSettle();
     expect(revealed(), 0);
+    expect(find.byKey(const Key('sealedPlay')), findsOneWidget);
   });
 }

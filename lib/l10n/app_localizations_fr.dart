@@ -203,22 +203,22 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sealedByQuality => 'Meilleures cartes d\'abord';
 
   @override
-  String get sealedReveal => 'Révélation';
+  String get revealPlay => 'Retourner les cartes toutes seules';
 
   @override
-  String get revealManual => 'À la main, carte par carte';
+  String get revealPause => 'Pause';
 
   @override
-  String get revealAllAtOnce => 'Tout d\'un coup';
+  String get revealFaster => 'Plus vite';
 
   @override
-  String get revealSlow => 'Toute seule, lente';
+  String get paceSlow => 'Lent';
 
   @override
-  String get revealSteady => 'Toute seule, régulière';
+  String get paceSteady => 'Régulier';
 
   @override
-  String get revealFast => 'Toute seule, rapide';
+  String get paceFast => 'Rapide';
 
   @override
   String get newPool => 'Nouveau pool';

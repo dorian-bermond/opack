@@ -1,15 +1,27 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/settings/card_languages.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/card_tile.dart';
+import '../../card_info/data/card_info_repository.dart';
+import '../../card_info/domain/card_filter.dart';
+import '../../card_info/domain/card_info.dart';
+import '../../card_info/presentation/filter_sheet.dart';
+import '../../card_info/presentation/labels.dart';
+import '../../card_render/generated_card.dart';
+import '../../card_text/presentation/card_details_sheet.dart';
 import '../../catalog/domain/models.dart';
 import '../../packs/domain/pack_source.dart';
 import '../../packs/presentation/opening_mode.dart';
 import '../../packs/presentation/pack_stack.dart';
 import '../../pools/domain/pool.dart';
+import '../../pools/domain/play_pool.dart';
 import '../../pools/presentation/pool_widgets.dart';
 import '../../pools/presentation/pool_loader.dart';
 
@@ -34,6 +46,8 @@ class SealedScreen extends StatelessWidget {
           }
           final sources = <String, PackSource>{};
           return SealedView(
+            game: pool.pool.game,
+            play: pool,
             title: l10n.sealedPool,
             subtitle: [pool.name, pool.config.label(AppLocalizations.of(context)), l10n.packsCount(format.rounds.length)].join(' · '),
             deal: () => [
@@ -73,7 +87,8 @@ List<SealedCard> sealedOrder(List<List<CardData>> packs, SealedOrder order) {
 
 /// Opens the packs [deal] gives (a fresh deal of a pool, or the packs a
 /// host sent) the way a loose pack is opened (a grid of face-down cards,
-/// or a stack swiped card by card), in the order the user picks.
+/// or a stack swiped card by card), in the order the user picks, by hand
+/// or on their own; the cards opened can be sorted, filtered and exported.
 class SealedView extends ConsumerStatefulWidget {
   const SealedView({
     super.key,
@@ -81,6 +96,8 @@ class SealedView extends ConsumerStatefulWidget {
     required this.subtitle,
     required this.deal,
     this.canRedeal = true,
+    this.game,
+    this.play,
   });
 
   final String title;
@@ -89,6 +106,12 @@ class SealedView extends ConsumerStatefulWidget {
 
   /// Whether "deal again" makes sense: not with packs dealt elsewhere.
   final bool canRedeal;
+
+  /// The game, for the filters; none without it.
+  final Game? game;
+
+  /// The pool the cards come from, for their details.
+  final PlayPool? play;
 
   @override
   ConsumerState<SealedView> createState() => _SealedViewState();
@@ -101,13 +124,24 @@ class _SealedViewState extends ConsumerState<SealedView> {
   final Set<(int, int)> _revealed = {};
   int _deals = 0;
 
-  /// The cards turning on their own, at the chosen pace.
+  /// Whether the cards turn on their own, and how fast; paused, the pace
+  /// goes back to slow.
+  bool _playing = false;
+  SealedPace _pace = SealedPace.slow;
   Timer? _auto;
+
+  /// The stack opened on its spread at once.
+  bool _allAtOnce = false;
+
+  CardSort _sort = CardSort.rarity;
+  CardFilter _filter = const CardFilter();
 
   void _dealAgain() => setState(() {
         _packs = widget.deal();
         _revealed.clear();
         _deals++;
+        _allAtOnce = false;
+        _stop();
       });
 
   @override
@@ -116,54 +150,144 @@ class _SealedViewState extends ConsumerState<SealedView> {
     super.dispose();
   }
 
-  /// Reveals as the setting says: everything at once, or one card after
-  /// another at its pace, in the current order; by hand otherwise.
-  void _follow(SealedReveal reveal, List<SealedCard> cards) {
-    if (reveal == SealedReveal.all) {
-      final all = [for (final c in cards) (c.pack, c.slot)];
-      if (!_revealed.containsAll(all)) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) setState(() => _revealed.addAll(all));
-        });
-      }
-      return;
-    }
-    final pace = reveal.pace;
-    if (pace == null) {
-      _auto?.cancel();
-      _auto = null;
-      return;
-    }
-    if (_auto != null) return;
-    _auto = Timer.periodic(pace, (timer) {
+  void _stop() {
+    _auto?.cancel();
+    _auto = null;
+    _playing = false;
+    _pace = SealedPace.slow;
+  }
+
+  /// Turns the cards on their own at [_pace], in the current order, from
+  /// the first still face down, until none is.
+  void _play(List<SealedCard> cards) {
+    _auto?.cancel();
+    _auto = Timer.periodic(_pace.every, (timer) {
       final next = cards.where((c) => !_revealed.contains((c.pack, c.slot))).firstOrNull;
       if (next == null || !mounted) {
         timer.cancel();
         _auto = null;
+        if (mounted) setState(() => _playing = false);
         return;
       }
       setState(() => _revealed.add((next.pack, next.slot)));
     });
   }
 
+  void _togglePlay(List<SealedCard> cards) => setState(() {
+        if (_playing) {
+          _stop();
+        } else {
+          _playing = true;
+          _play(cards);
+        }
+      });
+
+  /// Faster: the next pace; paused, starts over at slow.
+  void _faster(List<SealedCard> cards) => setState(() {
+        if (!_playing) {
+          _pace = SealedPace.slow;
+          _playing = true;
+        } else {
+          _pace = SealedPace.values[(_pace.index + 1) % SealedPace.values.length];
+        }
+        _play(cards);
+      });
+
+  /// Everything face up at once.
+  void _revealAll(List<SealedCard> cards) => setState(() {
+        _stop();
+        _revealed.addAll([for (final c in cards) (c.pack, c.slot)]);
+        _allAtOnce = true;
+      });
+
+  /// The cards dealt as a plain list, `n Name` per line, names in the data
+  /// language, sorted by name.
+  String _cardList(String language) {
+    final counts = <String, int>{};
+    for (final pack in _packs) {
+      for (final card in pack) {
+        final name = shownName(ref, card, language);
+        counts[name] = (counts[name] ?? 0) + 1;
+      }
+    }
+    final names = counts.keys.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    return [for (final name in names) '${counts[name]} $name', ''].join('\n');
+  }
+
+  Future<void> _export() async {
+    final l10n = AppLocalizations.of(context);
+    final list = _cardList(dataLanguage(ref, context));
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            ListTile(
+              key: const Key('sealedCopyList'),
+              leading: const Icon(Icons.content_copy),
+              title: Text(l10n.copyCardList),
+              onTap: () => Navigator.pop(context, 'copy'),
+            ),
+            ListTile(
+              key: const Key('sealedSaveList'),
+              leading: const Icon(Icons.format_list_numbered),
+              title: Text(l10n.exportCardList),
+              onTap: () => Navigator.pop(context, 'save'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    if (choice == 'copy') {
+      await Clipboard.setData(ClipboardData(text: list));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.copyCardListDone)));
+    } else {
+      final saved = await FilePicker.saveFile(
+        dialogTitle: l10n.exportCardList,
+        fileName: '${widget.title}.txt'.replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1F]'), ' '),
+        bytes: utf8.encode(list),
+      );
+      if (saved != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.exportCardListDone)));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
     final order = ref.watch(sealedOrderProvider);
     final swipe = ref.watch(openingModeProvider) == OpeningMode.swipe;
+    final language = dataLanguage(ref, context);
     final cards = sealedOrder(_packs, order);
     final total = cards.length;
-    final reveal = ref.watch(sealedRevealProvider);
-    ref.listen(sealedRevealProvider, (_, _) {
-      // A new pace starts over; by hand stops.
-      _auto?.cancel();
-      _auto = null;
-    });
     ref.listen(sealedOrderProvider, (_, _) {
-      _auto?.cancel();
-      _auto = null;
+      // Another order: the pace starts over on it.
+      if (_playing) _play(sealedOrder(_packs, ref.read(sealedOrderProvider)));
     });
-    if (!swipe) _follow(reveal, cards);
+
+    // The cards as the grid shows them: the details known, sorted and
+    // filtered as asked; the reveal keeps the chosen order.
+    final play = widget.play;
+    final infos = play == null ? const <String, CardInfo>{} : ref.watch(poolCardInfoProvider(play.pool.id)).value?.infos ?? const {};
+    String nameOf(CardData card) => shownName(ref, card, language);
+    final items = [
+      for (final c in cards)
+        (
+          sealed: c,
+          item: (
+            card: c.card,
+            info: play?.customizedInfo(c.card.id, localizedYgoInfo(ref, c.card, infos[c.card.id])),
+            tags: play?.tagsOfCard(c.card.id) ?? const <String>{},
+          ),
+        ),
+    ].where((e) => _filter.matches(e.item)).toList()
+      ..sort((a, b) => _sort.compare(a.item, b.item, language, nameOf: nameOf));
+    final done = _revealed.length == total;
+
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.title),
@@ -175,6 +299,31 @@ class _SealedViewState extends ConsumerState<SealedView> {
           ),
         ),
         actions: [
+          // The reveal, as a player: play or pause, faster, all at once.
+          if (!_allAtOnce && !done) ...[
+            IconButton(
+              key: const Key('sealedPlay'),
+              tooltip: _playing ? l10n.revealPause : l10n.revealPlay,
+              icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
+              onPressed: () => _togglePlay(cards),
+            ),
+            IconButton(
+              key: const Key('sealedFaster'),
+              tooltip: '${l10n.revealFaster} · ${_pace.label(l10n)}',
+              icon: Badge(
+                isLabelVisible: _playing,
+                label: Text('${_pace.index + 1}'),
+                child: const Icon(Icons.fast_forward),
+              ),
+              onPressed: () => _faster(cards),
+            ),
+            IconButton(
+              key: const Key('sealedAll'),
+              tooltip: l10n.revealAll,
+              icon: const Icon(Icons.skip_next),
+              onPressed: () => _revealAll(cards),
+            ),
+          ],
           PopupMenuButton<SealedOrder>(
             key: const Key('sealedOrder'),
             tooltip: l10n.sealedOrder,
@@ -186,16 +335,11 @@ class _SealedViewState extends ConsumerState<SealedView> {
                 PopupMenuItem(value: o, child: Text(o.label(l10n))),
             ],
           ),
-          PopupMenuButton<SealedReveal>(
-              key: const Key('sealedReveal'),
-              tooltip: l10n.sealedReveal,
-              icon: Icon(reveal == SealedReveal.manual ? Icons.touch_app_outlined : Icons.play_circle_outline),
-              initialValue: reveal,
-              onSelected: ref.read(sealedRevealProvider.notifier).select,
-            itemBuilder: (context) => [
-              for (final r in SealedReveal.values)
-                PopupMenuItem(key: ValueKey('sealedReveal-${r.name}'), value: r, child: Text(r.label(l10n))),
-            ],
+          IconButton(
+            key: const Key('sealedExport'),
+            tooltip: l10n.exportCardList,
+            icon: const Icon(Icons.ios_share),
+            onPressed: _export,
           ),
           if (widget.canRedeal)
             IconButton(
@@ -205,37 +349,67 @@ class _SealedViewState extends ConsumerState<SealedView> {
             ),
         ],
       ),
-      body: swipe
+      body: swipe && !_allAtOnce
           ? PackStack(
-              key: ValueKey((_deals, order, reveal == SealedReveal.all)),
-              cards: [for (final c in cards) c.card],
-              autoAdvance: reveal.pace,
-              revealAll: reveal == SealedReveal.all,
-            )
-          : CardGrid(
               key: ValueKey((_deals, order)),
-              itemCount: total,
-              itemBuilder: (context, i) {
-                final (:pack, :slot, :card) = cards[i];
-                return CardTile(
-                  card: card,
-                  revealed: _revealed.contains((pack, slot)),
-                  onTap: () => setState(() => _revealed.add((pack, slot))),
-                );
-              },
-            ),
-      bottomNavigationBar: swipe
-          ? null
-          : SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: OutlinedButton(
-                  onPressed: _revealed.length == total
-                      ? null
-                      : () => setState(() => _revealed.addAll([for (final c in cards) (c.pack, c.slot)])),
-                  child: Text(l10n.revealAll),
+              cards: [for (final c in cards) c.card],
+              autoAdvance: _playing ? _pace.every : null,
+            )
+          : Column(
+              children: [
+                // Sorted and filtered as asked, once the cards show.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                  child: Row(
+                    children: [
+                      Text('${l10n.sortBy} ', style: theme.textTheme.bodyMedium),
+                      DropdownButton<CardSort>(
+                        key: const Key('sealedSort'),
+                        value: _sort,
+                        items: [
+                          for (final sort in CardSort.forGame(widget.game ?? Game.ygo))
+                            DropdownMenuItem(value: sort, child: Text(sortLabel(l10n, sort, game: widget.game ?? Game.ygo))),
+                        ],
+                        onChanged: (sort) => setState(() => _sort = sort!),
+                      ),
+                      const SizedBox(width: 12),
+                      if (widget.game case final game?)
+                        OutlinedButton.icon(
+                          key: const Key('sealedFilters'),
+                          icon: Badge(
+                            isLabelVisible: !_filter.isEmpty,
+                            label: Text('${_filter.activeCount}'),
+                            child: const Icon(Icons.filter_list),
+                          ),
+                          label: Text(l10n.filters),
+                          onPressed: () => showFilterSheet(
+                            context,
+                            game: game,
+                            items: [for (final e in items) e.item],
+                            filter: _filter,
+                            onChanged: (filter) => setState(() => _filter = filter),
+                          ),
+                        ),
+                      const Spacer(),
+                      Text(l10n.cardsCount(items.length), style: theme.textTheme.labelMedium),
+                    ],
+                  ),
                 ),
-              ),
+                Expanded(
+                  child: CardGrid(
+                    key: ValueKey((_deals, order)),
+                    itemCount: items.length,
+                    itemBuilder: (context, i) {
+                      final (:pack, :slot, :card) = items[i].sealed;
+                      return CardTile(
+                        card: card,
+                        revealed: _revealed.contains((pack, slot)),
+                        onTap: () => setState(() => _revealed.add((pack, slot))),
+                      );
+                    },
+                  ),
+                ),
+              ],
             ),
     );
   }

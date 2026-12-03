@@ -241,21 +241,9 @@ class CardTile extends ConsumerWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 250),
-            child: !revealed
-                ? ColoredBox(
-                    key: const ValueKey('back'),
-                    color: theme.colorScheme.primaryContainer,
-                    child: Center(
-                      child: Icon(
-                        Icons.style,
-                        size: 32,
-                        color: theme.colorScheme.onPrimaryContainer,
-                      ),
-                    ),
-                  )
-                : image != null || face != null
+          // The front (the picture, the drawn card or the name) under the
+          // back, which fades out once the card is revealed.
+          image != null || face != null
                     ? Stack(
                         key: const ValueKey('picture'),
                         fit: StackFit.expand,
@@ -317,6 +305,23 @@ class CardTile extends ConsumerWidget {
                                 ),
                         ),
                       ),
+          IgnorePointer(
+            ignoring: revealed,
+            child: AnimatedOpacity(
+              opacity: revealed ? 0 : 1,
+              duration: const Duration(milliseconds: 250),
+              child: ColoredBox(
+                    key: const ValueKey('back'),
+                    color: theme.colorScheme.primaryContainer,
+                    child: Center(
+                      child: Icon(
+                        Icons.style,
+                        size: 32,
+                        color: theme.colorScheme.onPrimaryContainer,
+                      ),
+                    ),
+                  ),
+            ),
           ),
               if (dot)
                 Positioned(

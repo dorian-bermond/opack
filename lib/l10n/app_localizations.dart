@@ -440,41 +440,41 @@ abstract class AppLocalizations {
   /// **'Best cards first'**
   String get sealedByQuality;
 
-  /// No description provided for @sealedReveal.
+  /// No description provided for @revealPlay.
   ///
   /// In en, this message translates to:
-  /// **'Reveal'**
-  String get sealedReveal;
+  /// **'Turn the cards on their own'**
+  String get revealPlay;
 
-  /// No description provided for @revealManual.
+  /// No description provided for @revealPause.
   ///
   /// In en, this message translates to:
-  /// **'By hand, card by card'**
-  String get revealManual;
+  /// **'Pause'**
+  String get revealPause;
 
-  /// No description provided for @revealAllAtOnce.
+  /// No description provided for @revealFaster.
   ///
   /// In en, this message translates to:
-  /// **'All at once'**
-  String get revealAllAtOnce;
+  /// **'Faster'**
+  String get revealFaster;
 
-  /// No description provided for @revealSlow.
+  /// No description provided for @paceSlow.
   ///
   /// In en, this message translates to:
-  /// **'On its own, slow'**
-  String get revealSlow;
+  /// **'Slow'**
+  String get paceSlow;
 
-  /// No description provided for @revealSteady.
+  /// No description provided for @paceSteady.
   ///
   /// In en, this message translates to:
-  /// **'On its own, steady'**
-  String get revealSteady;
+  /// **'Steady'**
+  String get paceSteady;
 
-  /// No description provided for @revealFast.
+  /// No description provided for @paceFast.
   ///
   /// In en, this message translates to:
-  /// **'On its own, fast'**
-  String get revealFast;
+  /// **'Fast'**
+  String get paceFast;
 
   /// No description provided for @newPool.
   ///
