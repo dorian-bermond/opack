@@ -1070,6 +1070,12 @@ abstract class AppLocalizations {
   /// **'Sort by'**
   String get sortBy;
 
+  /// No description provided for @stackBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Stack by'**
+  String get stackBy;
+
   /// No description provided for @sortName.
   ///
   /// In en, this message translates to:

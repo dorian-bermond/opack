@@ -607,6 +607,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sortBy => 'Sort by';
 
   @override
+  String get stackBy => 'Stack by';
+
+  @override
   String get sortName => 'Name';
 
   @override

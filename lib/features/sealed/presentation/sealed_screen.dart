@@ -139,8 +139,11 @@ class _SealedViewState extends ConsumerState<SealedView> {
   GroupBy _groupBy = GroupBy.none;
   CardFilter _filter = const CardFilter();
 
-  /// The cards as a grid, or as stacks by the sort.
+  /// The cards as a grid, or as stacks: one per value of [_stackBy], the
+  /// cards inside in the sort's order, the groups folded on demand.
   bool _stacks = false;
+  GroupBy _stackBy = GroupBy.rarity;
+  final Set<String> _collapsed = {};
 
   Future<void> _showSizeOptions() => showDialog<void>(
         context: context,
@@ -169,28 +172,30 @@ class _SealedViewState extends ConsumerState<SealedView> {
         onTap: () => setState(() => _revealed.add((c.pack, c.slot))),
       );
 
-  /// [group] as stacks: one column per value of the sort, cut into stacks
-  /// of a few cards, as the editor lays them.
+  /// [group] as stacks: one column per value of [_stackBy], the cards in
+  /// the sort's order, cut into stacks of a few cards, as the editor lays
+  /// them; the cards as wide as the grid's, the step set by the spacing.
   Widget _stacksOf(
     List<({SealedCard sealed, CardWithInfo item})> group,
     String language,
     String Function(CardData) nameOf,
     AppLocalizations l10n,
     ThemeData theme,
+    Pool pool,
   ) {
     final columns = <String, List<({SealedCard sealed, CardWithInfo item})>>{};
     for (final e in group) {
-      (columns[stackLabel(_sort, e.item, language, nameOf: nameOf)] ??= []).add(e);
+      for (final label in _stackBy.labelsOf(e.item, language)) {
+        (columns[label] ??= []).add(e);
+      }
     }
     final ordered = [for (final MapEntry(:key, :value) in columns.entries) (key, value)]
-      ..sort((a, b) => a.$1 == '?'
-          ? 1
-          : b.$1 == '?'
-              ? -1
-              : _sort.compare(a.$2.first.item, b.$2.first.item, language, nameOf: nameOf));
-    const width = PoolStacksSliver.cardWidth;
-    const height = PoolStacksSliver.cardHeight;
-    const step = PoolStacksSliver.step;
+      ..sort((a, b) => compareGroups(_stackBy, pool, language,
+          a: (a.$1, [for (final e in a.$2) e.item]), b: (b.$1, [for (final e in b.$2) e.item])));
+    final width = ref.watch(galleryCardWidthProvider('sealed'));
+    final height = width / gameCardAspect(widget.game ?? Game.ygo);
+    final step = (width * PoolStacksSliver.step / PoolStacksSliver.cardWidth + ref.watch(gallerySpacingProvider('sealed')))
+        .clamp(6.0, height);
     const perStack = PoolStacksSliver.maxPerStack;
     return Padding(
       padding: const EdgeInsets.all(12),
@@ -211,7 +216,7 @@ class _SealedViewState extends ConsumerState<SealedView> {
                   children: [
                     Padding(
                       padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
-                      child: Text('${valueLabel(l10n, label, game: widget.game)} · ${cards.length}',
+                      child: Text('${groupHeader(l10n, _stackBy, label, game: widget.game)} · ${cards.length}',
                           style: theme.textTheme.titleSmall),
                     ),
                     Wrap(
@@ -441,6 +446,19 @@ class _SealedViewState extends ConsumerState<SealedView> {
               onPressed: () => _revealAll(cards),
             ),
           ],
+          // As a grid or as stacks.
+          SegmentedButton<bool>(
+            key: const Key('sealedView'),
+            showSelectedIcon: false,
+            style: const ButtonStyle(visualDensity: VisualDensity.compact),
+            segments: [
+              ButtonSegment(value: false, icon: const Icon(Icons.grid_view, size: 18), tooltip: l10n.viewGallery),
+              ButtonSegment(value: true, icon: const Icon(Icons.view_column_outlined, size: 18), tooltip: l10n.viewStacks),
+            ],
+            selected: {_stacks},
+            onSelectionChanged: (selection) => setState(() => _stacks = selection.single),
+          ),
+          const SizedBox(width: 8),
           IconButton(
             key: const Key('sealedExport'),
             tooltip: l10n.exportCardList,
@@ -472,6 +490,21 @@ class _SealedViewState extends ConsumerState<SealedView> {
                     runSpacing: 4,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
+                      // Stacks: what each stack holds, then the order inside.
+                      if (_stacks) ...[
+                        Text('${l10n.stackBy} ', style: theme.textTheme.bodyMedium),
+                        DropdownButton<GroupBy>(
+                          key: const Key('sealedStackBy'),
+                          value: _stackBy,
+                          items: [
+                            for (final group in GroupBy.forGame(widget.game ?? Game.ygo))
+                              if (!group.byTags && group != GroupBy.none)
+                                DropdownMenuItem(value: group, child: Text(groupLabel(l10n, group, game: widget.game))),
+                          ],
+                          onChanged: (group) => setState(() => _stackBy = group!),
+                        ),
+                        const SizedBox(width: 12),
+                      ],
                       Text('${l10n.sortBy} ', style: theme.textTheme.bodyMedium),
                       DropdownButton<CardSort>(
                         key: const Key('sealedSort'),
@@ -482,26 +515,13 @@ class _SealedViewState extends ConsumerState<SealedView> {
                         ],
                         onChanged: (sort) => setState(() => _sort = sort!),
                       ),
-                      // As a grid or as stacks, the grid's cards sized as asked.
-                      SegmentedButton<bool>(
-                        key: const Key('sealedView'),
-                        showSelectedIcon: false,
-                        style: const ButtonStyle(visualDensity: VisualDensity.compact),
-                        segments: [
-                          ButtonSegment(value: false, icon: const Icon(Icons.grid_view, size: 18), tooltip: l10n.viewGallery),
-                          ButtonSegment(value: true, icon: const Icon(Icons.view_column_outlined, size: 18), tooltip: l10n.viewStacks),
-                        ],
-                        selected: {_stacks},
-                        onSelectionChanged: (selection) => setState(() => _stacks = selection.single),
+                      IconButton(
+                        key: const Key('sealedSize'),
+                        tooltip: l10n.sizeOptions,
+                        icon: const Icon(Icons.photo_size_select_small),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: _showSizeOptions,
                       ),
-                      if (!_stacks)
-                        IconButton(
-                          key: const Key('sealedSize'),
-                          tooltip: l10n.sizeOptions,
-                          icon: const Icon(Icons.photo_size_select_small),
-                          visualDensity: VisualDensity.compact,
-                          onPressed: _showSizeOptions,
-                        ),
                       Text('${l10n.groupBy} ', style: theme.textTheme.bodyMedium),
                       DropdownButton<GroupBy>(
                         key: const Key('sealedGroup'),
@@ -545,17 +565,31 @@ class _SealedViewState extends ConsumerState<SealedView> {
                       for (final (label, group) in ordered) ...[
                         if (_groupBy != GroupBy.none)
                           SliverToBoxAdapter(
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-                              child: Text(
-                                '${groupHeader(l10n, _groupBy, label, game: widget.game)} · ${group.length}',
-                                key: ValueKey('sealedGroup-$label'),
-                                style: theme.textTheme.titleSmall,
+                            // Folded on a tap.
+                            child: InkWell(
+                              key: ValueKey('sealedGroup-$label'),
+                              onTap: () => setState(() => _collapsed.contains(label) ? _collapsed.remove(label) : _collapsed.add(label)),
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                                child: Row(
+                                  children: [
+                                    Icon(_collapsed.contains(label) ? Icons.chevron_right : Icons.expand_more, size: 20),
+                                    const SizedBox(width: 4),
+                                    Expanded(
+                                      child: Text(
+                                        '${groupHeader(l10n, _groupBy, label, game: widget.game)} · ${group.length}',
+                                        style: theme.textTheme.titleSmall,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
-                        if (_stacks)
-                          SliverToBoxAdapter(child: _stacksOf(group, language, nameOf, l10n, theme))
+                        if (_groupBy != GroupBy.none && _collapsed.contains(label))
+                          const SliverToBoxAdapter(child: SizedBox.shrink())
+                        else if (_stacks)
+                          SliverToBoxAdapter(child: _stacksOf(group, language, nameOf, l10n, theme, pool))
                         else
                           SliverPadding(
                             padding: const EdgeInsets.all(12),

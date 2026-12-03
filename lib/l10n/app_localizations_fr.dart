@@ -611,6 +611,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sortBy => 'Trier par';
 
   @override
+  String get stackBy => 'Empiler par';
+
+  @override
   String get sortName => 'Nom';
 
   @override

@@ -121,19 +121,32 @@ void main() {
         lessThan(tester.getTopLeft(find.byKey(const ValueKey('sealedGroup-common'))).dy));
     expect(find.byKey(const Key('sealedOrder')), findsNothing, reason: 'no reveal order any more');
 
-    // As stacks: a column per value of the sort (the name's first letter
-    // here), the cards still turned apart; the grid's size dialog otherwise.
+    // A group folds on a tap of its header, and unfolds again.
+    expect(shown(), hasLength(4));
+    await tester.tap(find.byKey(const ValueKey('sealedGroup-secretRare')));
+    await tester.pumpAndSettle();
+    expect(shown(), hasLength(3), reason: 'the secret rare folded away');
+    await tester.tap(find.byKey(const ValueKey('sealedGroup-secretRare')));
+    await tester.pumpAndSettle();
+    expect(shown(), hasLength(4));
+
+    // As stacks (from the app bar): one per value of the stacking, rarity
+    // by default, within the groups; the size dialog serves both.
     await tester.tap(find.byIcon(Icons.view_column_outlined));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('sealedStack-A')), findsOneWidget);
-    expect(find.byKey(const ValueKey('sealedStack-G')), findsOneWidget);
-    expect(find.byKey(const Key('sealedSize')), findsNothing);
-    await tester.tap(find.byIcon(Icons.grid_view));
+    expect(find.byKey(const ValueKey('sealedStack-common')), findsOneWidget);
+    expect(find.byKey(const ValueKey('sealedStack-secretRare')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('sealedStackBy')));
+    await tester.pumpAndSettle();
+    expect(find.text('Tag'), findsNothing);
+    await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('sealedSize')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('gallerySize-sealed')), findsOneWidget);
     await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.grid_view));
     await tester.pumpAndSettle();
 
     // Dealt again: face down, by hand.
