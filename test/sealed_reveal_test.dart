@@ -104,7 +104,16 @@ void main() {
     expect(shown(), hasLength(4), reason: 'the filter off again');
     await tester.tap(find.byKey(const Key('sealedGroup')));
     await tester.pumpAndSettle();
+    // The card's own facets only: no tag nor quality of a pool.
+    expect(find.text('Tag'), findsNothing);
+    expect(find.text('Quality'), findsNothing);
     await tester.tap(find.text('Rarity').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('sealedFilters')));
+    await tester.pumpAndSettle();
+    expect(find.text('Tag'), findsNothing);
+    expect(find.text('Quality'), findsNothing);
+    await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('sealedGroup-secretRare')), findsOneWidget);
     expect(find.byKey(const ValueKey('sealedGroup-common')), findsOneWidget);

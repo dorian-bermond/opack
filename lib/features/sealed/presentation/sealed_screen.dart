@@ -387,8 +387,11 @@ class _SealedViewState extends ConsumerState<SealedView> {
                         key: const Key('sealedGroup'),
                         value: _groupBy,
                         items: [
+                          // The card's own facets: the pool's tags and
+                          // qualities mean nothing to a deal.
                           for (final group in GroupBy.forGame(widget.game ?? Game.ygo))
-                            DropdownMenuItem(value: group, child: Text(groupLabel(l10n, group, game: widget.game))),
+                            if (!group.byTags)
+                              DropdownMenuItem(value: group, child: Text(groupLabel(l10n, group, game: widget.game))),
                         ],
                         onChanged: (group) => setState(() => _groupBy = group!),
                       ),
@@ -408,6 +411,7 @@ class _SealedViewState extends ConsumerState<SealedView> {
                             items: [for (final e in items) e.item],
                             filter: _filter,
                             onChanged: (filter) => setState(() => _filter = filter),
+                            poolFacets: false,
                           ),
                         ),
                       Text(l10n.cardsCount(items.length), style: theme.textTheme.labelMedium),

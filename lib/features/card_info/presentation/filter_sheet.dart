@@ -13,6 +13,7 @@ Future<void> showFilterSheet(
   required List<CardWithInfo> items,
   required CardFilter filter,
   required ValueChanged<CardFilter> onChanged,
+  bool poolFacets = true,
 }) =>
     showModalBottomSheet<void>(
       context: context,
@@ -27,6 +28,7 @@ Future<void> showFilterSheet(
           filter: filter,
           onChanged: onChanged,
           controller: controller,
+          poolFacets: poolFacets,
         ),
       ),
     );
@@ -34,6 +36,7 @@ Future<void> showFilterSheet(
 class _FilterSheet extends StatefulWidget {
   const _FilterSheet({
     required this.game,
+    this.poolFacets = true,
     required this.items,
     required this.filter,
     required this.onChanged,
@@ -41,6 +44,10 @@ class _FilterSheet extends StatefulWidget {
   });
 
   final Game game;
+
+  /// Whether the pool's own facets (its tags and qualities) are offered:
+  /// not for cards seen apart from a pool (a sealed deal).
+  final bool poolFacets;
   final List<CardWithInfo> items;
   final CardFilter filter;
   final ValueChanged<CardFilter> onChanged;
@@ -65,7 +72,10 @@ class _FilterSheetState extends State<_FilterSheet> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final facets = Facet.forGame(widget.game);
+    final facets = [
+      for (final facet in Facet.forGame(widget.game))
+        if (widget.poolFacets || (facet != Facet.tag && facet != Facet.quality)) facet,
+    ];
 
     return ListView(
       controller: widget.controller,
