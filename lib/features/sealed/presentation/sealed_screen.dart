@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -99,11 +101,50 @@ class _SealedViewState extends ConsumerState<SealedView> {
   final Set<(int, int)> _revealed = {};
   int _deals = 0;
 
+  /// The cards turning on their own, at the chosen pace.
+  Timer? _auto;
+
   void _dealAgain() => setState(() {
         _packs = widget.deal();
         _revealed.clear();
         _deals++;
       });
+
+  @override
+  void dispose() {
+    _auto?.cancel();
+    super.dispose();
+  }
+
+  /// Reveals as the setting says: everything at once, or one card after
+  /// another at its pace, in the current order; by hand otherwise.
+  void _follow(SealedReveal reveal, List<SealedCard> cards) {
+    if (reveal == SealedReveal.all) {
+      final all = [for (final c in cards) (c.pack, c.slot)];
+      if (!_revealed.containsAll(all)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) setState(() => _revealed.addAll(all));
+        });
+      }
+      return;
+    }
+    final pace = reveal.pace;
+    if (pace == null) {
+      _auto?.cancel();
+      _auto = null;
+      return;
+    }
+    if (_auto != null) return;
+    _auto = Timer.periodic(pace, (timer) {
+      final next = cards.where((c) => !_revealed.contains((c.pack, c.slot))).firstOrNull;
+      if (next == null || !mounted) {
+        timer.cancel();
+        _auto = null;
+        return;
+      }
+      setState(() => _revealed.add((next.pack, next.slot)));
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -112,6 +153,17 @@ class _SealedViewState extends ConsumerState<SealedView> {
     final swipe = ref.watch(openingModeProvider) == OpeningMode.swipe;
     final cards = sealedOrder(_packs, order);
     final total = cards.length;
+    final reveal = ref.watch(sealedRevealProvider);
+    ref.listen(sealedRevealProvider, (_, _) {
+      // A new pace starts over; by hand stops.
+      _auto?.cancel();
+      _auto = null;
+    });
+    ref.listen(sealedOrderProvider, (_, _) {
+      _auto?.cancel();
+      _auto = null;
+    });
+    if (!swipe) _follow(reveal, cards);
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.title),
@@ -134,6 +186,18 @@ class _SealedViewState extends ConsumerState<SealedView> {
                 PopupMenuItem(value: o, child: Text(o.label(l10n))),
             ],
           ),
+          if (!swipe)
+            PopupMenuButton<SealedReveal>(
+              key: const Key('sealedReveal'),
+              tooltip: l10n.sealedReveal,
+              icon: Icon(reveal == SealedReveal.manual ? Icons.touch_app_outlined : Icons.play_circle_outline),
+              initialValue: reveal,
+              onSelected: ref.read(sealedRevealProvider.notifier).select,
+              itemBuilder: (context) => [
+                for (final r in SealedReveal.values)
+                  PopupMenuItem(key: ValueKey('sealedReveal-${r.name}'), value: r, child: Text(r.label(l10n))),
+              ],
+            ),
           if (widget.canRedeal)
             IconButton(
               tooltip: l10n.dealAgain,

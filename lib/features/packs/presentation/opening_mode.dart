@@ -38,6 +38,47 @@ extension SealedOrderLabel on SealedOrder {
       };
 }
 
+/// How a sealed deal is revealed: card by card by hand, all at once, or
+/// on its own at one of three paces.
+enum SealedReveal { manual, all, slow, steady, fast }
+
+extension SealedRevealLabel on SealedReveal {
+  String label(AppLocalizations l10n) => switch (this) {
+        SealedReveal.manual => l10n.revealManual,
+        SealedReveal.all => l10n.revealAllAtOnce,
+        SealedReveal.slow => l10n.revealSlow,
+        SealedReveal.steady => l10n.revealSteady,
+        SealedReveal.fast => l10n.revealFast,
+      };
+
+  /// The time between two cards turned on their own; `null` when they are
+  /// not.
+  Duration? get pace => switch (this) {
+        SealedReveal.slow => const Duration(milliseconds: 1500),
+        SealedReveal.steady => const Duration(milliseconds: 700),
+        SealedReveal.fast => const Duration(milliseconds: 250),
+        _ => null,
+      };
+}
+
+/// The chosen [SealedReveal], saved across launches.
+final sealedRevealProvider = NotifierProvider<SealedRevealSetting, SealedReveal>(SealedRevealSetting.new);
+
+class SealedRevealSetting extends Notifier<SealedReveal> {
+  static const _key = 'sealedReveal';
+
+  @override
+  SealedReveal build() {
+    final saved = ref.read(sharedPreferencesProvider).getString(_key);
+    return SealedReveal.values.asNameMap()[saved] ?? SealedReveal.manual;
+  }
+
+  void select(SealedReveal reveal) {
+    ref.read(sharedPreferencesProvider).setString(_key, reveal.name);
+    state = reveal;
+  }
+}
+
 /// The chosen [SealedOrder], saved across launches.
 final sealedOrderProvider = NotifierProvider<SealedOrderSetting, SealedOrder>(SealedOrderSetting.new);
 
