@@ -38,9 +38,9 @@ enum Facet {
   final bool numeric;
 
   static List<Facet> forGame(Game game) => switch (game) {
-        Game.mtg => const [tag, quality, rarity, color, colorIdentity, type, subtype, keyword, manaValue, set],
-        Game.ygo => const [tag, quality, rarity, kind, attribute, race, property, archetype, level, linkRating, atk, def, set],
-        Game.opc => const [tag, quality, rarity, color, type, subtype, attribute, cost, power, counter, set],
+        Game.mtg => const [tag, quality, rarity, color, colorIdentity, type, subtype, keyword, manaValue],
+        Game.ygo => const [tag, quality, rarity, kind, attribute, race, property, archetype, level, linkRating, atk, def],
+        Game.opc => const [tag, quality, rarity, color, type, subtype, attribute, cost, power, counter],
       };
 
   /// The values a card has for this facet. Colors use `C` for colorless.
@@ -198,7 +198,9 @@ enum CardSort {
   /// Compares two cards; ties fall back to rarity (highest first) then name.
   /// By [name] the order is the names' alone. [nameOf] gives the name a card
   /// is shown under when it is not its own in [language].
-  int compare(CardWithInfo a, CardWithInfo b, String language, {String Function(CardData card)? nameOf}) {
+  /// Orders [a] and [b] by this sort, cards alike by [then] when given,
+  /// then by rarity (best first) and name.
+  int compare(CardWithInfo a, CardWithInfo b, String language, {String Function(CardData card)? nameOf, CardSort? then}) {
     String name(CardData card) => nameOf?.call(card) ?? card.nameFor(language);
     final primary = switch (this) {
       CardSort.name => 0,
@@ -222,6 +224,7 @@ enum CardSort {
       archetype => _text(_ygo(a)?.archetype, _ygo(b)?.archetype),
     };
     if (primary != 0) return primary;
+    if (then != null && then != this) return then.compare(a, b, language, nameOf: nameOf);
     if (this != rarity && this != CardSort.name) {
       final byRarity = b.card.rarity.index.compareTo(a.card.rarity.index);
       if (byRarity != 0) return byRarity;
@@ -292,3 +295,12 @@ extension on (int, String) {
     return byNumber != 0 ? byNumber : $2.compareTo(other.$2);
   }
 }
+
+/// The text of a card as a search reads it: its rules text (every face of
+/// an MtG card), empty without details.
+String cardSearchText(CardInfo? info) => switch (info) {
+      YgoCardInfo(:final text) => text ?? '',
+      MtgCardInfo(:final faces) => [for (final face in faces) ?face.text].join('\n'),
+      OpcCardInfo(:final text) => text ?? '',
+      null => '',
+    };

@@ -203,6 +203,24 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sealedByQuality => 'Meilleures cartes d\'abord';
 
   @override
+  String get sealedReveal => 'Révélation';
+
+  @override
+  String get revealManual => 'À la main, carte par carte';
+
+  @override
+  String get revealAllAtOnce => 'Tout d\'un coup';
+
+  @override
+  String get revealSlow => 'Toute seule, lente';
+
+  @override
+  String get revealSteady => 'Toute seule, régulière';
+
+  @override
+  String get revealFast => 'Toute seule, rapide';
+
+  @override
   String get newPool => 'Nouveau pool';
 
   @override
@@ -1533,6 +1551,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get thenBy => 'Puis par';
+
+  @override
+  String get noSecondary => '—';
 
   @override
   String get setTags => 'Étiquettes de l\'extension';

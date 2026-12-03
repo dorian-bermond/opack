@@ -61,6 +61,9 @@ class _PoolEditor extends ConsumerStatefulWidget {
 class _PoolEditorState extends ConsumerState<_PoolEditor> {
   String _query = '';
   CardSort _sort = CardSort.rarity;
+
+  /// The sort among cards the first sort reads alike, when chosen.
+  CardSort? _sort2;
   GroupBy _groupBy = GroupBy.none;
 
   /// A second grouping inside each primary group.
@@ -464,58 +467,98 @@ class _PoolEditorState extends ConsumerState<_PoolEditor> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // The sort, and the one among cards it reads alike, beside it.
                 row(
                   l10n.sortBy,
-                  DropdownButton<CardSort>(
-                    key: const Key('sortBy'),
-                    isExpanded: true,
-                    value: _sort,
-                    items: [
-                      for (final sort in CardSort.forGame(pool.game))
-                        DropdownMenuItem(value: sort, child: Text(sortLabel(l10n, sort, game: _pool.game))),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: DropdownButton<CardSort>(
+                          key: const Key('sortBy'),
+                          isExpanded: true,
+                          value: _sort,
+                          items: [
+                            for (final sort in CardSort.forGame(pool.game))
+                              DropdownMenuItem(value: sort, child: Text(sortLabel(l10n, sort, game: _pool.game))),
+                          ],
+                          onChanged: (sort) => both(() {
+                            _sort = sort!;
+                            if (_sort2 == sort) _sort2 = null;
+                          }),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(l10n.thenBy.toLowerCase()),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: DropdownButton<CardSort?>(
+                          key: const Key('sortThenBy'),
+                          isExpanded: true,
+                          value: _sort2,
+                          items: [
+                            DropdownMenuItem<CardSort?>(value: null, child: Text(l10n.noSecondary)),
+                            for (final sort in CardSort.forGame(pool.game))
+                              if (sort != _sort)
+                                DropdownMenuItem<CardSort?>(value: sort, child: Text(sortLabel(l10n, sort, game: _pool.game))),
+                          ],
+                          onChanged: (sort) => both(() => _sort2 = sort),
+                        ),
+                      ),
                     ],
-                    onChanged: (sort) => both(() => _sort = sort!),
                   ),
                 ),
+                // The grouping, and the one within it, beside it.
                 row(
                   l10n.groupBy,
-                  DropdownButton<GroupBy>(
-                    key: const Key('groupBy'),
-                    isExpanded: true,
-                    value: _groupBy,
-                    items: [
-                      for (final group in GroupBy.forGame(pool.game))
-                        DropdownMenuItem(
-                            value: group,
-                            child: Text(group == _groupBy ? _groupName(l10n, group, _groupQuality) : groupLabel(l10n, group, game: _pool.game))),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: DropdownButton<GroupBy>(
+                          key: const Key('groupBy'),
+                          isExpanded: true,
+                          value: _groupBy,
+                          items: [
+                            for (final group in GroupBy.forGame(pool.game))
+                              DropdownMenuItem(
+                                  value: group,
+                                  child: Text(group == _groupBy
+                                      ? _groupName(l10n, group, _groupQuality)
+                                      : groupLabel(l10n, group, game: _pool.game))),
+                          ],
+                          onChanged: (group) async {
+                            await _selectGroup(group!);
+                            setDialog(() {});
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(l10n.thenBy.toLowerCase()),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: DropdownButton<GroupBy>(
+                          key: const Key('thenBy'),
+                          isExpanded: true,
+                          value: _groupBy == GroupBy.none ? GroupBy.none : _groupBy2,
+                          items: [
+                            for (final group in GroupBy.forGame(pool.game))
+                              if (group != _groupBy || group == GroupBy.none)
+                                DropdownMenuItem(
+                                    value: group,
+                                    child: Text(group == _groupBy2 && group != GroupBy.none
+                                        ? _groupName(l10n, group, _groupQuality2)
+                                        : groupLabel(l10n, group, game: _pool.game))),
+                          ],
+                          onChanged: _groupBy == GroupBy.none
+                              ? null
+                              : (group) async {
+                                  await _selectGroup2(group!);
+                                  setDialog(() {});
+                                },
+                        ),
+                      ),
                     ],
-                    onChanged: (group) async {
-                      await _selectGroup(group!);
-                      setDialog(() {});
-                    },
                   ),
                 ),
-                if (_groupBy != GroupBy.none)
-                  row(
-                    l10n.thenBy,
-                    DropdownButton<GroupBy>(
-                      key: const Key('thenBy'),
-                      isExpanded: true,
-                      value: _groupBy2,
-                      items: [
-                        for (final group in GroupBy.forGame(pool.game))
-                          if (group != _groupBy)
-                            DropdownMenuItem(
-                                value: group,
-                                child: Text(
-                                    group == _groupBy2 ? _groupName(l10n, group, _groupQuality2) : groupLabel(l10n, group, game: _pool.game))),
-                      ],
-                      onChanged: (group) async {
-                        await _selectGroup2(group!);
-                        setDialog(() {});
-                      },
-                    ),
-                  ),
                 const SizedBox(height: 12),
                 Align(
                   alignment: Alignment.centerLeft,
@@ -771,10 +814,11 @@ class _PoolEditorState extends ConsumerState<_PoolEditor> {
             item.card.id.toLowerCase().contains(query) ||
             item.card.names.values.any((n) => n.toLowerCase().contains(query)) ||
             nameOf(item.card).toLowerCase().contains(query) ||
-            (item.info?.name.toLowerCase().contains(query) ?? false))
+            (item.info?.name.toLowerCase().contains(query) ?? false) ||
+            cardSearchText(item.info).toLowerCase().contains(query))
         .where(_filter.matches)
         .toList()
-      ..sort((a, b) => _sort.compare(a, b, language, nameOf: nameOf));
+      ..sort((a, b) => _sort.compare(a, b, language, nameOf: nameOf, then: _sort2));
     _shown = [for (final item in items) item.card];
     // The sideboard apart from the mainboard, always.
     final sideboardItems = [for (final item in items) if (pool.isSideboard(item.card.id)) item];

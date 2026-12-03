@@ -440,6 +440,42 @@ abstract class AppLocalizations {
   /// **'Best cards first'**
   String get sealedByQuality;
 
+  /// No description provided for @sealedReveal.
+  ///
+  /// In en, this message translates to:
+  /// **'Reveal'**
+  String get sealedReveal;
+
+  /// No description provided for @revealManual.
+  ///
+  /// In en, this message translates to:
+  /// **'By hand, card by card'**
+  String get revealManual;
+
+  /// No description provided for @revealAllAtOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'All at once'**
+  String get revealAllAtOnce;
+
+  /// No description provided for @revealSlow.
+  ///
+  /// In en, this message translates to:
+  /// **'On its own, slow'**
+  String get revealSlow;
+
+  /// No description provided for @revealSteady.
+  ///
+  /// In en, this message translates to:
+  /// **'On its own, steady'**
+  String get revealSteady;
+
+  /// No description provided for @revealFast.
+  ///
+  /// In en, this message translates to:
+  /// **'On its own, fast'**
+  String get revealFast;
+
   /// No description provided for @newPool.
   ///
   /// In en, this message translates to:
@@ -2677,6 +2713,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Then by'**
   String get thenBy;
+
+  /// No description provided for @noSecondary.
+  ///
+  /// In en, this message translates to:
+  /// **'—'**
+  String get noSecondary;
 
   /// No description provided for @setTags.
   ///

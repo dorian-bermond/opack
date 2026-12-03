@@ -199,6 +199,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sealedByQuality => 'Best cards first';
 
   @override
+  String get sealedReveal => 'Reveal';
+
+  @override
+  String get revealManual => 'By hand, card by card';
+
+  @override
+  String get revealAllAtOnce => 'All at once';
+
+  @override
+  String get revealSlow => 'On its own, slow';
+
+  @override
+  String get revealSteady => 'On its own, steady';
+
+  @override
+  String get revealFast => 'On its own, fast';
+
+  @override
   String get newPool => 'New pool';
 
   @override
@@ -1525,6 +1543,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get thenBy => 'Then by';
+
+  @override
+  String get noSecondary => '—';
 
   @override
   String get setTags => 'Layout tags';
