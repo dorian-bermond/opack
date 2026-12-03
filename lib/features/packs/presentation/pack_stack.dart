@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../l10n/app_localizations.dart';
@@ -8,17 +10,54 @@ import '../../catalog/domain/models.dart';
 /// next, like a Pokémon TCG Pocket pack. Once every card has been swiped the
 /// whole pack lies in a grid.
 class PackStack extends StatefulWidget {
-  const PackStack({super.key, required this.cards});
+  const PackStack({super.key, required this.cards, this.autoAdvance, this.revealAll = false});
 
   final List<CardData> cards;
+
+  /// When given, the top card flies out on its own every so long.
+  final Duration? autoAdvance;
+
+  /// Every card face up at once: the stack opens on its spread.
+  final bool revealAll;
 
   @override
   State<PackStack> createState() => _PackStackState();
 }
 
 class _PackStackState extends State<PackStack> with SingleTickerProviderStateMixin {
-  int _top = 0;
+  late int _top = widget.revealAll ? widget.cards.length : 0;
   Offset _drag = Offset.zero;
+  Timer? _auto;
+
+  @override
+  void initState() {
+    super.initState();
+    _follow();
+  }
+
+  @override
+  void didUpdateWidget(PackStack oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.autoAdvance != widget.autoAdvance) {
+      _auto?.cancel();
+      _auto = null;
+      _follow();
+    }
+  }
+
+  /// Flies the top card out on its own at the pace given, until the end.
+  void _follow() {
+    final pace = widget.autoAdvance;
+    if (pace == null) return;
+    _auto = Timer.periodic(pace, (timer) {
+      if (!mounted || _top >= widget.cards.length) {
+        timer.cancel();
+        _auto = null;
+        return;
+      }
+      if (!_flyOut.isAnimating) _flyOut.forward();
+    });
+  }
   late final AnimationController _flyOut = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 220),
@@ -34,6 +73,7 @@ class _PackStackState extends State<PackStack> with SingleTickerProviderStateMix
 
   @override
   void dispose() {
+    _auto?.cancel();
     _flyOut.dispose();
     super.dispose();
   }

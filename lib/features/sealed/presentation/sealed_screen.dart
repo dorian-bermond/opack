@@ -186,18 +186,17 @@ class _SealedViewState extends ConsumerState<SealedView> {
                 PopupMenuItem(value: o, child: Text(o.label(l10n))),
             ],
           ),
-          if (!swipe)
-            PopupMenuButton<SealedReveal>(
+          PopupMenuButton<SealedReveal>(
               key: const Key('sealedReveal'),
               tooltip: l10n.sealedReveal,
               icon: Icon(reveal == SealedReveal.manual ? Icons.touch_app_outlined : Icons.play_circle_outline),
               initialValue: reveal,
               onSelected: ref.read(sealedRevealProvider.notifier).select,
-              itemBuilder: (context) => [
-                for (final r in SealedReveal.values)
-                  PopupMenuItem(key: ValueKey('sealedReveal-${r.name}'), value: r, child: Text(r.label(l10n))),
-              ],
-            ),
+            itemBuilder: (context) => [
+              for (final r in SealedReveal.values)
+                PopupMenuItem(key: ValueKey('sealedReveal-${r.name}'), value: r, child: Text(r.label(l10n))),
+            ],
+          ),
           if (widget.canRedeal)
             IconButton(
               tooltip: l10n.dealAgain,
@@ -207,7 +206,12 @@ class _SealedViewState extends ConsumerState<SealedView> {
         ],
       ),
       body: swipe
-          ? PackStack(key: ValueKey((_deals, order)), cards: [for (final c in cards) c.card])
+          ? PackStack(
+              key: ValueKey((_deals, order, reveal == SealedReveal.all)),
+              cards: [for (final c in cards) c.card],
+              autoAdvance: reveal.pace,
+              revealAll: reveal == SealedReveal.all,
+            )
           : CardGrid(
               key: ValueKey((_deals, order)),
               itemCount: total,

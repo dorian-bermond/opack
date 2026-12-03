@@ -82,4 +82,21 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(CardTile), findsNothing);
   });
+
+  testWidgets('the stack flies its cards out on its own at a pace, or opens on its spread', (tester) async {
+    await tester.pumpWidget(await _app(const PackStack(cards: _cards, autoAdvance: Duration(milliseconds: 100))));
+    await tester.pump();
+    expect(find.byType(CardGrid), findsNothing);
+    // Each tick flies the top card out (220 ms), until the stack is spent.
+    for (var i = 0; i < _cards.length; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+    expect(find.byType(CardGrid), findsOneWidget, reason: 'every card out: the spread');
+    await tester.pump(const Duration(milliseconds: 100));
+
+    await tester.pumpWidget(await _app(const PackStack(cards: _cards, revealAll: true)));
+    await tester.pump();
+    expect(find.byType(CardGrid), findsOneWidget, reason: 'all face up at once');
+  });
 }
