@@ -259,6 +259,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restart => 'Restart';
 
   @override
+  String get exitGame => 'Leave';
+
+  @override
+  String get exitTitle => 'Leave?';
+
+  @override
+  String get exitSealed =>
+      'This sealed pool goes with you: its cards are not kept. Leave anyway?';
+
+  @override
+  String get exitDraft =>
+      'This draft stops here: your picks are not kept. Leave anyway?';
+
+  @override
+  String get exitDraftDone =>
+      'This drafted pool is not kept once left. Leave anyway?';
+
+  @override
   String get rarityCommon => 'Common';
 
   @override

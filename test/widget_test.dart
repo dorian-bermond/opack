@@ -379,6 +379,19 @@ void main() {
     await settleLoading(tester);
     expect(find.text('Sealed pool'), findsOneWidget);
     expect(find.textContaining('Closed ×1 · 5 packs · 45 cards'), findsOneWidget);
+    // No back button: a red exit asks first, and cancelling stays.
+    expect(find.byType(BackButton), findsNothing);
+    await tester.tap(find.byKey(const Key('exitGame')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('exitConfirm')), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sealed pool'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('exitGame')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('exitConfirmed')));
+    await settleLoading(tester);
+    expect(find.text('Sealed pool'), findsNothing, reason: 'left');
   });
 
   testWidgets('the search panel adds and removes found cards beside the pool', (tester) async {

@@ -524,6 +524,36 @@ abstract class AppLocalizations {
   /// **'Restart'**
   String get restart;
 
+  /// No description provided for @exitGame.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave'**
+  String get exitGame;
+
+  /// No description provided for @exitTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave?'**
+  String get exitTitle;
+
+  /// No description provided for @exitSealed.
+  ///
+  /// In en, this message translates to:
+  /// **'This sealed pool goes with you: its cards are not kept. Leave anyway?'**
+  String get exitSealed;
+
+  /// No description provided for @exitDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'This draft stops here: your picks are not kept. Leave anyway?'**
+  String get exitDraft;
+
+  /// No description provided for @exitDraftDone.
+  ///
+  /// In en, this message translates to:
+  /// **'This drafted pool is not kept once left. Leave anyway?'**
+  String get exitDraftDone;
+
   /// No description provided for @rarityCommon.
   ///
   /// In en, this message translates to:

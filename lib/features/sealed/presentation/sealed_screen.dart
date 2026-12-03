@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/settings/card_languages.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/card_tile.dart';
+import '../../../shared/widgets/exit_button.dart';
 import '../../card_info/data/card_info_repository.dart';
 import '../../card_info/domain/card_filter.dart';
 import '../../card_info/domain/card_info.dart';
@@ -303,6 +304,8 @@ class _SealedViewState extends ConsumerState<SealedView> {
 
     return Scaffold(
       appBar: AppBar(
+        // No way back by the corner: the red exit asks first.
+        automaticallyImplyLeading: false,
         title: Text(widget.title),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(24),
@@ -349,6 +352,7 @@ class _SealedViewState extends ConsumerState<SealedView> {
               icon: const Icon(Icons.refresh),
               onPressed: _dealAgain,
             ),
+          ExitButton(message: l10n.exitSealed),
         ],
       ),
       body: swipe && !_allAtOnce

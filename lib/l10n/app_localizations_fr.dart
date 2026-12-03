@@ -263,6 +263,24 @@ class AppLocalizationsFr extends AppLocalizations {
   String get restart => 'Recommencer';
 
   @override
+  String get exitGame => 'Quitter';
+
+  @override
+  String get exitTitle => 'Quitter ?';
+
+  @override
+  String get exitSealed =>
+      'Ce pool scellé disparaît en partant : ses cartes ne sont pas gardées. Quitter quand même ?';
+
+  @override
+  String get exitDraft =>
+      'Ce draft s\'arrête ici : vos choix ne sont pas gardés. Quitter quand même ?';
+
+  @override
+  String get exitDraftDone =>
+      'Ce pool drafté n\'est pas gardé une fois quitté. Quitter quand même ?';
+
+  @override
   String get rarityCommon => 'Commune';
 
   @override

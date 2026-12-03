@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/card_tile.dart';
+import '../../../shared/widgets/exit_button.dart';
 import '../../catalog/domain/models.dart';
 import '../../packs/domain/pack_source.dart';
 import '../../pools/domain/pool.dart';
@@ -69,6 +70,7 @@ class _DraftViewState extends State<DraftView> {
         ..sort((a, b) => b.rarity.index.compareTo(a.rarity.index));
       return Scaffold(
         appBar: AppBar(
+          automaticallyImplyLeading: false,
           title: Text('${l10n.draftDone} · ${l10n.cardsCount(pool.length)}'),
           actions: [
             IconButton(
@@ -76,6 +78,7 @@ class _DraftViewState extends State<DraftView> {
               icon: const Icon(Icons.refresh),
               onPressed: () => setState(() => _session = widget.newSession()),
             ),
+            ExitButton(message: l10n.exitDraftDone),
           ],
         ),
         body: CardGrid(
@@ -92,6 +95,8 @@ class _DraftViewState extends State<DraftView> {
     final plain = session.currentRound.picks == 1 && session.currentRound.burn == 0;
     return Scaffold(
       appBar: AppBar(
+        // No way back by the corner: the red exit asks first.
+        automaticallyImplyLeading: false,
         title: Text(l10n.draftHeader(session.round, session.rounds, session.pick)),
         bottom: plain
             ? null
@@ -109,6 +114,7 @@ class _DraftViewState extends State<DraftView> {
               child: Text('${l10n.yourPool}: ${session.userPool.length}'),
             ),
           ),
+          ExitButton(message: l10n.exitDraft),
         ],
       ),
       body: CardGrid(
