@@ -94,6 +94,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(shown(), ['X-1', 'X-3']);
 
+    // Grouped by rarity: a header per rarity, best first.
+    await tester.tap(find.byKey(const Key('sealedFilters')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Common · 2'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(shown(), hasLength(4), reason: 'the filter off again');
+    await tester.tap(find.byKey(const Key('sealedGroup')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rarity').last);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('sealedGroup-secretRare')), findsOneWidget);
+    expect(find.byKey(const ValueKey('sealedGroup-common')), findsOneWidget);
+    expect(tester.getTopLeft(find.byKey(const ValueKey('sealedGroup-secretRare'))).dy,
+        lessThan(tester.getTopLeft(find.byKey(const ValueKey('sealedGroup-common'))).dy));
+    expect(find.byKey(const Key('sealedOrder')), findsNothing, reason: 'no reveal order any more');
+
     // Dealt again: face down, by hand.
     await tester.tap(find.byTooltip('Deal again'));
     await tester.pumpAndSettle();

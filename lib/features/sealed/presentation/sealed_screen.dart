@@ -21,6 +21,7 @@ import '../../packs/domain/pack_source.dart';
 import '../../packs/presentation/opening_mode.dart';
 import '../../packs/presentation/pack_stack.dart';
 import '../../pools/domain/pool.dart';
+import '../../pools/presentation/pool_view.dart';
 import '../../pools/domain/play_pool.dart';
 import '../../pools/presentation/pool_widgets.dart';
 import '../../pools/presentation/pool_loader.dart';
@@ -134,7 +135,11 @@ class _SealedViewState extends ConsumerState<SealedView> {
   bool _allAtOnce = false;
 
   CardSort _sort = CardSort.rarity;
+  GroupBy _groupBy = GroupBy.none;
   CardFilter _filter = const CardFilter();
+
+  /// The cards in the order the grid shows them: the order they turn in.
+  List<SealedCard> _sequence = const [];
 
   void _dealAgain() => setState(() {
         _packs = widget.deal();
@@ -157,12 +162,12 @@ class _SealedViewState extends ConsumerState<SealedView> {
     _pace = SealedPace.slow;
   }
 
-  /// Turns the cards on their own at [_pace], in the current order, from
+  /// Turns the cards on their own at [_pace], as the grid shows them, from
   /// the first still face down, until none is.
   void _play(List<SealedCard> cards) {
     _auto?.cancel();
     _auto = Timer.periodic(_pace.every, (timer) {
-      final next = cards.where((c) => !_revealed.contains((c.pack, c.slot))).firstOrNull;
+      final next = _sequence.where((c) => !_revealed.contains((c.pack, c.slot))).firstOrNull;
       if (next == null || !mounted) {
         timer.cancel();
         _auto = null;
@@ -259,15 +264,10 @@ class _SealedViewState extends ConsumerState<SealedView> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final order = ref.watch(sealedOrderProvider);
     final swipe = ref.watch(openingModeProvider) == OpeningMode.swipe;
     final language = dataLanguage(ref, context);
-    final cards = sealedOrder(_packs, order);
+    final cards = sealedOrder(_packs, SealedOrder.byBooster);
     final total = cards.length;
-    ref.listen(sealedOrderProvider, (_, _) {
-      // Another order: the pace starts over on it.
-      if (_playing) _play(sealedOrder(_packs, ref.read(sealedOrderProvider)));
-    });
 
     // The cards as the grid shows them: the details known, sorted and
     // filtered as asked; the reveal keeps the chosen order.
@@ -286,6 +286,19 @@ class _SealedViewState extends ConsumerState<SealedView> {
         ),
     ].where((e) => _filter.matches(e.item)).toList()
       ..sort((a, b) => _sort.compare(a.item, b.item, language, nameOf: nameOf));
+    // Grouped as asked, the groups in their grouping's order.
+    final groups = <String, List<({SealedCard sealed, CardWithInfo item})>>{};
+    for (final e in items) {
+      for (final label in _groupBy.labelsOf(e.item, language)) {
+        (groups[label] ??= []).add(e);
+      }
+    }
+    // Without a pool behind (packs a host sent), an empty one orders them.
+    final pool = play?.pool ?? Pool.empty(widget.game ?? Game.ygo, name: '', id: '');
+    final ordered = [for (final MapEntry(:key, :value) in groups.entries) (key, value)];
+    ordered.sort((a, b) => compareGroups(_groupBy, pool, language,
+        a: (a.$1, [for (final e in a.$2) e.item]), b: (b.$1, [for (final e in b.$2) e.item])));
+    _sequence = [for (final (_, group) in ordered) for (final e in group) e.sealed];
     final done = _revealed.length == total;
 
     return Scaffold(
@@ -324,17 +337,6 @@ class _SealedViewState extends ConsumerState<SealedView> {
               onPressed: () => _revealAll(cards),
             ),
           ],
-          PopupMenuButton<SealedOrder>(
-            key: const Key('sealedOrder'),
-            tooltip: l10n.sealedOrder,
-            icon: const Icon(Icons.sort),
-            initialValue: order,
-            onSelected: ref.read(sealedOrderProvider.notifier).select,
-            itemBuilder: (context) => [
-              for (final o in SealedOrder.values)
-                PopupMenuItem(value: o, child: Text(o.label(l10n))),
-            ],
-          ),
           IconButton(
             key: const Key('sealedExport'),
             tooltip: l10n.exportCardList,
@@ -351,7 +353,7 @@ class _SealedViewState extends ConsumerState<SealedView> {
       ),
       body: swipe && !_allAtOnce
           ? PackStack(
-              key: ValueKey((_deals, order)),
+              key: ValueKey(_deals),
               cards: [for (final c in cards) c.card],
               autoAdvance: _playing ? _pace.every : null,
             )
@@ -360,7 +362,10 @@ class _SealedViewState extends ConsumerState<SealedView> {
                 // Sorted and filtered as asked, once the cards show.
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                  child: Row(
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text('${l10n.sortBy} ', style: theme.textTheme.bodyMedium),
                       DropdownButton<CardSort>(
@@ -371,6 +376,17 @@ class _SealedViewState extends ConsumerState<SealedView> {
                             DropdownMenuItem(value: sort, child: Text(sortLabel(l10n, sort, game: widget.game ?? Game.ygo))),
                         ],
                         onChanged: (sort) => setState(() => _sort = sort!),
+                      ),
+                      const SizedBox(width: 12),
+                      Text('${l10n.groupBy} ', style: theme.textTheme.bodyMedium),
+                      DropdownButton<GroupBy>(
+                        key: const Key('sealedGroup'),
+                        value: _groupBy,
+                        items: [
+                          for (final group in GroupBy.forGame(widget.game ?? Game.ygo))
+                            DropdownMenuItem(value: group, child: Text(groupLabel(l10n, group, game: widget.game))),
+                        ],
+                        onChanged: (group) => setState(() => _groupBy = group!),
                       ),
                       const SizedBox(width: 12),
                       if (widget.game case final game?)
@@ -390,23 +406,48 @@ class _SealedViewState extends ConsumerState<SealedView> {
                             onChanged: (filter) => setState(() => _filter = filter),
                           ),
                         ),
-                      const Spacer(),
                       Text(l10n.cardsCount(items.length), style: theme.textTheme.labelMedium),
                     ],
                   ),
                 ),
                 Expanded(
-                  child: CardGrid(
-                    key: ValueKey((_deals, order)),
-                    itemCount: items.length,
-                    itemBuilder: (context, i) {
-                      final (:pack, :slot, :card) = items[i].sealed;
-                      return CardTile(
-                        card: card,
-                        revealed: _revealed.contains((pack, slot)),
-                        onTap: () => setState(() => _revealed.add((pack, slot))),
-                      );
-                    },
+                  child: CustomScrollView(
+                    key: ValueKey(_deals),
+                    slivers: [
+                      for (final (label, group) in ordered) ...[
+                        if (_groupBy != GroupBy.none)
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                              child: Text(
+                                '${groupHeader(l10n, _groupBy, label, game: widget.game)} · ${group.length}',
+                                key: ValueKey('sealedGroup-$label'),
+                                style: theme.textTheme.titleSmall,
+                              ),
+                            ),
+                          ),
+                        SliverPadding(
+                          padding: const EdgeInsets.all(12),
+                          sliver: SliverGrid.builder(
+                            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                              maxCrossAxisExtent: 160,
+                              childAspectRatio: 63 / 88,
+                              mainAxisSpacing: 8,
+                              crossAxisSpacing: 8,
+                            ),
+                            itemCount: group.length,
+                            itemBuilder: (context, i) {
+                              final (:pack, :slot, :card) = group[i].sealed;
+                              return CardTile(
+                                card: card,
+                                revealed: _revealed.contains((pack, slot)),
+                                onTap: () => setState(() => _revealed.add((pack, slot))),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ],
