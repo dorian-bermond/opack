@@ -139,6 +139,107 @@ class _SealedViewState extends ConsumerState<SealedView> {
   GroupBy _groupBy = GroupBy.none;
   CardFilter _filter = const CardFilter();
 
+  /// The cards as a grid, or as stacks by the sort.
+  bool _stacks = false;
+
+  Future<void> _showSizeOptions() => showDialog<void>(
+        context: context,
+        builder: (context) {
+          final l10n = AppLocalizations.of(context);
+          return AlertDialog(
+            title: Text(l10n.sizeOptions),
+            content: const Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                GalleryColumnsControl(settingKey: 'sealed'),
+                SizedBox(height: 8),
+                GallerySizeControls(settingKey: 'sealed'),
+              ],
+            ),
+            actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.close))],
+          );
+        },
+      );
+
+  /// A tile of the deal: face down until its (pack, slot) is turned.
+  Widget _tile(SealedCard c) => CardTile(
+        card: c.card,
+        revealed: _revealed.contains((c.pack, c.slot)),
+        onTap: () => setState(() => _revealed.add((c.pack, c.slot))),
+      );
+
+  /// [group] as stacks: one column per value of the sort, cut into stacks
+  /// of a few cards, as the editor lays them.
+  Widget _stacksOf(
+    List<({SealedCard sealed, CardWithInfo item})> group,
+    String language,
+    String Function(CardData) nameOf,
+    AppLocalizations l10n,
+    ThemeData theme,
+  ) {
+    final columns = <String, List<({SealedCard sealed, CardWithInfo item})>>{};
+    for (final e in group) {
+      (columns[stackLabel(_sort, e.item, language, nameOf: nameOf)] ??= []).add(e);
+    }
+    final ordered = [for (final MapEntry(:key, :value) in columns.entries) (key, value)]
+      ..sort((a, b) => a.$1 == '?'
+          ? 1
+          : b.$1 == '?'
+              ? -1
+              : _sort.compare(a.$2.first.item, b.$2.first.item, language, nameOf: nameOf));
+    const width = PoolStacksSliver.cardWidth;
+    const height = PoolStacksSliver.cardHeight;
+    const step = PoolStacksSliver.step;
+    const perStack = PoolStacksSliver.maxPerStack;
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 12,
+        crossAxisAlignment: WrapCrossAlignment.start,
+        children: [
+          for (final (label, cards) in ordered)
+            Card(
+              key: ValueKey('sealedStack-$label'),
+              margin: EdgeInsets.zero,
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+                      child: Text('${valueLabel(l10n, label, game: widget.game)} · ${cards.length}',
+                          style: theme.textTheme.titleSmall),
+                    ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (var start = 0; start < cards.length; start += perStack)
+                          SizedBox(
+                            width: width,
+                            height: height + step * ((cards.length - start).clamp(1, perStack) - 1),
+                            child: Stack(
+                              children: [
+                                for (final (i, e) in cards.skip(start).take(perStack).indexed)
+                                  Positioned(top: i * step, width: width, height: height, child: _tile(e.sealed)),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   /// The cards in the order the grid shows them: the order they turn in.
   List<SealedCard> _sequence = const [];
 
@@ -381,7 +482,26 @@ class _SealedViewState extends ConsumerState<SealedView> {
                         ],
                         onChanged: (sort) => setState(() => _sort = sort!),
                       ),
-                      const SizedBox(width: 12),
+                      // As a grid or as stacks, the grid's cards sized as asked.
+                      SegmentedButton<bool>(
+                        key: const Key('sealedView'),
+                        showSelectedIcon: false,
+                        style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                        segments: [
+                          ButtonSegment(value: false, icon: const Icon(Icons.grid_view, size: 18), tooltip: l10n.viewGallery),
+                          ButtonSegment(value: true, icon: const Icon(Icons.view_column_outlined, size: 18), tooltip: l10n.viewStacks),
+                        ],
+                        selected: {_stacks},
+                        onSelectionChanged: (selection) => setState(() => _stacks = selection.single),
+                      ),
+                      if (!_stacks)
+                        IconButton(
+                          key: const Key('sealedSize'),
+                          tooltip: l10n.sizeOptions,
+                          icon: const Icon(Icons.photo_size_select_small),
+                          visualDensity: VisualDensity.compact,
+                          onPressed: _showSizeOptions,
+                        ),
                       Text('${l10n.groupBy} ', style: theme.textTheme.bodyMedium),
                       DropdownButton<GroupBy>(
                         key: const Key('sealedGroup'),
@@ -434,26 +554,22 @@ class _SealedViewState extends ConsumerState<SealedView> {
                               ),
                             ),
                           ),
-                        SliverPadding(
-                          padding: const EdgeInsets.all(12),
-                          sliver: SliverGrid.builder(
-                            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                              maxCrossAxisExtent: 160,
-                              childAspectRatio: 63 / 88,
-                              mainAxisSpacing: 8,
-                              crossAxisSpacing: 8,
+                        if (_stacks)
+                          SliverToBoxAdapter(child: _stacksOf(group, language, nameOf, l10n, theme))
+                        else
+                          SliverPadding(
+                            padding: const EdgeInsets.all(12),
+                            sliver: SliverGrid.builder(
+                              gridDelegate: GalleryGridDelegate(
+                                columns: ref.watch(galleryColumnsProvider('sealed')),
+                                cardWidth: ref.watch(galleryCardWidthProvider('sealed')),
+                                spacing: ref.watch(gallerySpacingProvider('sealed')),
+                                aspect: gameCardAspect(widget.game ?? Game.ygo),
+                              ),
+                              itemCount: group.length,
+                              itemBuilder: (context, i) => _tile(group[i].sealed),
                             ),
-                            itemCount: group.length,
-                            itemBuilder: (context, i) {
-                              final (:pack, :slot, :card) = group[i].sealed;
-                              return CardTile(
-                                card: card,
-                                revealed: _revealed.contains((pack, slot)),
-                                onTap: () => setState(() => _revealed.add((pack, slot))),
-                              );
-                            },
                           ),
-                        ),
                       ],
                     ],
                   ),

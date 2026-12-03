@@ -167,8 +167,10 @@ class GallerySizeControls extends ConsumerWidget {
 /// A grid of cards [columns] wide (or as many [cardWidth]-wide cards as
 /// fit with `0`), [spacing] apart; a negative spacing overlaps them, the
 /// stride never below a fifth of a card.
-class _GalleryGridDelegate extends SliverGridDelegate {
-  const _GalleryGridDelegate({
+/// A grid of cards [columns] wide, or as many [cardWidth]-wide cards as fit,
+/// [spacing] apart (negative to overlap), each [aspect] wide over high.
+class GalleryGridDelegate extends SliverGridDelegate {
+  const GalleryGridDelegate({
     required this.columns,
     required this.cardWidth,
     required this.spacing,
@@ -201,7 +203,7 @@ class _GalleryGridDelegate extends SliverGridDelegate {
   }
 
   @override
-  bool shouldRelayout(_GalleryGridDelegate old) =>
+  bool shouldRelayout(GalleryGridDelegate old) =>
       old.columns != columns || old.cardWidth != cardWidth || old.spacing != spacing || old.aspect != aspect;
 }
 
@@ -760,7 +762,7 @@ class PoolGallerySliver extends StatelessWidget {
   Widget build(BuildContext context) => SliverPadding(
         padding: const EdgeInsets.all(12),
         sliver: SliverGrid.builder(
-          gridDelegate: _GalleryGridDelegate(
+          gridDelegate: GalleryGridDelegate(
             columns: columns,
             cardWidth: cardWidth,
             spacing: spacing,

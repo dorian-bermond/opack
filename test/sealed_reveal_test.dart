@@ -121,6 +121,21 @@ void main() {
         lessThan(tester.getTopLeft(find.byKey(const ValueKey('sealedGroup-common'))).dy));
     expect(find.byKey(const Key('sealedOrder')), findsNothing, reason: 'no reveal order any more');
 
+    // As stacks: a column per value of the sort (the name's first letter
+    // here), the cards still turned apart; the grid's size dialog otherwise.
+    await tester.tap(find.byIcon(Icons.view_column_outlined));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('sealedStack-A')), findsOneWidget);
+    expect(find.byKey(const ValueKey('sealedStack-G')), findsOneWidget);
+    expect(find.byKey(const Key('sealedSize')), findsNothing);
+    await tester.tap(find.byIcon(Icons.grid_view));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('sealedSize')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('gallerySize-sealed')), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+
     // Dealt again: face down, by hand.
     await tester.tap(find.byTooltip('Deal again'));
     await tester.pumpAndSettle();
