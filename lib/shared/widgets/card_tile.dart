@@ -179,7 +179,8 @@ class CardTile extends ConsumerWidget {
     final theme = Theme.of(context);
     final language = dataLanguage(ref, context);
     final name = shownName(ref, card, language);
-    void details() => showCardDetails(context, card, poolId: PoolScope.of(context), play: PoolScope.playOf(context));
+    void details() => showCardDetails(context, card,
+        poolId: PoolScope.of(context), play: PoolScope.playOf(context), editable: CardEditing.of(context));
     final source = cardImageSource(card, language: pictureLanguage(ref, context));
     final image = revealed && source != null ? ref.watch(cardImageProvider(source)).value : null;
 
@@ -357,6 +358,10 @@ class CardTile extends ConsumerWidget {
 /// card, or any picture ([ratio] its width over height). Nothing on touch
 /// screens, where there is no hover.
 class HoverPreview extends StatefulWidget {
+  /// Whether a right button is held down somewhere in the app: no preview
+  /// shows meanwhile, and one showing goes (see [AppShortcuts]).
+  static final secondaryHeld = ValueNotifier<bool>(false);
+
   const HoverPreview({
     super.key,
     required this.enabled,
@@ -407,12 +412,25 @@ class _HoverPreviewState extends State<HoverPreview> {
 
   @override
   void dispose() {
+    HoverPreview.secondaryHeld.removeListener(_onSecondary);
     _hide();
     super.dispose();
   }
 
+  @override
+  void initState() {
+    super.initState();
+    HoverPreview.secondaryHeld.addListener(_onSecondary);
+  }
+
+  /// A right button pressed: whatever shows goes, nothing shows until it
+  /// is let go.
+  void _onSecondary() {
+    if (HoverPreview.secondaryHeld.value) _hide();
+  }
+
   void _enter(PointerEnterEvent event) {
-    if (!widget.enabled) return;
+    if (!widget.enabled || HoverPreview.secondaryHeld.value) return;
     _pointer = event.position;
     _timer?.cancel();
     _timer = Timer(HoverPreview.delay, _show);
@@ -446,6 +464,7 @@ class _HoverPreviewState extends State<HoverPreview> {
   void _show() {
     final image = widget.image;
     if (!mounted || (image == null && widget.face == null) || _entry != null) return;
+    if (HoverPreview.secondaryHeld.value) return;
     final overlay = Overlay.of(context);
     _entry = OverlayEntry(builder: (context) {
       final size = MediaQuery.sizeOf(context);

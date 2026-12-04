@@ -80,6 +80,24 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('cardPreview')), findsNothing);
 
+    // A right button held anywhere: no preview, and one showing goes.
+    HoverPreview.secondaryHeld.value = true;
+    await mouse.moveTo(const Offset(60, 85));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byKey(const Key('cardPreview')), findsNothing, reason: 'held back while the button is down');
+    HoverPreview.secondaryHeld.value = false;
+    await mouse.moveTo(const Offset(500, 500));
+    await tester.pump();
+    await mouse.moveTo(const Offset(60, 85));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byKey(const Key('cardPreview')), findsOneWidget);
+    HoverPreview.secondaryHeld.value = true;
+    await tester.pump();
+    expect(find.byKey(const Key('cardPreview')), findsNothing, reason: 'gone as the button goes down');
+    HoverPreview.secondaryHeld.value = false;
+    await mouse.moveTo(const Offset(500, 500));
+    await tester.pump();
+
     // By the setting the preview is larger, never taller than the window...
     container.read(cardHoverPreviewSizeProvider.notifier).select(HoverPreviewSize.large);
     await tester.pump();

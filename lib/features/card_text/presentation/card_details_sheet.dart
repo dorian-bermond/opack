@@ -18,14 +18,15 @@ import '../domain/card_text.dart';
 
 /// Shows [card]'s picture and text; within the pool [poolId], its artwork
 /// can be swapped from there.
-Future<void> showCardDetails(BuildContext context, CardData card, {String? poolId, PlayPool? play}) =>
+/// [editable] offers the card's editor: only from the pool editor.
+Future<void> showCardDetails(BuildContext context, CardData card, {String? poolId, PlayPool? play, bool editable = false}) =>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (context) => SizedBox(
         height: MediaQuery.sizeOf(context).height * 0.75,
-        child: CardDetailsSheet(card: card, poolId: poolId, play: play),
+        child: CardDetailsSheet(card: card, poolId: poolId, play: play, editable: editable),
       ),
     );
 
@@ -71,7 +72,10 @@ String shownName(WidgetRef ref, CardData card, String lang) =>
 /// (tapping a version makes it this card's text in that language), the
 /// printed rules and flavor text from Scryfall for MtG.
 class CardDetailsSheet extends ConsumerWidget {
-  const CardDetailsSheet({super.key, required this.card, this.poolId, this.play});
+  const CardDetailsSheet({super.key, required this.card, this.poolId, this.play, this.editable = false});
+
+  /// Whether the card's fields may be edited from here.
+  final bool editable;
 
   final CardData card;
 
@@ -126,7 +130,7 @@ class CardDetailsSheet extends ConsumerWidget {
                         if (changed && context.mounted) Navigator.pop(context);
                       },
                     ),
-                  if (play case final play?)
+                  if (play case final play? when editable)
                     OutlinedButton.icon(
                       key: const Key('editCard'),
                       icon: const Icon(Icons.edit_outlined),

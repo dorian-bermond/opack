@@ -1,6 +1,9 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'shared/widgets/card_tile.dart';
 
 import 'core/router.dart';
 import 'core/settings/locale_controller.dart';
@@ -20,7 +23,16 @@ class OpackApp extends ConsumerWidget {
       supportedLocales: AppLocalizations.supportedLocales,
       routerConfig: router,
       debugShowCheckedModeBanner: false,
-      builder: (context, child) => AppShortcuts(child: child!),
+      builder: (context, child) => Listener(
+        // A right button held anywhere: the card previews hold back.
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (e) {
+          if (e.buttons & kSecondaryButton != 0) HoverPreview.secondaryHeld.value = true;
+        },
+        onPointerUp: (_) => HoverPreview.secondaryHeld.value = false,
+        onPointerCancel: (_) => HoverPreview.secondaryHeld.value = false,
+        child: AppShortcuts(child: child!),
+      ),
     );
   }
 

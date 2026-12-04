@@ -683,7 +683,7 @@ class _PoolEditorState extends ConsumerState<_PoolEditor> {
       case 'tags':
         await _editCardsTags(cards);
       case 'details':
-        await showCardDetails(context, cards.single, poolId: _pool.id, play: widget.pool);
+        await showCardDetails(context, cards.single, poolId: _pool.id, play: widget.pool, editable: true);
       case 'sideboard':
         _save(_pool.withSideboard(cards.map((c) => c.id), aside: true));
       case 'mainboard':
@@ -974,7 +974,9 @@ class _PoolEditorState extends ConsumerState<_PoolEditor> {
       ),
     ];
 
-    return Scaffold(
+    // The cards' fields are edited from here, nowhere else.
+    return CardEditing(
+        child: Scaffold(
       appBar: AppBar(
         title: InkWell(onTap: _rename, child: Text(pool.name)),
         actions: [
@@ -1146,7 +1148,7 @@ class _PoolEditorState extends ConsumerState<_PoolEditor> {
         ],
       ))),
       ),
-    );
+    ));
   }
 
   /// [cards] alone, or under the tag baskets in basket mode, with Ctrl+Z

@@ -12,6 +12,17 @@ import 'pool_widgets.dart';
 
 /// The pool a screen belongs to, for actions on a card that edit the pool
 /// (choosing its artwork). `null` outside of a pool screen.
+/// Under this, a card's fields may be edited (the pool editor): the
+/// details sheet and the rows offer the editor; nowhere else.
+class CardEditing extends InheritedWidget {
+  const CardEditing({super.key, required super.child});
+
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<CardEditing>() != null;
+
+  @override
+  bool updateShouldNotify(CardEditing oldWidget) => false;
+}
+
 class PoolScope extends InheritedWidget {
   const PoolScope({super.key, required this.poolId, required this.pool, this.play, required super.child});
 
