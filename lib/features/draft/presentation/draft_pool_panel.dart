@@ -58,9 +58,10 @@ class _DraftPoolPanelState extends ConsumerState<DraftPoolPanel> {
   double _height = 220;
   bool _collapsed = true;
 
-  /// The piles; a card picked goes to its mana value's pile (Magic) or
-  /// the first one until moved.
-  final List<_Pile> _piles = [];
+  /// The piles: for Magic, one per mana value from 0 to 9 from the
+  /// start (more beyond on demand); otherwise the first one. A card
+  /// picked goes to its mana value's pile or the first one until moved.
+  late final List<_Pile> _piles = [if (_byManaValue) for (var mv = 0; mv < 10; mv++) _Pile(mv)];
   int _placed = 0;
 
   final _search = TextEditingController();

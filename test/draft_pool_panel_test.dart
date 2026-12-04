@@ -282,17 +282,18 @@ void mtgPiles() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('draftPoolToggle')));
     await tester.pumpAndSettle();
-    // Columns 1, 2, 6 in that order, the two one-drops together.
-    expect(find.byKey(const ValueKey('draftPile-2')), findsOneWidget);
-    expect(find.byKey(const ValueKey('draftPile-3')), findsNothing);
+    // Ten columns from the start, mana value 0 to 9; the two one-drops
+    // together in the second, the wurm in the seventh.
+    expect(find.byKey(const ValueKey('draftPile-9')), findsOneWidget);
+    expect(find.byKey(const ValueKey('draftPile-10')), findsNothing);
     expect(
-        find.descendant(of: find.byKey(const ValueKey('draftPile-1')), matching: find.byKey(const ValueKey('draftPoolCard-2'))),
+        find.descendant(of: find.byKey(const ValueKey('draftPile-2')), matching: find.byKey(const ValueKey('draftPoolCard-2'))),
         findsOneWidget);
-    final ones = find.byKey(const ValueKey('draftPile-0'));
+    final ones = find.byKey(const ValueKey('draftPile-1'));
     expect(find.descendant(of: ones, matching: find.byKey(const ValueKey('draftPoolCard-1'))), findsOneWidget);
     expect(find.descendant(of: ones, matching: find.byKey(const ValueKey('draftPoolCard-3'))), findsOneWidget);
     expect(
-        find.descendant(of: find.byKey(const ValueKey('draftPile-2')), matching: find.byKey(const ValueKey('draftPoolCard-0'))),
+        find.descendant(of: find.byKey(const ValueKey('draftPile-6')), matching: find.byKey(const ValueKey('draftPoolCard-0'))),
         findsOneWidget);
   });
 
