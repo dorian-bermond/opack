@@ -923,6 +923,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sideboard => 'Réserve';
 
   @override
+  String get mainboard => 'Deck';
+
+  @override
   String get moveToSideboard => 'Mettre en réserve';
 
   @override

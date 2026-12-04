@@ -373,6 +373,7 @@
   "noResults": "No card found.",
   "moreResults": "More results exist: refine the search.",
   "sideboard": "Sideboard",
+  "mainboard": "Mainboard",
   "moveToSideboard": "Move to the sideboard",
   "moveToMainboard": "Move to the mainboard",
   "showSideboard": "Show the sideboard",

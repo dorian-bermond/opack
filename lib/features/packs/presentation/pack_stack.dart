@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/card_tile.dart';
@@ -98,6 +99,13 @@ class _PackStackState extends State<PackStack> with SingleTickerProviderStateMix
     super.dispose();
   }
 
+  /// Flies the top card off to one side, as a swipe would: the arrow keys.
+  void _swipe({required bool left, required double width}) {
+    if (_flyOut.isAnimating || _top >= widget.cards.length) return;
+    setState(() => _drag = Offset(left ? -width * 0.4 : width * 0.4, 0));
+    _flyOut.forward();
+  }
+
   void _release(DragEndDetails details, double width) {
     final flung = details.velocity.pixelsPerSecond.distance > 700;
     if (_drag.distance > width * 0.3 || flung) {
@@ -119,10 +127,50 @@ class _PackStackState extends State<PackStack> with SingleTickerProviderStateMix
     return LayoutBuilder(builder: (context, constraints) {
       final width = (constraints.maxWidth * 0.6).clamp(160.0, 280.0);
       final remaining = cards.length - _top;
-      return Column(
+      // How far the card is pulled towards a side, -1 (left, set aside)
+      // to 1 (right, kept): the colors come with the distance.
+      final pull = widget.asideHint ? (_drag.dx / (width * 0.3)).clamp(-1.0, 1.0) : 0.0;
+      final asideColor = Colors.red.shade700;
+      final keepColor = Colors.green.shade700;
+      return Focus(
+        autofocus: true,
+        onKeyEvent: (node, event) {
+          if (event is! KeyDownEvent) return KeyEventResult.ignored;
+          if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+            _swipe(left: true, width: width);
+            return KeyEventResult.handled;
+          }
+          if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
+            _swipe(left: false, width: width);
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: Column(
         children: [
           Expanded(
-            child: Center(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                // A light from the side the card goes to.
+                if (pull != 0)
+                  IgnorePointer(
+                    child: DecoratedBox(
+                      key: ValueKey(pull < 0 ? 'lightAside' : 'lightKeep'),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: pull < 0 ? Alignment.centerLeft : Alignment.centerRight,
+                          end: pull < 0 ? Alignment.centerRight : Alignment.centerLeft,
+                          colors: [
+                            (pull < 0 ? asideColor : keepColor).withValues(alpha: 0.55 * pull.abs()),
+                            Colors.transparent,
+                          ],
+                          stops: const [0, 0.6],
+                        ),
+                      ),
+                    ),
+                  ),
+                Center(
               child: SizedBox(
                 width: width,
                 height: width / cardAspectRatio(cards[_top]),
@@ -154,10 +202,27 @@ class _PackStackState extends State<PackStack> with SingleTickerProviderStateMix
                                 key: ValueKey('stackTop$_top'),
                                 onPanUpdate: (d) => setState(() => _drag += d.delta),
                                 onPanEnd: (d) => _release(d, constraints.maxWidth),
-                                child: CardTile(
-                                  card: cards[_top],
-                                  // A tap flies the card off like a swipe to the right.
-                                  onTap: _flyOut.isAnimating ? null : _flyOut.forward,
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    CardTile(
+                                      card: cards[_top],
+                                      // A tap flies the card off like a swipe to the right.
+                                      onTap: _flyOut.isAnimating ? null : _flyOut.forward,
+                                    ),
+                                    // The hue and the stamp of the side it goes to.
+                                    if (pull != 0)
+                                      Positioned.fill(
+                                        child: IgnorePointer(
+                                          child: _SideStamp(
+                                            color: pull < 0 ? asideColor : keepColor,
+                                            label: pull < 0 ? l10n.sideboard : l10n.mainboard,
+                                            strength: pull.abs(),
+                                            left: pull < 0,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
                             ),
@@ -168,6 +233,8 @@ class _PackStackState extends State<PackStack> with SingleTickerProviderStateMix
                   },
                 ),
               ),
+                ),
+              ],
             ),
           ),
           Padding(
@@ -181,7 +248,48 @@ class _PackStackState extends State<PackStack> with SingleTickerProviderStateMix
             ),
           ),
         ],
+        ),
       );
     });
   }
+}
+
+/// A card's side told as it is pulled: a hue of [color] over it and a
+/// stamped [label], both the stronger the further ([strength] 0 to 1).
+class _SideStamp extends StatelessWidget {
+  const _SideStamp({required this.color, required this.label, required this.strength, required this.left});
+
+  final Color color;
+  final String label;
+  final double strength;
+  final bool left;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+        fit: StackFit.expand,
+        children: [
+          ColoredBox(color: color.withValues(alpha: 0.45 * strength)),
+          Center(
+            child: Opacity(
+              key: ValueKey(left ? 'stampAside' : 'stampKeep'),
+              opacity: strength,
+              child: Transform.rotate(
+                angle: left ? -0.35 : 0.35,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: color, width: 4),
+                    borderRadius: BorderRadius.circular(6),
+                    color: Colors.white.withValues(alpha: 0.75),
+                  ),
+                  child: Text(
+                    label.toUpperCase(),
+                    style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 20, letterSpacing: 2),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
 }

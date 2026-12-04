@@ -314,6 +314,7 @@
   "noResults": "Aucune carte trouvée.",
   "moreResults": "Il y a d'autres résultats : affinez la recherche.",
   "sideboard": "Réserve",
+  "mainboard": "Deck",
   "moveToSideboard": "Mettre en réserve",
   "moveToMainboard": "Remettre dans le deck",
   "showSideboard": "Afficher la réserve",

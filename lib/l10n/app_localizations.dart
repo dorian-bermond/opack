@@ -1628,6 +1628,12 @@ abstract class AppLocalizations {
   /// **'Sideboard'**
   String get sideboard;
 
+  /// No description provided for @mainboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Mainboard'**
+  String get mainboard;
+
   /// No description provided for @moveToSideboard.
   ///
   /// In en, this message translates to:

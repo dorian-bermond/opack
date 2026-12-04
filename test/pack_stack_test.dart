@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opack/features/catalog/domain/models.dart';
@@ -122,5 +123,49 @@ void main() {
       await tester.pumpAndSettle();
     }
     expect(done, isTrue);
+  });
+
+  testWidgets('the arrow keys swipe the top card left or right', (tester) async {
+    final went = <(int, bool)>[];
+    await tester.pumpWidget(await _app(PackStack(cards: _cards, onFlyOut: (i, {required left}) => went.add((i, left)))));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle();
+    expect(went, [(0, true)]);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(went, [(0, true), (1, false)]);
+  });
+
+  testWidgets('pulled aside, the card reddens under a stamp and a light from the left; kept, green from the right',
+      (tester) async {
+    await tester.pumpWidget(await _app(const PackStack(cards: _cards, asideHint: true)));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('stampAside')), findsNothing);
+    final gesture = await tester.startGesture(tester.getCenter(find.byType(CardTile).last));
+    await tester.pump();
+    await gesture.moveBy(const Offset(-20, 0));
+    await tester.pump();
+    await gesture.moveBy(const Offset(-20, 0));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('stampAside')), findsOneWidget);
+    expect(find.byKey(const ValueKey('lightAside')), findsOneWidget);
+    expect(find.text('SIDEBOARD'), findsOneWidget);
+    final faint = tester.widget<Opacity>(find.byKey(const ValueKey('stampAside'))).opacity;
+    await gesture.moveBy(const Offset(-40, 0));
+    await tester.pump();
+    expect(tester.widget<Opacity>(find.byKey(const ValueKey('stampAside'))).opacity, greaterThan(faint),
+        reason: 'the further, the stronger');
+    await gesture.moveBy(const Offset(160, 0));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('stampKeep')), findsOneWidget);
+    expect(find.byKey(const ValueKey('lightKeep')), findsOneWidget);
+    expect(find.text('MAINBOARD'), findsOneWidget);
+    // Let go short of the edge: back in place, nothing told.
+    await gesture.moveBy(const Offset(-80, 0));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('stampAside')), findsNothing);
+    expect(find.byKey(const ValueKey('stampKeep')), findsNothing);
   });
 }

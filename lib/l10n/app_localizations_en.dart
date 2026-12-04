@@ -918,6 +918,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sideboard => 'Sideboard';
 
   @override
+  String get mainboard => 'Mainboard';
+
+  @override
   String get moveToSideboard => 'Move to the sideboard';
 
   @override
