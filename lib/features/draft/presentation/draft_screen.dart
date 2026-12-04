@@ -6,8 +6,10 @@ import '../../../shared/widgets/exit_button.dart';
 import '../../catalog/domain/models.dart';
 import '../../packs/domain/pack_source.dart';
 import '../../pools/domain/pool.dart';
+import '../../pools/domain/play_pool.dart';
 import '../../pools/presentation/pool_loader.dart';
 import '../domain/draft_session.dart';
+import 'draft_pool_panel.dart';
 
 class DraftScreen extends StatelessWidget {
   const DraftScreen({super.key, required this.game, required this.poolId, this.formatId});
@@ -28,6 +30,7 @@ class DraftScreen extends StatelessWidget {
           final seats = pool.seatsForFormat(format);
           if (seats < 2) return PoolTooSmall(pool: pool, neededPacks: 2 * format.rounds.length);
           return DraftView(
+            play: pool,
             newSession: () {
               final sources = <String, PackSource>{};
               return DraftSession.rounds(
@@ -49,9 +52,12 @@ class DraftScreen extends StatelessWidget {
 
 /// Runs a draft from [newSession]; restarting creates a new one.
 class DraftView extends StatefulWidget {
-  const DraftView({super.key, required this.newSession});
+  const DraftView({super.key, required this.newSession, this.play});
 
   final DraftSession Function() newSession;
+
+  /// The pool drafted from, for the cards' details in the pool panel.
+  final PlayPool? play;
 
   @override
   State<DraftView> createState() => _DraftViewState();
@@ -117,12 +123,26 @@ class _DraftViewState extends State<DraftView> {
           ExitButton(message: l10n.exitDraft),
         ],
       ),
-      body: CardGrid(
-        itemCount: pack.length,
-        itemBuilder: (context, i) => CardTile(
-          card: pack[i],
-          onTap: () => setState(() => session.pickCard(pack[i])),
-        ),
+      body: Stack(
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: DraftPoolPanel.handleHeight),
+            child: CardGrid(
+              itemCount: pack.length,
+              itemBuilder: (context, i) => CardTile(
+                card: pack[i],
+                onTap: () => setState(() => session.pickCard(pack[i])),
+              ),
+            ),
+          ),
+          // The pool picked so far, folded along the bottom.
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: DraftPoolPanel(cards: session.userPool, play: widget.play),
+          ),
+        ],
       ),
     );
   }

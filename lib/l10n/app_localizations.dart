@@ -524,6 +524,24 @@ abstract class AppLocalizations {
   /// **'Your pool'**
   String get yourPool;
 
+  /// No description provided for @draftPoolSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search: words, mv>4, power=5, atk>=2000…'**
+  String get draftPoolSearchHint;
+
+  /// No description provided for @newPile.
+  ///
+  /// In en, this message translates to:
+  /// **'New pile'**
+  String get newPile;
+
+  /// No description provided for @emptyPile.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop cards here'**
+  String get emptyPile;
+
   /// No description provided for @restart.
   ///
   /// In en, this message translates to:

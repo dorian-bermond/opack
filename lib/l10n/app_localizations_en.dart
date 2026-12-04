@@ -260,6 +260,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get yourPool => 'Your pool';
 
   @override
+  String get draftPoolSearchHint => 'Search: words, mv>4, power=5, atk>=2000…';
+
+  @override
+  String get newPile => 'New pile';
+
+  @override
+  String get emptyPile => 'Drop cards here';
+
+  @override
   String get restart => 'Restart';
 
   @override
