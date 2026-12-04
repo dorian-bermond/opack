@@ -65,6 +65,52 @@ void main() {
     expect(match('zzz>3', bolt), isFalse, reason: 'an unknown field is a word, found nowhere');
   });
 
+  test('terms hold a card to its colors, type, rarity and keywords, Scryfall\'s way', () {
+    CardWithInfo card(String id, {required List<String> colors, Rarity rarity = Rarity.common, List<String> keywords = const []}) => (
+          card: CardData(id: id, names: {'en': id}, rarity: rarity),
+          info: MtgCardInfo(
+            name: id,
+            manaValue: 2,
+            colors: colors,
+            supertypes: const ['Legendary'],
+            types: const ['Creature'],
+            subtypes: const ['Elf', 'Warrior'],
+            keywords: keywords,
+            layout: 'normal',
+            setCode: 'x',
+            collectorNumber: '1',
+          ),
+          tags: const {},
+        );
+    final gruul = card('Gruul', colors: ['R', 'G'], rarity: Rarity.rare, keywords: ['Trample', 'First strike']);
+    final elf = card('Elf', colors: ['G']);
+    final golem = card('Golem', colors: []);
+    bool match(String query, CardWithInfo item) => CardQuery.parse(query).matches(item, name: item.card.id, text: '');
+    expect(match('c:g', gruul), isTrue, reason: 'holds green');
+    expect(match('c:rg', gruul), isTrue, reason: 'holds both');
+    expect(match('c:rg', elf), isFalse);
+    expect(match('c=g', elf), isTrue, reason: 'green alone');
+    expect(match('c=g', gruul), isFalse);
+    expect(match('c<=rg', elf), isTrue, reason: 'within red and green');
+    expect(match('c<=rg', golem), isTrue, reason: 'colorless is within anything');
+    expect(match('c:c', golem), isTrue);
+    expect(match('c:m', gruul), isTrue);
+    expect(match('-c:r', elf), isTrue, reason: 'denied');
+    expect(match('-c:r', gruul), isFalse);
+    expect(match('t:creature', elf), isTrue);
+    expect(match('t:legendary', elf), isTrue);
+    expect(match('t:elf', elf), isTrue, reason: 'a subtype');
+    expect(match('t:instant', elf), isFalse);
+    expect(match('r:rare', gruul), isTrue);
+    expect(match('r:r', gruul), isTrue, reason: 'the short name');
+    expect(match('r:common', gruul), isFalse);
+    expect(match('kw:trample', gruul), isTrue);
+    expect(match('kw:first-strike', gruul), isTrue, reason: 'a dash for the space');
+    expect(match('kw:flying', gruul), isFalse);
+    expect(match('kw:trample c:r r:rare', gruul), isTrue, reason: 'all together');
+    expect(match('def>=5', gruul), isFalse, reason: 'no defense, not a battle');
+  });
+
   testWidgets('the pool panel folds and unfolds, sorts cards into piles, lights the search', (tester) async {
     tester.view.physicalSize = const Size(1000, 900);
     tester.view.devicePixelRatio = 1;
@@ -144,7 +190,7 @@ void main() {
     await tester.tap(find.byKey(const Key('addCondition')));
     await tester.pumpAndSettle();
     expect(find.text('Mana value'), findsOneWidget, reason: 'the field by its real name');
-    await tester.tap(find.byKey(const ValueKey('conditionOp-0')));
+    await tester.tap(find.byKey(const ValueKey('conditionOp-0-mv')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('>=').last);
     await tester.pumpAndSettle();
@@ -152,6 +198,31 @@ void main() {
     await tester.tap(find.byKey(const Key('advancedApply')));
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(find.byKey(const Key('draftPoolSearch'))).controller!.text, 'mv>=4');
+
+    // A color condition built from the chips, denied: the query reads it back.
+    await tester.tap(find.byKey(const Key('draftPoolAdvanced')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('addCondition')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('conditionField-1-mv')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Color').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('conditionOp-1-c')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('has not').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('color-r')));
+    await tester.tap(find.byKey(const ValueKey('color-g')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('advancedApply')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byKey(const Key('draftPoolSearch'))).controller!.text, 'mv>=4 -c:rg');
+    await tester.tap(find.byKey(const Key('draftPoolAdvanced')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilterChip>(find.byKey(const ValueKey('color-g'))).selected, isTrue, reason: 'read back');
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
 
     // Folded again by the button, opened again at the same height.
     await tester.tap(find.byKey(const Key('draftPoolToggle')));

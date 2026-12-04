@@ -536,6 +536,48 @@ abstract class AppLocalizations {
   /// **'Loyalty'**
   String get fieldLoyalty;
 
+  /// No description provided for @fieldDefense.
+  ///
+  /// In en, this message translates to:
+  /// **'Defense'**
+  String get fieldDefense;
+
+  /// No description provided for @termIs.
+  ///
+  /// In en, this message translates to:
+  /// **'is'**
+  String get termIs;
+
+  /// No description provided for @termIsNot.
+  ///
+  /// In en, this message translates to:
+  /// **'is not'**
+  String get termIsNot;
+
+  /// No description provided for @termHas.
+  ///
+  /// In en, this message translates to:
+  /// **'has'**
+  String get termHas;
+
+  /// No description provided for @termHasNot.
+  ///
+  /// In en, this message translates to:
+  /// **'has not'**
+  String get termHasNot;
+
+  /// No description provided for @termExactly.
+  ///
+  /// In en, this message translates to:
+  /// **'exactly'**
+  String get termExactly;
+
+  /// No description provided for @termWithin.
+  ///
+  /// In en, this message translates to:
+  /// **'within'**
+  String get termWithin;
+
   /// No description provided for @autoFit.
   ///
   /// In en, this message translates to:

@@ -271,6 +271,27 @@ class AppLocalizationsFr extends AppLocalizations {
   String get fieldLoyalty => 'Loyauté';
 
   @override
+  String get fieldDefense => 'Défense';
+
+  @override
+  String get termIs => 'est';
+
+  @override
+  String get termIsNot => 'n\'est pas';
+
+  @override
+  String get termHas => 'a';
+
+  @override
+  String get termHasNot => 'n\'a pas';
+
+  @override
+  String get termExactly => 'exactement';
+
+  @override
+  String get termWithin => 'parmi';
+
+  @override
   String get autoFit =>
       'Automatique : les cartes remplissent la place au-dessus du pool';
 
