@@ -66,6 +66,14 @@ class DraftView extends StatefulWidget {
 class _DraftViewState extends State<DraftView> {
   late DraftSession _session = widget.newSession();
 
+  /// The card a right-click set apart; a click on it commits the pick.
+  CardData? _preselected;
+
+  void _pick(CardData card) => setState(() {
+        _session.pickCard(card);
+        _preselected = null;
+      });
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -129,10 +137,23 @@ class _DraftViewState extends State<DraftView> {
             padding: const EdgeInsets.only(bottom: DraftPoolPanel.handleHeight),
             child: CardGrid(
               itemCount: pack.length,
-              itemBuilder: (context, i) => CardTile(
-                card: pack[i],
-                onTap: () => setState(() => session.pickCard(pack[i])),
-              ),
+              itemBuilder: (context, i) {
+                final card = pack[i];
+                final chosen = _preselected == card;
+                return Container(
+                  key: ValueKey('draftPick-${card.id}'),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(10),
+                    border: chosen ? Border.all(color: Theme.of(context).colorScheme.primary, width: 3) : null,
+                  ),
+                  child: CardTile(
+                    card: card,
+                    onTap: () => _pick(card),
+                    // A right-click sets the card apart; another on it picks.
+                    onMenu: (_) => chosen ? _pick(card) : setState(() => _preselected = card),
+                  ),
+                );
+              },
             ),
           ),
           // The pool picked so far, folded along the bottom.

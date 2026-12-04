@@ -16,9 +16,10 @@ import '../domain/card_query.dart';
 
 /// The drafter's pool, in a panel along the bottom of the draft: folded
 /// to its handle, pulled up by it. Inside, the cards picked sit in piles
-/// the drafter sorts by dragging (a new pile on demand), and a search
-/// lights the cards it matches: words of the name or text, comparisons
-/// such as `mv>4` or `power=5`.
+/// the drafter sorts by dragging (a new pile on demand, or by dropping a
+/// card in the void), and a search lights the cards it matches: words of
+/// the name or text, comparisons such as `mv>4` or `power=5`. Magic
+/// cards go by default each to the pile of its mana value.
 class DraftPoolPanel extends ConsumerStatefulWidget {
   const DraftPoolPanel({super.key, required this.cards, this.play});
 
@@ -37,6 +38,15 @@ class DraftPoolPanel extends ConsumerStatefulWidget {
   ConsumerState<DraftPoolPanel> createState() => _DraftPoolPanelState();
 }
 
+/// A pile: cards as indexes into the picks, and the mana value it stands
+/// for when it is one of the default Magic columns.
+class _Pile {
+  _Pile([this.manaValue]);
+
+  final num? manaValue;
+  final cards = <int>[];
+}
+
 class _DraftPoolPanelState extends ConsumerState<DraftPoolPanel> {
   static const handleHeight = DraftPoolPanel.handleHeight;
   static const cardWidth = DraftPoolPanel.cardWidth;
@@ -46,45 +56,70 @@ class _DraftPoolPanelState extends ConsumerState<DraftPoolPanel> {
   double _height = 0;
   bool get _open => _height > 0;
 
-  /// The piles, as indexes into [widget.cards]; a card picked goes to the
-  /// first pile until moved.
-  final List<List<int>> _piles = [[]];
+  /// The piles; a card picked goes to its mana value's pile (Magic) or
+  /// the first one until moved.
+  final List<_Pile> _piles = [];
   int _placed = 0;
 
   String _query = '';
 
-  void _placeNew() {
+  bool get _byManaValue => widget.play?.pool.game == Game.mtg;
+
+  /// Places the cards picked since the last build; Magic cards wait for
+  /// their details when [ready] is false.
+  void _placeNew(CardInfo? Function(CardData) infoOf, {required bool ready}) {
+    if (_byManaValue && !ready) return;
     while (_placed < widget.cards.length) {
-      _piles.first.add(_placed++);
+      final card = widget.cards[_placed];
+      final mv = _byManaValue ? CardQuery.numberOf(infoOf(card), 'manaValue') : null;
+      _pileFor(mv).cards.add(_placed++);
     }
   }
 
-  void _move(int index, int pile) => setState(() {
+  /// The pile of mana value [mv] (made in its place among the columns if
+  /// missing), the first pile when there is none.
+  _Pile _pileFor(num? mv) {
+    if (mv == null) {
+      if (_piles.isEmpty) _piles.add(_Pile());
+      return _piles.first;
+    }
+    for (final pile in _piles) {
+      if (pile.manaValue == mv) return pile;
+    }
+    final pile = _Pile(mv);
+    final at = _piles.indexWhere((p) => p.manaValue == null || p.manaValue! > mv);
+    _piles.insert(at < 0 ? _piles.length : at, pile);
+    return pile;
+  }
+
+  void _move(int index, _Pile pile) => setState(() {
         for (final p in _piles) {
-          p.remove(index);
+          p.cards.remove(index);
         }
-        _piles[pile].add(index);
+        pile.cards.add(index);
       });
+
+  /// A card dropped in the void: a pile of its own at the end.
+  void _moveToNew(int index) {
+    final pile = _Pile();
+    _piles.add(pile);
+    _move(index, pile);
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final language = dataLanguage(ref, context);
-    _placeNew();
     final play = widget.play;
-    final infos = play == null
-        ? const <String, CardInfo>{}
-        : ref.watch(poolCardInfoProvider(play.pool.id)).value?.infos ?? const <String, CardInfo>{};
-    CardWithInfo itemOf(CardData card) => (
-          card: card,
-          info: play?.customizedInfo(card.id, localizedYgoInfo(ref, card, infos[card.id])),
-          tags: const {},
-        );
+    final infoState = play == null ? null : ref.watch(poolCardInfoProvider(play.pool.id));
+    final infos = infoState?.value?.infos ?? const <String, CardInfo>{};
+    CardInfo? infoOf(CardData card) => play?.customizedInfo(card.id, localizedYgoInfo(ref, card, infos[card.id]));
+    _placeNew(infoOf, ready: infoState == null || infoState.hasValue);
     final query = CardQuery.parse(_query);
     bool lit(CardData card) {
       if (query.isEmpty) return true;
-      final item = itemOf(card);
+      final item = (card: card, info: infoOf(card), tags: const <String>{});
       return query.matches(item, name: shownName(ref, card, language), text: cardSearchText(item.info));
     }
 
@@ -153,62 +188,84 @@ class _DraftPoolPanelState extends ConsumerState<DraftPoolPanel> {
                             key: const Key('draftPoolNewPile'),
                             icon: const Icon(Icons.add, size: 18),
                             label: Text(l10n.newPile),
-                            onPressed: () => setState(() => _piles.add([])),
+                            onPressed: () => setState(() => _piles.add(_Pile())),
                           ),
                         ],
                       ),
                     ),
+                    // The piles; the void around them takes a card too,
+                    // into a pile of its own.
                     Expanded(
-                      child: ListView(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        children: [
-                          for (final (p, pile) in _piles.indexed)
-                            DragTarget<int>(
-                              onAcceptWithDetails: (d) => _move(d.data, p),
-                              builder: (context, candidates, _) => Container(
-                                key: ValueKey('draftPile-$p'),
-                                width: cardWidth + 16,
-                                margin: const EdgeInsets.only(right: 8),
-                                decoration: BoxDecoration(
-                                  color: candidates.isNotEmpty
-                                      ? theme.colorScheme.primaryContainer.withValues(alpha: 0.5)
-                                      : theme.colorScheme.surfaceContainerLow,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                padding: const EdgeInsets.all(8),
-                                child: SingleChildScrollView(
-                                  child: SizedBox(
-                                    width: cardWidth,
-                                    height: pile.isEmpty
-                                        ? cardWidth / (63 / 88)
-                                        : cardWidth / (63 / 88) + step * (pile.length - 1),
-                                    child: Stack(
-                                      children: [
-                                        if (pile.isEmpty)
-                                          Center(
-                                            child: Text(l10n.emptyPile,
-                                                textAlign: TextAlign.center, style: theme.textTheme.labelSmall),
+                      child: DragTarget<int>(
+                        key: const Key('draftPoolVoid'),
+                        onAcceptWithDetails: (d) => _moveToNew(d.data),
+                        builder: (context, candidates, _) => ListView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          children: [
+                            for (final (p, pile) in _piles.indexed)
+                              DragTarget<int>(
+                                onAcceptWithDetails: (d) => _move(d.data, pile),
+                                builder: (context, candidates, _) => Container(
+                                  key: ValueKey('draftPile-$p'),
+                                  width: cardWidth + 16,
+                                  margin: const EdgeInsets.only(right: 8),
+                                  decoration: BoxDecoration(
+                                    color: candidates.isNotEmpty
+                                        ? theme.colorScheme.primaryContainer.withValues(alpha: 0.5)
+                                        : theme.colorScheme.surfaceContainerLow,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  padding: const EdgeInsets.all(8),
+                                  child: Column(
+                                    children: [
+                                      if (pile.manaValue != null)
+                                        Padding(
+                                          padding: const EdgeInsets.only(bottom: 4),
+                                          child: Text(
+                                            _manaValueLabel(pile.manaValue!),
+                                            key: ValueKey('draftPileMv-$p'),
+                                            style: theme.textTheme.labelMedium,
                                           ),
-                                        for (final (i, index) in pile.indexed)
-                                          Positioned(
-                                            top: i * step,
+                                        ),
+                                      Expanded(
+                                        child: SingleChildScrollView(
+                                          child: SizedBox(
                                             width: cardWidth,
-                                            height: cardWidth / cardAspectRatio(widget.cards[index]),
-                                            child: _PoolCard(
-                                              index: index,
-                                              card: widget.cards[index],
-                                              lit: lit(widget.cards[index]),
-                                              dimmed: !query.isEmpty,
+                                            height: pile.cards.isEmpty
+                                                ? cardWidth / (63 / 88)
+                                                : cardWidth / (63 / 88) + step * (pile.cards.length - 1),
+                                            child: Stack(
+                                              children: [
+                                                if (pile.cards.isEmpty)
+                                                  Center(
+                                                    child: Text(l10n.emptyPile,
+                                                        textAlign: TextAlign.center,
+                                                        style: theme.textTheme.labelSmall),
+                                                  ),
+                                                for (final (i, index) in pile.cards.indexed)
+                                                  Positioned(
+                                                    top: i * step,
+                                                    width: cardWidth,
+                                                    height: cardWidth / cardAspectRatio(widget.cards[index]),
+                                                    child: _PoolCard(
+                                                      index: index,
+                                                      card: widget.cards[index],
+                                                      lit: lit(widget.cards[index]),
+                                                      dimmed: !query.isEmpty,
+                                                    ),
+                                                  ),
+                                              ],
                                             ),
                                           ),
-                                      ],
-                                    ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -219,6 +276,8 @@ class _DraftPoolPanelState extends ConsumerState<DraftPoolPanel> {
       ),
     );
   }
+
+  static String _manaValueLabel(num mv) => mv == mv.roundToDouble() ? mv.toInt().toString() : mv.toString();
 }
 
 /// A picked card in its pile: dragged to another pile by its index; lit
