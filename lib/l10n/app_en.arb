@@ -54,6 +54,7 @@
   "openingGrid": "Grid: tap each card",
   "openingSwipe": "Stack: swipe card by card",
   "swipeToReveal": "Tap or swipe the card away to see the next one",
+  "swipeAsideHint": "Swipe left to set the card aside, right (or tap) to keep it",
   "cardsLeft": "{count, plural, =1{1 card left} other{{count} cards left}}",
   "@cardsLeft": {
     "placeholders": {

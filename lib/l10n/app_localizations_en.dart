@@ -173,6 +173,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get swipeToReveal => 'Tap or swipe the card away to see the next one';
 
   @override
+  String get swipeAsideHint =>
+      'Swipe left to set the card aside, right (or tap) to keep it';
+
+  @override
   String cardsLeft(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

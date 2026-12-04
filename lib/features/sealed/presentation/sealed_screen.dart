@@ -135,6 +135,15 @@ class _SealedViewState extends ConsumerState<SealedView> {
   /// The stack opened on its spread at once.
   bool _allAtOnce = false;
 
+  /// The cards set aside (as (pack, slot)): swiped left in the stack, or
+  /// moved across in the spread; listed apart, out of the export's deck.
+  final Set<(int, int)> _aside = {};
+
+  void _toggleAside(SealedCard c) => setState(() {
+        final key = (c.pack, c.slot);
+        _aside.contains(key) ? _aside.remove(key) : _aside.add(key);
+      });
+
   CardSort _sort = CardSort.rarity;
   GroupBy _groupBy = GroupBy.none;
   CardFilter _filter = const CardFilter();
@@ -165,11 +174,13 @@ class _SealedViewState extends ConsumerState<SealedView> {
         },
       );
 
-  /// A tile of the deal: face down until its (pack, slot) is turned.
+  /// A tile of the deal: face down until its (pack, slot) is turned; a
+  /// right-click (a long press) moves it to the sideboard, or back.
   Widget _tile(SealedCard c) => CardTile(
         card: c.card,
         revealed: _revealed.contains((c.pack, c.slot)),
         onTap: () => setState(() => _revealed.add((c.pack, c.slot))),
+        onMenu: _revealed.contains((c.pack, c.slot)) ? (_) => _toggleAside(c) : null,
       );
 
   /// [group] as stacks: one column per value of [_stackBy], the cards in
@@ -251,6 +262,7 @@ class _SealedViewState extends ConsumerState<SealedView> {
   void _dealAgain() => setState(() {
         _packs = widget.deal();
         _revealed.clear();
+        _aside.clear();
         _deals++;
         _allAtOnce = false;
         _stop();
@@ -315,15 +327,25 @@ class _SealedViewState extends ConsumerState<SealedView> {
   /// The cards dealt as a plain list, `n Name` per line, names in the data
   /// language, sorted by name.
   String _cardList(String language) {
-    final counts = <String, int>{};
-    for (final pack in _packs) {
-      for (final card in pack) {
-        final name = shownName(ref, card, language);
-        counts[name] = (counts[name] ?? 0) + 1;
+    final l10n = AppLocalizations.of(context);
+    List<String> lines(bool aside) {
+      final counts = <String, int>{};
+      for (final (p, pack) in _packs.indexed) {
+        for (final (s, card) in pack.indexed) {
+          if (_aside.contains((p, s)) != aside) continue;
+          final name = shownName(ref, card, language);
+          counts[name] = (counts[name] ?? 0) + 1;
+        }
       }
+      final names = counts.keys.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+      return [for (final name in names) '${counts[name]} $name'];
     }
-    final names = counts.keys.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-    return [for (final name in names) '${counts[name]} $name', ''].join('\n');
+
+    return [
+      ...lines(false),
+      if (_aside.isNotEmpty) ...['', l10n.sideboard, ...lines(true)],
+      '',
+    ].join('\n');
   }
 
   Future<void> _export() async {
@@ -405,6 +427,14 @@ class _SealedViewState extends ConsumerState<SealedView> {
     final ordered = [for (final MapEntry(:key, :value) in groups.entries) (key, value)];
     ordered.sort((a, b) => compareGroups(_groupBy, pool, language,
         a: (a.$1, [for (final e in a.$2) e.item]), b: (b.$1, [for (final e in b.$2) e.item])));
+    // The sideboard apart, last, folded like any group.
+    const asideLabel = '\u0000aside';
+    final aside = [for (final (_, group) in ordered) for (final e in group) if (_aside.contains((e.sealed.pack, e.sealed.slot))) e];
+    for (var i = 0; i < ordered.length; i++) {
+      ordered[i] = (ordered[i].$1, [for (final e in ordered[i].$2) if (!_aside.contains((e.sealed.pack, e.sealed.slot))) e]);
+    }
+    ordered.removeWhere((g) => g.$2.isEmpty);
+    if (aside.isNotEmpty) ordered.add((asideLabel, aside));
     _sequence = [for (final (_, group) in ordered) for (final e in group) e.sealed];
     final done = _revealed.length == total;
 
@@ -479,6 +509,15 @@ class _SealedViewState extends ConsumerState<SealedView> {
               key: ValueKey(_deals),
               cards: [for (final c in cards) c.card],
               autoAdvance: _playing ? _pace.every : null,
+              asideHint: true,
+              onFlyOut: (i, {required left}) => setState(() {
+                _revealed.add((cards[i].pack, cards[i].slot));
+                if (left) _aside.add((cards[i].pack, cards[i].slot));
+              }),
+              onDone: () => setState(() {
+                _stop();
+                _allAtOnce = true;
+              }),
             )
           : Column(
               children: [
@@ -563,7 +602,7 @@ class _SealedViewState extends ConsumerState<SealedView> {
                     key: ValueKey(_deals),
                     slivers: [
                       for (final (label, group) in ordered) ...[
-                        if (_groupBy != GroupBy.none)
+                        if (_groupBy != GroupBy.none || label == asideLabel)
                           SliverToBoxAdapter(
                             // Folded on a tap.
                             child: InkWell(
@@ -577,7 +616,7 @@ class _SealedViewState extends ConsumerState<SealedView> {
                                     const SizedBox(width: 4),
                                     Expanded(
                                       child: Text(
-                                        '${groupHeader(l10n, _groupBy, label, game: widget.game)} · ${group.length}',
+                                        '${label == asideLabel ? l10n.sideboard : groupHeader(l10n, _groupBy, label, game: widget.game)} · ${group.length}',
                                         style: theme.textTheme.titleSmall,
                                       ),
                                     ),
@@ -586,7 +625,7 @@ class _SealedViewState extends ConsumerState<SealedView> {
                               ),
                             ),
                           ),
-                        if (_groupBy != GroupBy.none && _collapsed.contains(label))
+                        if ((_groupBy != GroupBy.none || label == asideLabel) && _collapsed.contains(label))
                           const SliverToBoxAdapter(child: SizedBox.shrink())
                         else if (_stacks)
                           SliverToBoxAdapter(child: _stacksOf(group, language, nameOf, l10n, theme, pool))

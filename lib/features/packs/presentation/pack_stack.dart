@@ -10,9 +10,27 @@ import '../../catalog/domain/models.dart';
 /// next, like a Pokémon TCG Pocket pack. Once every card has been swiped the
 /// whole pack lies in a grid.
 class PackStack extends StatefulWidget {
-  const PackStack({super.key, required this.cards, this.autoAdvance, this.revealAll = false});
+  const PackStack({
+    super.key,
+    required this.cards,
+    this.autoAdvance,
+    this.revealAll = false,
+    this.onFlyOut,
+    this.onDone,
+    this.asideHint = false,
+  });
 
   final List<CardData> cards;
+
+  /// Told as each card flies out: its index, and whether it went left
+  /// (set aside) rather than right (a tap, a swipe right: kept).
+  final void Function(int index, {required bool left})? onFlyOut;
+
+  /// Told once the last card is out; the spread is then the caller's.
+  final VoidCallback? onDone;
+
+  /// Whether the hint says left sets aside and right keeps.
+  final bool asideHint;
 
   /// When given, the top card flies out on its own every so long.
   final Duration? autoAdvance;
@@ -63,11 +81,13 @@ class _PackStackState extends State<PackStack> with SingleTickerProviderStateMix
     duration: const Duration(milliseconds: 220),
   )..addStatusListener((status) {
       if (status == AnimationStatus.completed) {
+        widget.onFlyOut?.call(_top, left: _drag.dx < 0);
         setState(() {
           _top++;
           _drag = Offset.zero;
           _flyOut.reset();
         });
+        if (_top >= widget.cards.length) widget.onDone?.call();
       }
     });
 
@@ -154,7 +174,7 @@ class _PackStackState extends State<PackStack> with SingleTickerProviderStateMix
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             child: Column(
               children: [
-                Text(l10n.swipeToReveal, style: theme.textTheme.bodyMedium),
+                Text(widget.asideHint ? l10n.swipeAsideHint : l10n.swipeToReveal, style: theme.textTheme.bodyMedium),
                 const SizedBox(height: 4),
                 Text(l10n.cardsLeft(remaining), style: theme.textTheme.labelMedium),
               ],

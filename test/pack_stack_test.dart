@@ -99,4 +99,28 @@ void main() {
     await tester.pump();
     expect(find.byType(CardGrid), findsOneWidget, reason: 'all face up at once');
   });
+
+  testWidgets('the stack tells where each card went: left on a swipe left, right on a tap, then that it is spent',
+      (tester) async {
+    final went = <(int, bool)>[];
+    var done = false;
+    await tester.pumpWidget(await _app(PackStack(
+      cards: _cards,
+      onFlyOut: (i, {required left}) => went.add((i, left)),
+      onDone: () => done = true,
+    )));
+    await tester.pump();
+    final top = find.byType(CardTile).last;
+    await tester.fling(top, const Offset(-300, 0), 1500);
+    await tester.pumpAndSettle();
+    expect(went, [(0, true)]);
+    await tester.tap(find.byType(CardTile).last);
+    await tester.pumpAndSettle();
+    expect(went, [(0, true), (1, false)]);
+    for (var i = 2; i < _cards.length; i++) {
+      await tester.tap(find.byType(CardTile).last);
+      await tester.pumpAndSettle();
+    }
+    expect(done, isTrue);
+  });
 }

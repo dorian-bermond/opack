@@ -404,6 +404,12 @@ abstract class AppLocalizations {
   /// **'Tap or swipe the card away to see the next one'**
   String get swipeToReveal;
 
+  /// No description provided for @swipeAsideHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe left to set the card aside, right (or tap) to keep it'**
+  String get swipeAsideHint;
+
   /// No description provided for @cardsLeft.
   ///
   /// In en, this message translates to:

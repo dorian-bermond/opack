@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -148,6 +149,20 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.grid_view));
     await tester.pumpAndSettle();
+
+    // A right-click sets a turned card aside: listed apart, last, out of the
+    // deck in the export; again, and it is back.
+    await tester.tap(find.byIcon(Icons.grid_view));
+    await tester.pumpAndSettle();
+    await tester.tapAt(tester.getCenter(find.byType(CardTile).first), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Sideboard · 1'), findsOneWidget);
+    expect(shown().last, 'X-4', reason: 'the card set aside, last');
+    await tester.ensureVisible(find.byType(CardTile).last);
+    await tester.pumpAndSettle();
+    await tester.tapAt(tester.getCenter(find.byType(CardTile).last), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Sideboard · 1'), findsNothing);
 
     // Dealt again: face down, by hand.
     await tester.tap(find.byTooltip('Deal again'));

@@ -51,6 +51,7 @@
   "openingGrid": "Grille : touchez chaque carte",
   "openingSwipe": "Pile : glissez carte par carte",
   "swipeToReveal": "Touchez ou glissez la carte pour voir la suivante",
+  "swipeAsideHint": "Glissez à gauche pour mettre la carte en réserve, à droite (ou touchez) pour la garder",
   "cardsLeft": "{count, plural, =1{1 carte restante} other{{count} cartes restantes}}",
   "@cardsLeft": {
     "placeholders": {

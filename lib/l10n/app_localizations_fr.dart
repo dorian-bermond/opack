@@ -177,6 +177,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Touchez ou glissez la carte pour voir la suivante';
 
   @override
+  String get swipeAsideHint =>
+      'Glissez à gauche pour mettre la carte en réserve, à droite (ou touchez) pour la garder';
+
+  @override
   String cardsLeft(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
