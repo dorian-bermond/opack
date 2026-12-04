@@ -90,6 +90,28 @@ class _DraftViewState extends ConsumerState<DraftView> {
   /// The card a click set apart; a second click on it commits the pick.
   CardData? _preselected;
 
+  /// The pack's cards in the order shown: the drafter's own, by dragging
+  /// a card before another, kept while the pack is passed on, never seen
+  /// by the other seats.
+  List<CardData> _shown = const [];
+
+  /// [_shown] brought up to [pack]: the cards gone dropped, the new ones
+  /// appended in the pack's order.
+  List<CardData> _order(List<CardData> pack) {
+    final left = List.of(pack);
+    final kept = <CardData>[];
+    for (final card in _shown) {
+      if (left.remove(card)) kept.add(card);
+    }
+    return _shown = [...kept, ...left];
+  }
+
+  void _moveBefore(CardData card, CardData target) => setState(() {
+        final order = List.of(_shown)..remove(card);
+        order.insert(order.indexOf(target), card);
+        _shown = order;
+      });
+
   void _pick(CardData card) => setState(() {
         _session.pickCard(card);
         _preselected = null;
@@ -168,7 +190,7 @@ class _DraftViewState extends ConsumerState<DraftView> {
       );
     }
 
-    final pack = session.currentPack;
+    final pack = _order(session.currentPack);
     final phase = session.phase == DraftPhase.pick
         ? l10n.pickPhase(session.remainingInPhase)
         : l10n.burnPhase(session.remainingInPhase);
@@ -206,17 +228,31 @@ class _DraftViewState extends ConsumerState<DraftView> {
               itemBuilder: (context, i) {
                 final card = pack[i];
                 final chosen = _preselected == card;
-                return Container(
-                  key: ValueKey('draftPick-${card.id}'),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(10),
-                    border: chosen ? Border.all(color: Theme.of(context).colorScheme.primary, width: 3) : null,
-                  ),
-                  child: CardTile(
-                    card: card,
-                    // A click sets the card apart, a second one picks it; a
-                    // right-click opens its details, as anywhere.
-                    onTap: () => chosen ? _pick(card) : setState(() => _preselected = card),
+                final theme = Theme.of(context);
+                // Dragged before another card to reorder the pack as shown.
+                return DragTarget<CardData>(
+                  onWillAcceptWithDetails: (d) => d.data != card,
+                  onAcceptWithDetails: (d) => _moveBefore(d.data, card),
+                  builder: (context, candidates, _) => Container(
+                    key: ValueKey('draftPick-${card.id}'),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(10),
+                      border: chosen
+                          ? Border.all(color: theme.colorScheme.primary, width: 3)
+                          : candidates.isNotEmpty
+                              ? Border(left: BorderSide(color: theme.colorScheme.primary, width: 4))
+                              : null,
+                    ),
+                    child: DraggableCard(
+                      card: card,
+                      enabled: true,
+                      child: CardTile(
+                        card: card,
+                        // A click sets the card apart, a second one picks it;
+                        // a right-click opens its details, as anywhere.
+                        onTap: () => chosen ? _pick(card) : setState(() => _preselected = card),
+                      ),
+                    ),
                   ),
                 );
               },

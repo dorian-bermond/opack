@@ -325,6 +325,20 @@ void mtgPiles() {
     await tester.pumpAndSettle();
     expect(borderOf('X-2'), isNull);
     expect(borderOf('X-3'), isNotNull);
+    // Dragged before the first card: the pack reordered, for this seat alone.
+    final reorder = await tester.startGesture(tester.getCenter(pick('X-3')));
+    await tester.pump(const Duration(milliseconds: 100));
+    await reorder.moveTo(tester.getCenter(pick('X-1')));
+    await tester.pump();
+    await reorder.up();
+    await tester.pumpAndSettle();
+    List<String> shown() => [
+          for (final w in tester.widgetList<Container>(find.byWidgetPredicate(
+              (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('draftPick-'))))
+            (w.key! as ValueKey<String>).value,
+        ];
+    expect(shown(), ['draftPick-X-3', 'draftPick-X-1', 'draftPick-X-2']);
+    expect(borderOf('X-3'), isNotNull, reason: 'still set apart');
     // A right-click opens the details, picks nothing.
     await tester.tap(pick('X-1'), buttons: kSecondaryButton);
     await tester.pumpAndSettle();
