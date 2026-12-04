@@ -263,7 +263,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get draftPoolSearchHint => 'Search: words, mv>4, power=5, atk>=2000…';
 
   @override
-  String get newPile => 'New pile';
+  String get autoFit => 'Automatic: the cards fill the room above the pool';
+
+  @override
+  String get searchWords => 'Words of the name or text';
+
+  @override
+  String get addCondition => 'Add a condition';
 
   @override
   String get emptyPile => 'Drop cards here';

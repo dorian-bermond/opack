@@ -43,6 +43,10 @@ class CardQuery {
     'cost': 'cost', 'counter': 'counter', 'life': 'life',
   };
 
+  /// The field a query name stands for (`mv` → `manaValue`), null for
+  /// a name unknown.
+  static String? fieldOf(String name) => _fields[name];
+
   /// Whether [item] satisfies the query; [name] is the card's name as
   /// shown, [text] its rules text.
   bool matches(CardWithInfo item, {required String name, required String text}) {

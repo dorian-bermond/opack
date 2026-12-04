@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../card_text/data/card_text_repository.dart';
 import '../../../shared/widgets/card_tile.dart';
 import '../../../shared/widgets/exit_button.dart';
 import '../../catalog/domain/models.dart';
@@ -8,6 +10,7 @@ import '../../packs/domain/pack_source.dart';
 import '../../pools/domain/pool.dart';
 import '../../pools/domain/play_pool.dart';
 import '../../pools/presentation/pool_loader.dart';
+import '../../pools/presentation/pool_view.dart';
 import '../domain/draft_session.dart';
 import 'draft_pool_panel.dart';
 
@@ -50,8 +53,25 @@ class DraftScreen extends StatelessWidget {
       );
 }
 
+/// Whether the pack's cards size themselves to the room left above the
+/// pool zone (the default), saved across launches; off, the draft's
+/// gallery size and spacing settings apply.
+final draftAutoSizeProvider = NotifierProvider<DraftAutoSize, bool>(DraftAutoSize.new);
+
+class DraftAutoSize extends Notifier<bool> {
+  static const _key = 'draftAutoSize';
+
+  @override
+  bool build() => ref.read(sharedPreferencesProvider).getBool(_key) ?? true;
+
+  void set(bool on) {
+    ref.read(sharedPreferencesProvider).setBool(_key, on);
+    state = on;
+  }
+}
+
 /// Runs a draft from [newSession]; restarting creates a new one.
-class DraftView extends StatefulWidget {
+class DraftView extends ConsumerStatefulWidget {
   const DraftView({super.key, required this.newSession, this.play});
 
   final DraftSession Function() newSession;
@@ -60,10 +80,10 @@ class DraftView extends StatefulWidget {
   final PlayPool? play;
 
   @override
-  State<DraftView> createState() => _DraftViewState();
+  ConsumerState<DraftView> createState() => _DraftViewState();
 }
 
-class _DraftViewState extends State<DraftView> {
+class _DraftViewState extends ConsumerState<DraftView> {
   late DraftSession _session = widget.newSession();
 
   /// The card a click set apart; a second click on it commits the pick.
@@ -73,6 +93,69 @@ class _DraftViewState extends State<DraftView> {
         _session.pickCard(card);
         _preselected = null;
       });
+
+  /// The card size and spacing of the pack: automatic (the cards fill
+  /// the room above the pool zone) or set by the sliders.
+  Future<void> _showSizeOptions() => showDialog<void>(
+        context: context,
+        builder: (context) => Consumer(
+          builder: (context, ref, _) {
+            final l10n = AppLocalizations.of(context);
+            final auto = ref.watch(draftAutoSizeProvider);
+            final cardWidth = ref.watch(galleryCardWidthProvider('draft'));
+            final spacing = ref.watch(gallerySpacingProvider('draft'));
+            return AlertDialog(
+              title: Text(l10n.sizeOptions),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SwitchListTile(
+                    key: const Key('draftAutoSize'),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(l10n.autoFit),
+                    value: auto,
+                    onChanged: ref.read(draftAutoSizeProvider.notifier).set,
+                  ),
+                  Row(
+                    children: [
+                      const Icon(Icons.photo_size_select_small, size: 18),
+                      Expanded(
+                        child: Slider(
+                          key: const Key('draftCardSize'),
+                          min: GalleryCardWidthSetting.min,
+                          max: GalleryCardWidthSetting.max,
+                          value: cardWidth,
+                          label: l10n.cardSize,
+                          onChanged: auto ? null : ref.read(galleryCardWidthProvider('draft').notifier).set,
+                        ),
+                      ),
+                      const Icon(Icons.photo_size_select_large, size: 18),
+                    ],
+                  ),
+                  Row(
+                    children: [
+                      const Icon(Icons.layers, size: 18),
+                      Expanded(
+                        child: Slider(
+                          key: const Key('draftSpacing'),
+                          min: GallerySpacingSetting.min,
+                          max: GallerySpacingSetting.max,
+                          value: spacing,
+                          label: l10n.cardSpacing,
+                          onChanged: ref.read(gallerySpacingProvider('draft').notifier).set,
+                        ),
+                      ),
+                      const Icon(Icons.space_bar, size: 18),
+                    ],
+                  ),
+                ],
+              ),
+              actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.close))],
+            );
+          },
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -122,20 +205,20 @@ class _DraftViewState extends State<DraftView> {
                 ),
               ),
         actions: [
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.only(right: 16),
-              child: Text('${l10n.yourPool}: ${session.userPool.length}'),
-            ),
+          IconButton(
+            key: const Key('draftSize'),
+            tooltip: l10n.sizeOptions,
+            icon: const Icon(Icons.photo_size_select_large),
+            onPressed: _showSizeOptions,
           ),
           ExitButton(message: l10n.exitDraft),
         ],
       ),
-      body: Stack(
+      body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: DraftPoolPanel.handleHeight),
-            child: CardGrid(
+          Expanded(
+            child: _PackGrid(
+              aspect: widget.play == null ? 63 / 88 : gameCardAspect(widget.play!.pool.game),
               itemCount: pack.length,
               itemBuilder: (context, i) {
                 final card = pack[i];
@@ -156,15 +239,59 @@ class _DraftViewState extends State<DraftView> {
               },
             ),
           ),
-          // The pool picked so far, folded along the bottom.
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: DraftPoolPanel(cards: session.userPool, play: widget.play),
-          ),
+          // The pool picked so far, in its zone along the bottom.
+          DraftPoolPanel(cards: session.userPool, play: widget.play),
         ],
       ),
+    );
+  }
+}
+
+/// The pack as a gallery: sized by the draft's settings, or, by default,
+/// the biggest cards that all fit the room left above the pool zone.
+class _PackGrid extends ConsumerWidget {
+  const _PackGrid({required this.aspect, required this.itemCount, required this.itemBuilder});
+
+  final double aspect;
+  final int itemCount;
+  final IndexedWidgetBuilder itemBuilder;
+
+  /// The columns and card width showing all [itemCount] cards at once in
+  /// [width] by [height], [gap] apart: the widest cards that fit.
+  (int, double) fit(double width, double height, double gap) {
+    var best = (itemCount.clamp(1, 1 << 16), 1.0);
+    for (var columns = 1; columns <= itemCount; columns++) {
+      final g = gap.clamp(-width / columns * 0.8, gap.abs());
+      final cardWidth = (width - g * (columns - 1)) / columns;
+      if (cardWidth <= 0) continue;
+      final cardHeight = cardWidth / aspect;
+      final rows = (itemCount / columns).ceil();
+      final stride = (cardHeight + g).clamp(cardHeight * 0.2, double.infinity);
+      if (cardHeight + (rows - 1) * stride <= height) return (columns, cardWidth);
+      best = (columns, cardWidth);
+    }
+    return best;
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final auto = ref.watch(draftAutoSizeProvider);
+    final cardWidth = ref.watch(galleryCardWidthProvider('draft'));
+    final spacing = ref.watch(gallerySpacingProvider('draft'));
+    const padding = EdgeInsets.all(12);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final (columns, width) = auto
+            ? fit(constraints.maxWidth - padding.horizontal, constraints.maxHeight - padding.vertical, spacing)
+            : (0, cardWidth);
+        return GridView.builder(
+          key: const Key('draftPack'),
+          padding: padding,
+          gridDelegate: GalleryGridDelegate(columns: columns, cardWidth: width, spacing: spacing, aspect: aspect),
+          itemCount: itemCount,
+          itemBuilder: itemBuilder,
+        );
+      },
     );
   }
 }

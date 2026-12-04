@@ -530,11 +530,23 @@ abstract class AppLocalizations {
   /// **'Search: words, mv>4, power=5, atk>=2000…'**
   String get draftPoolSearchHint;
 
-  /// No description provided for @newPile.
+  /// No description provided for @autoFit.
   ///
   /// In en, this message translates to:
-  /// **'New pile'**
-  String get newPile;
+  /// **'Automatic: the cards fill the room above the pool'**
+  String get autoFit;
+
+  /// No description provided for @searchWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Words of the name or text'**
+  String get searchWords;
+
+  /// No description provided for @addCondition.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a condition'**
+  String get addCondition;
 
   /// No description provided for @emptyPile.
   ///

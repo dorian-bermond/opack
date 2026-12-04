@@ -98,19 +98,26 @@ void main() {
     expect(find.text('Your pool: 3'), findsOneWidget);
     expect(find.byType(CardTile), findsNothing);
     // Pulled up by the handle: the piles, every card in the first.
-    await tester.drag(find.byKey(const Key('draftPoolHandle')), const Offset(0, -300));
+    await tester.drag(find.byKey(const Key('draftPoolHandle')), const Offset(0, -100));
     await tester.pumpAndSettle();
     expect(find.byType(CardTile), findsNWidgets(3));
     expect(find.byKey(const ValueKey('draftPile-0')), findsOneWidget);
     expect(find.byKey(const ValueKey('draftPile-1')), findsNothing);
 
-    // A new pile, a card dragged into it.
-    await tester.tap(find.byKey(const Key('draftPoolNewPile')));
+    // A card dropped in the void beside the pile starts a pile of its own.
+    final voidSpot = tester.getTopRight(find.byKey(const Key('draftPoolVoid'))) + const Offset(-40, 60);
+    // Grabbed by its top strip: the card after it covers its middle.
+    final drop = await tester.startGesture(tester.getTopLeft(find.byKey(const ValueKey('draftPoolCard-0'))) + const Offset(20, 10));
+    await tester.pump(const Duration(milliseconds: 100));
+    await drop.moveTo(voidSpot);
+    await tester.pump();
+    await drop.up();
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('draftPile-1')), findsOneWidget);
-    final card = find.byKey(const ValueKey('draftPoolCard-1'));
     final pile = find.byKey(const ValueKey('draftPile-1'));
-    // Grabbed by its top strip: the card after it covers its middle.
+    expect(find.descendant(of: pile, matching: find.byKey(const ValueKey('draftPoolCard-0'))), findsOneWidget);
+    // Another dragged into that pile.
+    final card = find.byKey(const ValueKey('draftPoolCard-1'));
     final gesture = await tester.startGesture(tester.getTopLeft(card) + const Offset(20, 10));
     await tester.pump(const Duration(milliseconds: 100));
     await gesture.moveTo(tester.getCenter(pile));
@@ -118,19 +125,6 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
     expect(find.descendant(of: pile, matching: find.byKey(const ValueKey('draftPoolCard-1'))), findsOneWidget);
-
-    // A card dropped in the void beside the piles starts a pile of its own.
-    final voidSpot = tester.getTopRight(find.byKey(const Key('draftPoolVoid'))) + const Offset(-40, 60);
-    final drop = await tester.startGesture(tester.getTopLeft(find.byKey(const ValueKey('draftPoolCard-0'))) + const Offset(20, 10));
-    await tester.pump(const Duration(milliseconds: 100));
-    await drop.moveTo(voidSpot);
-    await tester.pump();
-    await drop.up();
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('draftPile-2')), findsOneWidget);
-    expect(
-        find.descendant(of: find.byKey(const ValueKey('draftPile-2')), matching: find.byKey(const ValueKey('draftPoolCard-0'))),
-        findsOneWidget);
 
     // The search lights the matching cards, dims the others.
     await tester.enterText(find.byKey(const Key('draftPoolSearch')), 'wurm');
@@ -142,10 +136,29 @@ void main() {
     expect(opacityOf(2), 1);
     expect(opacityOf(1), lessThan(1), reason: 'Beta Bolt does not match');
 
-    // Folded again on a tap of the handle.
-    await tester.tap(find.byKey(const Key('draftPoolHandle')));
+    // The advanced search builds the query: words and a condition.
+    await tester.tap(find.byKey(const Key('draftPoolAdvanced')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byKey(const Key('advancedWords'))).controller!.text, 'wurm');
+    await tester.enterText(find.byKey(const Key('advancedWords')), '');
+    await tester.tap(find.byKey(const Key('addCondition')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('conditionOp-0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('>=').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('conditionValue-0')), '4');
+    await tester.tap(find.byKey(const Key('advancedApply')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byKey(const Key('draftPoolSearch'))).controller!.text, 'mv>=4');
+
+    // Folded again by the button, opened again at the same height.
+    await tester.tap(find.byKey(const Key('draftPoolToggle')));
     await tester.pumpAndSettle();
     expect(find.byType(CardTile), findsNothing);
+    await tester.tap(find.byKey(const Key('draftPoolToggle')));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byKey(const Key('draftPoolPanel'))).height, DraftPoolPanel.handleHeight + 320);
   });
 }
 
@@ -195,13 +208,14 @@ void mtgPiles() {
       ),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('draftPoolHandle')));
+    await tester.tap(find.byKey(const Key('draftPoolToggle')));
     await tester.pumpAndSettle();
     // Columns 1, 2, 6 in that order, the two one-drops together.
-    expect(tester.widget<Text>(find.byKey(const ValueKey('draftPileMv-0'))).data, '1');
-    expect(tester.widget<Text>(find.byKey(const ValueKey('draftPileMv-1'))).data, '2');
-    expect(tester.widget<Text>(find.byKey(const ValueKey('draftPileMv-2'))).data, '6');
+    expect(find.byKey(const ValueKey('draftPile-2')), findsOneWidget);
     expect(find.byKey(const ValueKey('draftPile-3')), findsNothing);
+    expect(
+        find.descendant(of: find.byKey(const ValueKey('draftPile-1')), matching: find.byKey(const ValueKey('draftPoolCard-2'))),
+        findsOneWidget);
     final ones = find.byKey(const ValueKey('draftPile-0'));
     expect(find.descendant(of: ones, matching: find.byKey(const ValueKey('draftPoolCard-1'))), findsOneWidget);
     expect(find.descendant(of: ones, matching: find.byKey(const ValueKey('draftPoolCard-3'))), findsOneWidget);
@@ -227,13 +241,13 @@ void mtgPiles() {
     await tester.pumpAndSettle();
     Finder pick(String id) => find.byKey(ValueKey('draftPick-$id'));
     BoxBorder? borderOf(String id) => (tester.widget<Container>(pick(id)).decoration! as BoxDecoration).border;
-    expect(find.text('Your pool: 0'), findsNWidgets(2), reason: 'the app bar and the handle');
+    expect(find.text('Your pool: 0'), findsOneWidget);
     // Clicked: set apart, not yet picked.
     await tester.tap(pick('X-2'));
     await tester.pumpAndSettle();
     expect(borderOf('X-2'), isNotNull);
     expect(borderOf('X-1'), isNull);
-    expect(find.text('Your pool: 0'), findsNWidgets(2));
+    expect(find.text('Your pool: 0'), findsOneWidget);
     // Clicked elsewhere: the choice moves.
     await tester.tap(pick('X-3'));
     await tester.pumpAndSettle();
@@ -243,7 +257,7 @@ void mtgPiles() {
     await tester.tap(pick('X-1'), buttons: kSecondaryButton);
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
-    expect(find.text('Your pool: 0'), findsNWidgets(2));
+    expect(find.text('Your pool: 0'), findsOneWidget);
     await tester.tapAt(const Offset(500, 20));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
@@ -251,8 +265,13 @@ void mtgPiles() {
     // A second click on the chosen card picks it.
     await tester.tap(pick('X-3'));
     await tester.pumpAndSettle();
-    expect(find.text('Your pool: 1'), findsNWidgets(2), reason: 'the app bar and the handle');
-    expect(pick('X-3'), findsNothing);
-    expect(borderOf('X-1'), isNull, reason: 'nothing set apart in the next pack');
+    expect(find.text('Your pool: 1'), findsOneWidget);
+    // The next pack: what the other seat left of its own, two cards,
+    // nothing set apart.
+    final picks = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('draftPick-'));
+    expect(picks, findsNWidgets(2));
+    for (final w in tester.widgetList<Container>(picks)) {
+      expect((w.decoration! as BoxDecoration).border, isNull);
+    }
   });
 }

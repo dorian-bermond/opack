@@ -268,7 +268,14 @@ class AppLocalizationsFr extends AppLocalizations {
       'Recherche : mots, mv>4, power=5, atk>=2000…';
 
   @override
-  String get newPile => 'Nouvelle pile';
+  String get autoFit =>
+      'Automatique : les cartes remplissent la place au-dessus du pool';
+
+  @override
+  String get searchWords => 'Mots du nom ou du texte';
+
+  @override
+  String get addCondition => 'Ajouter une condition';
 
   @override
   String get emptyPile => 'Déposez des cartes ici';

@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,13 +14,16 @@ import '../../card_text/presentation/card_details_sheet.dart';
 import '../../catalog/domain/models.dart';
 import '../../pools/domain/play_pool.dart';
 import '../domain/card_query.dart';
+import 'advanced_search_dialog.dart';
 
-/// The drafter's pool, in a panel along the bottom of the draft: folded
-/// to its handle, pulled up by it. Inside, the cards picked sit in piles
-/// the drafter sorts by dragging (a new pile on demand, or by dropping a
-/// card in the void), and a search lights the cards it matches: words of
-/// the name or text, comparisons such as `mv>4` or `power=5`. Magic
-/// cards go by default each to the pile of its mana value.
+/// The drafter's pool, in a zone along the bottom of the draft as the
+/// tierlist keeps its unsorted cards: resized by its top edge, folded to
+/// its header by a button. Inside, the cards picked sit in piles the
+/// drafter sorts by dragging (a new pile by dropping a card in the void),
+/// and a search lights the cards it matches: words of the name or text,
+/// comparisons such as `mv>4` or `power=5`, typed or built in the
+/// advanced search. Magic cards go by default each to the pile of its
+/// mana value.
 class DraftPoolPanel extends ConsumerStatefulWidget {
   const DraftPoolPanel({super.key, required this.cards, this.play});
 
@@ -29,10 +33,12 @@ class DraftPoolPanel extends ConsumerStatefulWidget {
   /// The pool drafted from, for the cards' details.
   final PlayPool? play;
 
-  /// The handle's height: what shows folded.
-  static const handleHeight = 44.0;
-  static const cardWidth = 90.0;
-  static const step = 26.0;
+  /// The resizer and the header: what shows folded.
+  static const handleHeight = 12.0 + 40.0;
+
+  /// The lowest and highest the zone opens.
+  static const minHeight = 120.0;
+  static const maxHeight = 600.0;
 
   @override
   ConsumerState<DraftPoolPanel> createState() => _DraftPoolPanelState();
@@ -48,20 +54,42 @@ class _Pile {
 }
 
 class _DraftPoolPanelState extends ConsumerState<DraftPoolPanel> {
-  static const handleHeight = DraftPoolPanel.handleHeight;
-  static const cardWidth = DraftPoolPanel.cardWidth;
-  static const step = DraftPoolPanel.step;
-
-  /// How tall the panel is pulled, the handle apart; 0 folded.
-  double _height = 0;
-  bool get _open => _height > 0;
+  /// How tall the zone is pulled, the header apart.
+  double _height = 220;
+  bool _collapsed = true;
 
   /// The piles; a card picked goes to its mana value's pile (Magic) or
   /// the first one until moved.
   final List<_Pile> _piles = [];
   int _placed = 0;
 
-  String _query = '';
+  final _search = TextEditingController();
+  final _scroll = ScrollController();
+  String get _query => _search.text;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> _advancedSearch() async {
+    final query = await showAdvancedSearch(context, initial: _query, game: widget.play?.pool.game);
+    if (query == null || !mounted) return;
+    setState(() => _search.text = query);
+  }
+
+  /// The mouse wheel scrolls the piles sideways (a wheel only moves a
+  /// vertical list by itself).
+  void _wheel(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent || !_scroll.hasClients) return;
+    final delta = event.scrollDelta.dy != 0 ? event.scrollDelta.dy : event.scrollDelta.dx;
+    if (delta == 0) return;
+    final position = _scroll.position;
+    final target = (position.pixels + delta).clamp(position.minScrollExtent, position.maxScrollExtent);
+    if (target != position.pixels) _scroll.jumpTo(target);
+  }
 
   bool get _byManaValue => widget.play?.pool.game == Game.mtg;
 
@@ -123,170 +151,185 @@ class _DraftPoolPanelState extends ConsumerState<DraftPoolPanel> {
       return query.matches(item, name: shownName(ref, card, language), text: cardSearchText(item.info));
     }
 
-    final open = _open;
-    final maxHeight = MediaQuery.sizeOf(context).height * 0.6;
+    // The cards sized by the zone: a pile shows a card and a half.
+    final aspect = play == null ? 63 / 88 : gameCardAspect(play.pool.game);
+    final cardWidth = ((_height - 56 - 16) / 1.5 * aspect).clamp(60.0, 200.0);
+    final step = cardWidth * 0.3;
+
     return Material(
+      key: const Key('draftPoolPanel'),
       elevation: 12,
-      color: theme.colorScheme.surfaceContainerHigh,
-      child: SizedBox(
-        height: handleHeight + _height,
-        child: Column(
-          children: [
-            // The handle: dragged up or down, or tapped.
-            GestureDetector(
+      color: theme.colorScheme.surfaceContainerHighest,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // The resizer: drag the top edge to change the zone's height.
+          MouseRegion(
+            cursor: SystemMouseCursors.resizeUpDown,
+            child: GestureDetector(
               key: const Key('draftPoolHandle'),
               behavior: HitTestBehavior.opaque,
-              onTap: () => setState(() => _height = open ? 0 : maxHeight * 0.6),
-              onVerticalDragUpdate: (d) => setState(() => _height = (_height - d.delta.dy).clamp(0.0, maxHeight)),
-              onVerticalDragEnd: (_) => setState(() {
-                if (_height < 80) _height = 0;
+              onVerticalDragUpdate: (d) => setState(() {
+                _collapsed = false;
+                _height = (_height - d.delta.dy).clamp(DraftPoolPanel.minHeight, DraftPoolPanel.maxHeight);
               }),
               child: SizedBox(
-                height: handleHeight,
-                child: Row(
-                  children: [
-                    const SizedBox(width: 16),
-                    Icon(open ? Icons.expand_more : Icons.expand_less, size: 20),
-                    const SizedBox(width: 8),
-                    Text('${l10n.yourPool}: ${widget.cards.length}', style: theme.textTheme.titleSmall),
-                    const Spacer(),
-                    Container(
-                      width: 48,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.outline,
-                        borderRadius: BorderRadius.circular(3),
-                      ),
+                height: 12,
+                child: Center(
+                  child: Container(
+                    width: 48,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.outlineVariant,
+                      borderRadius: BorderRadius.circular(2),
                     ),
-                    const SizedBox(width: 16),
-                  ],
+                  ),
                 ),
               ),
             ),
-            if (open)
-              Expanded(
-                child: Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              key: const Key('draftPoolSearch'),
-                              decoration: InputDecoration(
-                                isDense: true,
-                                prefixIcon: const Icon(Icons.search, size: 18),
-                                hintText: l10n.draftPoolSearchHint,
-                                border: const OutlineInputBorder(),
-                              ),
-                              onChanged: (text) => setState(() => _query = text),
+          ),
+          SizedBox(
+            height: 40,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 12),
+                    child: Text('${l10n.yourPool}: ${widget.cards.length}', style: theme.textTheme.labelMedium),
+                  ),
+                ),
+                IconButton(
+                  key: const Key('draftPoolToggle'),
+                  tooltip: _collapsed ? l10n.expand : l10n.collapse,
+                  icon: Icon(_collapsed ? Icons.expand_less : Icons.expand_more),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => setState(() => _collapsed = !_collapsed),
+                ),
+              ],
+            ),
+          ),
+          if (!_collapsed)
+            SizedBox(
+              height: _height,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            key: const Key('draftPoolSearch'),
+                            controller: _search,
+                            decoration: InputDecoration(
+                              isDense: true,
+                              prefixIcon: const Icon(Icons.search, size: 18),
+                              hintText: l10n.draftPoolSearchHint,
+                              border: const OutlineInputBorder(),
                             ),
+                            onChanged: (_) => setState(() {}),
                           ),
-                          const SizedBox(width: 8),
-                          OutlinedButton.icon(
-                            key: const Key('draftPoolNewPile'),
-                            icon: const Icon(Icons.add, size: 18),
-                            label: Text(l10n.newPile),
-                            onPressed: () => setState(() => _piles.add(_Pile())),
-                          ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(width: 8),
+                        IconButton.outlined(
+                          key: const Key('draftPoolAdvanced'),
+                          icon: const Icon(Icons.tune),
+                          tooltip: l10n.advancedSearch,
+                          onPressed: _advancedSearch,
+                        ),
+                      ],
                     ),
-                    // The piles; the void around them takes a card too,
-                    // into a pile of its own.
-                    Expanded(
-                      child: DragTarget<int>(
-                        key: const Key('draftPoolVoid'),
-                        onAcceptWithDetails: (d) => _moveToNew(d.data),
-                        builder: (context, candidates, _) => ListView(
-                          scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          children: [
-                            for (final (p, pile) in _piles.indexed)
-                              DragTarget<int>(
-                                onAcceptWithDetails: (d) => _move(d.data, pile),
-                                builder: (context, candidates, _) => Container(
-                                  key: ValueKey('draftPile-$p'),
-                                  width: cardWidth + 16,
-                                  margin: const EdgeInsets.only(right: 8),
-                                  decoration: BoxDecoration(
-                                    color: candidates.isNotEmpty
-                                        ? theme.colorScheme.primaryContainer.withValues(alpha: 0.5)
-                                        : theme.colorScheme.surfaceContainerLow,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  padding: const EdgeInsets.all(8),
-                                  child: Column(
-                                    children: [
-                                      if (pile.manaValue != null)
-                                        Padding(
-                                          padding: const EdgeInsets.only(bottom: 4),
-                                          child: Text(
-                                            _manaValueLabel(pile.manaValue!),
-                                            key: ValueKey('draftPileMv-$p'),
-                                            style: theme.textTheme.labelMedium,
-                                          ),
-                                        ),
-                                      Expanded(
-                                        child: SingleChildScrollView(
-                                          child: SizedBox(
-                                            width: cardWidth,
-                                            height: pile.cards.isEmpty
-                                                ? cardWidth / (63 / 88)
-                                                : cardWidth / (63 / 88) + step * (pile.cards.length - 1),
-                                            child: Stack(
-                                              children: [
-                                                if (pile.cards.isEmpty)
-                                                  Center(
-                                                    child: Text(l10n.emptyPile,
-                                                        textAlign: TextAlign.center,
-                                                        style: theme.textTheme.labelSmall),
-                                                  ),
-                                                for (final (i, index) in pile.cards.indexed)
-                                                  Positioned(
-                                                    top: i * step,
-                                                    width: cardWidth,
-                                                    height: cardWidth / cardAspectRatio(widget.cards[index]),
-                                                    child: _PoolCard(
-                                                      index: index,
-                                                      card: widget.cards[index],
-                                                      lit: lit(widget.cards[index]),
-                                                      dimmed: !query.isEmpty,
-                                                    ),
-                                                  ),
-                                              ],
-                                            ),
-                                          ),
+                  ),
+                  // The piles, scrolled sideways; the void around them
+                  // takes a card too, into a pile of its own.
+                  Expanded(
+                    child: DragTarget<int>(
+                      key: const Key('draftPoolVoid'),
+                      onAcceptWithDetails: (d) => _moveToNew(d.data),
+                      builder: (context, candidates, _) => Listener(
+                        onPointerSignal: _wheel,
+                        child: Scrollbar(
+                          controller: _scroll,
+                          thumbVisibility: true,
+                          child: ListView(
+                            controller: _scroll,
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.fromLTRB(8, 0, 8, 14),
+                            children: [
+                              for (final (p, pile) in _piles.indexed)
+                                DragTarget<int>(
+                                  onAcceptWithDetails: (d) => _move(d.data, pile),
+                                  builder: (context, candidates, _) => Container(
+                                    key: ValueKey('draftPile-$p'),
+                                    width: cardWidth + 16,
+                                    margin: const EdgeInsets.only(right: 8),
+                                    decoration: BoxDecoration(
+                                      color: candidates.isNotEmpty
+                                          ? theme.colorScheme.secondaryContainer
+                                          : theme.colorScheme.surfaceContainerLow,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    padding: const EdgeInsets.all(8),
+                                    child: SingleChildScrollView(
+                                      child: SizedBox(
+                                        width: cardWidth,
+                                        height: cardWidth / aspect + step * (pile.cards.length - 1).clamp(0, 1 << 16),
+                                        child: Stack(
+                                          children: [
+                                            if (pile.cards.isEmpty)
+                                              Center(
+                                                child: Text(l10n.emptyPile,
+                                                    textAlign: TextAlign.center, style: theme.textTheme.labelSmall),
+                                              ),
+                                            for (final (i, index) in pile.cards.indexed)
+                                              Positioned(
+                                                top: i * step,
+                                                width: cardWidth,
+                                                height: cardWidth / cardAspectRatio(widget.cards[index]),
+                                                child: _PoolCard(
+                                                  index: index,
+                                                  card: widget.cards[index],
+                                                  width: cardWidth,
+                                                  lit: lit(widget.cards[index]),
+                                                  dimmed: !query.isEmpty,
+                                                ),
+                                              ),
+                                          ],
                                         ),
                                       ),
-                                    ],
+                                    ),
                                   ),
                                 ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
-
-  static String _manaValueLabel(num mv) => mv == mv.roundToDouble() ? mv.toInt().toString() : mv.toString();
 }
 
 /// A picked card in its pile: dragged to another pile by its index; lit
 /// when the search matches it, dimmed when a search is on and it does not.
 class _PoolCard extends ConsumerWidget {
-  const _PoolCard({required this.index, required this.card, required this.lit, required this.dimmed});
+  const _PoolCard({
+    required this.index,
+    required this.card,
+    required this.width,
+    required this.lit,
+    required this.dimmed,
+  });
 
   final int index;
   final CardData card;
+  final double width;
   final bool lit;
   final bool dimmed;
 
@@ -307,7 +350,7 @@ class _PoolCard extends ConsumerWidget {
       onDragEnd: (_) => hover.set(false),
       feedback: IgnorePointer(
         child: SizedBox(
-          width: DraftPoolPanel.cardWidth,
+          width: width,
           child: Material(color: Colors.transparent, child: CardTile(card: card)),
         ),
       ),
