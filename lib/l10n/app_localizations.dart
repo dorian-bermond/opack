@@ -530,6 +530,12 @@ abstract class AppLocalizations {
   /// **'Search: words, mv>4, power=5, atk>=2000…'**
   String get draftPoolSearchHint;
 
+  /// No description provided for @fieldLoyalty.
+  ///
+  /// In en, this message translates to:
+  /// **'Loyalty'**
+  String get fieldLoyalty;
+
   /// No description provided for @autoFit.
   ///
   /// In en, this message translates to:

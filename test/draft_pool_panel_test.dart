@@ -143,6 +143,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('advancedWords')), '');
     await tester.tap(find.byKey(const Key('addCondition')));
     await tester.pumpAndSettle();
+    expect(find.text('Mana value'), findsOneWidget, reason: 'the field by its real name');
     await tester.tap(find.byKey(const ValueKey('conditionOp-0')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('>=').last);

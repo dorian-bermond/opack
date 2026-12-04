@@ -95,6 +95,7 @@
   "draftDone": "Draft complete",
   "yourPool": "Your pool",
   "draftPoolSearchHint": "Search: words, mv>4, power=5, atk>=2000…",
+  "fieldLoyalty": "Loyalty",
   "autoFit": "Automatic: the cards fill the room above the pool",
   "searchWords": "Words of the name or text",
   "addCondition": "Add a condition",

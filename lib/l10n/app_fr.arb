@@ -79,6 +79,7 @@
   "draftDone": "Draft terminé",
   "yourPool": "Votre pool",
   "draftPoolSearchHint": "Recherche : mots, mv>4, power=5, atk>=2000…",
+  "fieldLoyalty": "Loyauté",
   "autoFit": "Automatique : les cartes remplissent la place au-dessus du pool",
   "searchWords": "Mots du nom ou du texte",
   "addCondition": "Ajouter une condition",

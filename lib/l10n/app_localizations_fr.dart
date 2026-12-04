@@ -268,6 +268,9 @@ class AppLocalizationsFr extends AppLocalizations {
       'Recherche : mots, mv>4, power=5, atk>=2000…';
 
   @override
+  String get fieldLoyalty => 'Loyauté';
+
+  @override
   String get autoFit =>
       'Automatique : les cartes remplissent la place au-dessus du pool';
 

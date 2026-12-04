@@ -7,10 +7,27 @@ import '../domain/card_query.dart';
 /// The numbers a card of [game] can be searched by, as the query names
 /// them; every game's when [game] is null.
 List<String> queryFields(Game? game) => switch (game) {
-      Game.mtg => const ['mv', 'power', 'toughness', 'life'],
+      Game.mtg => const ['mv', 'power', 'toughness', 'loyalty'],
       Game.ygo => const ['atk', 'def', 'level', 'link'],
       Game.opc => const ['cost', 'power', 'counter', 'life'],
-      null => const ['mv', 'power', 'toughness', 'atk', 'def', 'level', 'link', 'cost', 'counter', 'life'],
+      null => const ['mv', 'power', 'toughness', 'loyalty', 'atk', 'def', 'level', 'link', 'cost', 'counter', 'life'],
+    };
+
+/// A query field by its real name, as Scryfall names it for Magic
+/// ("Mana value", "Loyalty"), the game's words elsewhere.
+String queryFieldLabel(AppLocalizations l10n, String field) => switch (field) {
+      'mv' => l10n.facetManaValue,
+      'power' => l10n.sortPower,
+      'toughness' => l10n.sortToughness,
+      'loyalty' => l10n.fieldLoyalty,
+      'atk' => l10n.facetAtk,
+      'def' => l10n.facetDef,
+      'level' => l10n.facetLevel,
+      'link' => l10n.facetLinkRating,
+      'cost' => l10n.facetCost,
+      'counter' => l10n.facetCounter,
+      'life' => l10n.metricLife,
+      _ => field,
     };
 
 const _operators = ['=', '!=', '>', '>=', '<', '<='];
@@ -82,7 +99,7 @@ class _AdvancedSearchDialogState extends State<_AdvancedSearchDialog> {
     return AlertDialog(
       title: Text(l10n.advancedSearch),
       content: SizedBox(
-        width: 420,
+        width: 480,
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -104,7 +121,9 @@ class _AdvancedSearchDialogState extends State<_AdvancedSearchDialog> {
                           key: ValueKey('conditionField-$i'),
                           initialValue: c.field,
                           isDense: true,
-                          items: [for (final f in _fields) DropdownMenuItem(value: f, child: Text(f))],
+                          items: [
+                            for (final f in _fields) DropdownMenuItem(value: f, child: Text(queryFieldLabel(l10n, f), overflow: TextOverflow.ellipsis)),
+                          ],
                           onChanged: (f) => setState(() => c.field = f ?? c.field),
                         ),
                       ),

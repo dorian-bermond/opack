@@ -263,6 +263,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get draftPoolSearchHint => 'Search: words, mv>4, power=5, atk>=2000…';
 
   @override
+  String get fieldLoyalty => 'Loyalty';
+
+  @override
   String get autoFit => 'Automatic: the cards fill the room above the pool';
 
   @override

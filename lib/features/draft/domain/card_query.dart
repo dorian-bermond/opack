@@ -3,7 +3,8 @@ import '../../card_info/domain/card_info.dart';
 
 /// A search over cards as a drafter types it: words looked for in the
 /// name and the text, and comparisons on a number of the card (`mv>4`,
-/// `power=5`, `atk>=2000`, `level<=4`, `cost<3`, `toughness!=2`), all of
+/// `power=5`, `atk>=2000`, `level<=4`, `cost<3`, `toughness!=2`,
+/// `loyalty>3`), all of
 /// which a card must satisfy. Empty, it matches every card.
 class CardQuery {
   const CardQuery(this.words, this.comparisons);
@@ -40,7 +41,7 @@ class CardQuery {
     'power': 'power', 'pow': 'power',
     'toughness': 'toughness', 'tou': 'toughness',
     'atk': 'atk', 'def': 'def', 'level': 'level', 'lvl': 'level', 'rank': 'level', 'link': 'link',
-    'cost': 'cost', 'counter': 'counter', 'life': 'life',
+    'loyalty': 'loyalty', 'cost': 'cost', 'counter': 'counter', 'life': 'life',
   };
 
   /// The field a query name stands for (`mv` → `manaValue`), null for
@@ -66,7 +67,7 @@ class CardQuery {
             'manaValue' => manaValue,
             'power' => powerValue,
             'toughness' => toughnessValue,
-            'life' => int.tryParse(loyalty ?? ''),
+            'loyalty' => int.tryParse(loyalty ?? ''),
             _ => null,
           },
         YgoCardInfo(:final atk, :final def, :final level, :final linkRating) => switch (field) {
