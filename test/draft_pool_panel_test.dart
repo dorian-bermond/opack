@@ -349,9 +349,14 @@ void mtgPiles() {
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
     expect(borderOf('X-3'), isNotNull, reason: 'still set apart');
-    // A second click on the chosen card picks it.
+    // A second click on the chosen card picks it: the card flies to the
+    // pool zone, gone once landed.
     await tester.tap(pick('X-3'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const Key('draftFlight')), findsOneWidget);
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('draftFlight')), findsNothing);
     expect(find.text('Your pool: 1'), findsOneWidget);
     // The next pack: what the other seat left of its own, two cards,
     // nothing set apart.

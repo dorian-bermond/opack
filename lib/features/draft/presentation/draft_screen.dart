@@ -84,7 +84,42 @@ class DraftView extends ConsumerStatefulWidget {
   ConsumerState<DraftView> createState() => _DraftViewState();
 }
 
-class _DraftViewState extends ConsumerState<DraftView> {
+class _DraftViewState extends ConsumerState<DraftView> with TickerProviderStateMixin {
+  /// The pool zone, where a picked card flies to.
+  final _panelKey = GlobalKey();
+
+  /// A picked card flying from [from] to the pool zone, over the whole
+  /// screen, shrinking and fading on its way.
+  void _fly(CardData card, Rect from) {
+    final overlay = Overlay.maybeOf(context);
+    final panel = _panelKey.currentContext?.findRenderObject() as RenderBox?;
+    if (overlay == null || panel == null || !panel.hasSize) return;
+    final top = panel.localToGlobal(Offset.zero);
+    final to = Rect.fromLTWH(top.dx + 12, top.dy + 8, from.width * 0.4, from.height * 0.4);
+    final controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 450));
+    final curve = CurvedAnimation(parent: controller, curve: Curves.easeInOutCubic);
+    late OverlayEntry entry;
+    entry = OverlayEntry(
+      builder: (context) => AnimatedBuilder(
+        animation: curve,
+        builder: (context, _) => Positioned.fromRect(
+          rect: Rect.lerp(from, to, curve.value)!,
+          child: IgnorePointer(
+            child: Opacity(
+              opacity: 1 - Curves.easeIn.transform(curve.value) * 0.6,
+              child: Material(color: Colors.transparent, child: CardTile(key: const Key('draftFlight'), card: card)),
+            ),
+          ),
+        ),
+      ),
+    );
+    overlay.insert(entry);
+    controller.forward().whenComplete(() {
+      entry.remove();
+      controller.dispose();
+    });
+  }
+
   late DraftSession _session = widget.newSession();
 
   /// The card a click set apart; a second click on it commits the pick.
@@ -112,10 +147,16 @@ class _DraftViewState extends ConsumerState<DraftView> {
         _shown = order;
       });
 
-  void _pick(CardData card) => setState(() {
-        _session.pickCard(card);
-        _preselected = null;
-      });
+  /// Picks [card], flying it from its tile (the one built in [tile]) to
+  /// the pool zone.
+  void _pick(CardData card, BuildContext tile) {
+    final box = tile.findRenderObject() as RenderBox?;
+    if (box != null && box.hasSize) _fly(card, box.localToGlobal(Offset.zero) & box.size);
+    setState(() {
+      _session.pickCard(card);
+      _preselected = null;
+    });
+  }
 
   /// The card size and spacing of the pack: automatic (the cards fill
   /// the room above the pool zone) or set by the sliders.
@@ -250,7 +291,7 @@ class _DraftViewState extends ConsumerState<DraftView> {
                         card: card,
                         // A click sets the card apart, a second one picks it;
                         // a right-click opens its details, as anywhere.
-                        onTap: () => chosen ? _pick(card) : setState(() => _preselected = card),
+                        onTap: () => chosen ? _pick(card, context) : setState(() => _preselected = card),
                       ),
                     ),
                   ),
@@ -259,7 +300,7 @@ class _DraftViewState extends ConsumerState<DraftView> {
             ),
           ),
           // The pool picked so far, in its zone along the bottom.
-          DraftPoolPanel(cards: session.userPool, play: widget.play),
+          DraftPoolPanel(key: _panelKey, cards: session.userPool, play: widget.play),
         ],
       ),
     );
