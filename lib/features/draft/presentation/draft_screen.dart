@@ -66,7 +66,7 @@ class DraftView extends StatefulWidget {
 class _DraftViewState extends State<DraftView> {
   late DraftSession _session = widget.newSession();
 
-  /// The card a right-click set apart; a click on it commits the pick.
+  /// The card a click set apart; a second click on it commits the pick.
   CardData? _preselected;
 
   void _pick(CardData card) => setState(() {
@@ -148,9 +148,9 @@ class _DraftViewState extends State<DraftView> {
                   ),
                   child: CardTile(
                     card: card,
-                    onTap: () => _pick(card),
-                    // A right-click sets the card apart; another on it picks.
-                    onMenu: (_) => chosen ? _pick(card) : setState(() => _preselected = card),
+                    // A click sets the card apart, a second one picks it; a
+                    // right-click opens its details, as anywhere.
+                    onTap: () => chosen ? _pick(card) : setState(() => _preselected = card),
                   ),
                 );
               },

@@ -210,7 +210,7 @@ void mtgPiles() {
         findsOneWidget);
   });
 
-  testWidgets('a right-click sets a card of the pack apart, a second click picks it', (tester) async {
+  testWidgets('a click sets a card of the pack apart, a second click picks it, a right-click shows it', (tester) async {
     tester.view.physicalSize = const Size(1000, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -228,18 +228,27 @@ void mtgPiles() {
     Finder pick(String id) => find.byKey(ValueKey('draftPick-$id'));
     BoxBorder? borderOf(String id) => (tester.widget<Container>(pick(id)).decoration! as BoxDecoration).border;
     expect(find.text('Your pool: 0'), findsNWidgets(2), reason: 'the app bar and the handle');
-    // Right-clicked: set apart, not yet picked.
-    await tester.tap(pick('X-2'), buttons: kSecondaryButton);
+    // Clicked: set apart, not yet picked.
+    await tester.tap(pick('X-2'));
     await tester.pumpAndSettle();
     expect(borderOf('X-2'), isNotNull);
     expect(borderOf('X-1'), isNull);
     expect(find.text('Your pool: 0'), findsNWidgets(2));
-    // Right-clicked elsewhere: the choice moves.
-    await tester.tap(pick('X-3'), buttons: kSecondaryButton);
+    // Clicked elsewhere: the choice moves.
+    await tester.tap(pick('X-3'));
     await tester.pumpAndSettle();
     expect(borderOf('X-2'), isNull);
     expect(borderOf('X-3'), isNotNull);
-    // A click on the chosen card picks it.
+    // A right-click opens the details, picks nothing.
+    await tester.tap(pick('X-1'), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.text('Your pool: 0'), findsNWidgets(2));
+    await tester.tapAt(const Offset(500, 20));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(borderOf('X-3'), isNotNull, reason: 'still set apart');
+    // A second click on the chosen card picks it.
     await tester.tap(pick('X-3'));
     await tester.pumpAndSettle();
     expect(find.text('Your pool: 1'), findsNWidgets(2), reason: 'the app bar and the handle');
