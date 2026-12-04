@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../card_render/generated_card.dart';
 import '../../../shared/widgets/card_tile.dart';
+import '../../../shared/widgets/size_sliders.dart';
 import '../../card_info/data/card_info_repository.dart';
 import '../../card_info/domain/card_filter.dart';
 import '../../card_info/domain/card_info.dart';
@@ -374,43 +375,21 @@ class _TierlistState extends ConsumerState<_Tierlist> {
                         onSelected: (on) => setState(() => _showSideboard = on),
                       ),
                     Text(l10n.cardsCount(group.length), style: theme.textTheme.labelMedium),
-                    SizedBox(
+                    CardSizeSlider(
+                      sliderKey: const Key('tierlistCardSize'),
                       width: 200,
-                      child: Row(
-                        children: [
-                          const Icon(Icons.photo_size_select_small, size: 18),
-                          Expanded(
-                            child: Slider(
-                              key: const Key('tierlistCardSize'),
-                              min: TierlistCardWidth.min,
-                              max: TierlistCardWidth.max,
-                              value: cardWidth,
-                              label: l10n.cardSize,
-                              onChanged: ref.read(tierlistCardWidthProvider.notifier).set,
-                            ),
-                          ),
-                          const Icon(Icons.photo_size_select_large, size: 18),
-                        ],
-                      ),
+                      min: TierlistCardWidth.min,
+                      max: TierlistCardWidth.max,
+                      value: cardWidth,
+                      onChanged: ref.read(tierlistCardWidthProvider.notifier).set,
                     ),
-                    SizedBox(
+                    CardSpacingSlider(
+                      sliderKey: const Key('tierlistSpacing'),
                       width: 200,
-                      child: Row(
-                        children: [
-                          const Icon(Icons.layers, size: 18),
-                          Expanded(
-                            child: Slider(
-                              key: const Key('tierlistSpacing'),
-                              min: TierlistSpacing.min,
-                              max: TierlistSpacing.max,
-                              value: spacing,
-                              label: l10n.cardSpacing,
-                              onChanged: ref.read(tierlistSpacingProvider.notifier).set,
-                            ),
-                          ),
-                          const Icon(Icons.space_bar, size: 18),
-                        ],
-                      ),
+                      min: TierlistSpacing.min,
+                      max: TierlistSpacing.max,
+                      value: spacing,
+                      onChanged: ref.read(tierlistSpacingProvider.notifier).set,
                     ),
                   ],
                 ),

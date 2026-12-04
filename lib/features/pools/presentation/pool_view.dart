@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/images/card_image_cache.dart';
 import '../../../shared/widgets/card_tile.dart';
+import '../../../shared/widgets/size_sliders.dart';
 import '../../card_info/domain/card_filter.dart';
 import '../../card_info/domain/card_info.dart';
 import '../../card_info/presentation/labels.dart';
@@ -113,51 +114,28 @@ class GallerySizeControls extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
     final columns = ref.watch(galleryColumnsProvider(settingKey));
     final cardWidth = ref.watch(galleryCardWidthProvider(settingKey));
     final spacing = ref.watch(gallerySpacingProvider(settingKey));
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SizedBox(
+        CardSizeSlider(
+          sliderKey: ValueKey('gallerySize-$settingKey'),
           width: 170,
-          child: Row(
-            children: [
-              const Icon(Icons.photo_size_select_small, size: 18),
-              Expanded(
-                child: Slider(
-                  key: ValueKey('gallerySize-$settingKey'),
-                  min: GalleryCardWidthSetting.min,
-                  max: GalleryCardWidthSetting.max,
-                  value: cardWidth,
-                  label: l10n.cardSize,
-                  // A fixed number per row sets the size itself.
-                  onChanged: columns == 0 ? ref.read(galleryCardWidthProvider(settingKey).notifier).set : null,
-                ),
-              ),
-              const Icon(Icons.photo_size_select_large, size: 18),
-            ],
-          ),
+          min: GalleryCardWidthSetting.min,
+          max: GalleryCardWidthSetting.max,
+          value: cardWidth,
+          // A fixed number per row sets the size itself.
+          onChanged: columns == 0 ? ref.read(galleryCardWidthProvider(settingKey).notifier).set : null,
         ),
-        SizedBox(
+        CardSpacingSlider(
+          sliderKey: ValueKey('gallerySpacing-$settingKey'),
           width: 170,
-          child: Row(
-            children: [
-              const Icon(Icons.layers, size: 18),
-              Expanded(
-                child: Slider(
-                  key: ValueKey('gallerySpacing-$settingKey'),
-                  min: GallerySpacingSetting.min,
-                  max: GallerySpacingSetting.max,
-                  value: spacing,
-                  label: l10n.cardSpacing,
-                  onChanged: ref.read(gallerySpacingProvider(settingKey).notifier).set,
-                ),
-              ),
-              const Icon(Icons.space_bar, size: 18),
-            ],
-          ),
+          min: GallerySpacingSetting.min,
+          max: GallerySpacingSetting.max,
+          value: spacing,
+          onChanged: ref.read(gallerySpacingProvider(settingKey).notifier).set,
         ),
       ],
     );

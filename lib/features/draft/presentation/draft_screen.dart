@@ -5,6 +5,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../card_text/data/card_text_repository.dart';
 import '../../../shared/widgets/card_tile.dart';
 import '../../../shared/widgets/exit_button.dart';
+import '../../../shared/widgets/size_sliders.dart';
 import '../../catalog/domain/models.dart';
 import '../../packs/domain/pack_source.dart';
 import '../../pools/domain/pool.dart';
@@ -117,37 +118,19 @@ class _DraftViewState extends ConsumerState<DraftView> {
                     value: auto,
                     onChanged: ref.read(draftAutoSizeProvider.notifier).set,
                   ),
-                  Row(
-                    children: [
-                      const Icon(Icons.photo_size_select_small, size: 18),
-                      Expanded(
-                        child: Slider(
-                          key: const Key('draftCardSize'),
-                          min: GalleryCardWidthSetting.min,
-                          max: GalleryCardWidthSetting.max,
-                          value: cardWidth,
-                          label: l10n.cardSize,
-                          onChanged: auto ? null : ref.read(galleryCardWidthProvider('draft').notifier).set,
-                        ),
-                      ),
-                      const Icon(Icons.photo_size_select_large, size: 18),
-                    ],
+                  CardSizeSlider(
+                    sliderKey: const Key('draftCardSize'),
+                    min: GalleryCardWidthSetting.min,
+                    max: GalleryCardWidthSetting.max,
+                    value: cardWidth,
+                    onChanged: auto ? null : ref.read(galleryCardWidthProvider('draft').notifier).set,
                   ),
-                  Row(
-                    children: [
-                      const Icon(Icons.layers, size: 18),
-                      Expanded(
-                        child: Slider(
-                          key: const Key('draftSpacing'),
-                          min: GallerySpacingSetting.min,
-                          max: GallerySpacingSetting.max,
-                          value: spacing,
-                          label: l10n.cardSpacing,
-                          onChanged: ref.read(gallerySpacingProvider('draft').notifier).set,
-                        ),
-                      ),
-                      const Icon(Icons.space_bar, size: 18),
-                    ],
+                  CardSpacingSlider(
+                    sliderKey: const Key('draftSpacing'),
+                    min: GallerySpacingSetting.min,
+                    max: GallerySpacingSetting.max,
+                    value: spacing,
+                    onChanged: ref.read(gallerySpacingProvider('draft').notifier).set,
                   ),
                 ],
               ),
