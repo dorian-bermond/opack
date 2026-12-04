@@ -266,9 +266,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fieldLoyalty => 'Loyalty';
 
   @override
-  String get fieldDefense => 'Defense';
-
-  @override
   String get termIs => 'is';
 
   @override

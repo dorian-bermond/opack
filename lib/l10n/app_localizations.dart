@@ -536,12 +536,6 @@ abstract class AppLocalizations {
   /// **'Loyalty'**
   String get fieldLoyalty;
 
-  /// No description provided for @fieldDefense.
-  ///
-  /// In en, this message translates to:
-  /// **'Defense'**
-  String get fieldDefense;
-
   /// No description provided for @termIs.
   ///
   /// In en, this message translates to:

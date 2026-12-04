@@ -9,10 +9,10 @@ import '../domain/card_query.dart';
 /// The numbers a card of [game] can be searched by, as the query names
 /// them; every game's when [game] is null.
 List<String> queryFields(Game? game) => switch (game) {
-      Game.mtg => const ['mv', 'power', 'toughness', 'loyalty', 'def'],
+      Game.mtg => const ['mv', 'power', 'toughness', 'loyalty'],
       Game.ygo => const ['atk', 'def', 'level', 'link'],
       Game.opc => const ['cost', 'power', 'counter', 'life'],
-      null => const ['mv', 'power', 'toughness', 'loyalty', 'def', 'atk', 'level', 'link', 'cost', 'counter', 'life'],
+      null => const ['mv', 'power', 'toughness', 'loyalty', 'atk', 'def', 'level', 'link', 'cost', 'counter', 'life'],
     };
 
 /// What a card of [game] can be searched for being, as the query names
@@ -29,7 +29,7 @@ String queryFieldLabel(AppLocalizations l10n, String field, {Game? game}) => swi
       'power' => l10n.sortPower,
       'toughness' => l10n.sortToughness,
       'loyalty' => l10n.fieldLoyalty,
-      'def' => game == Game.ygo ? l10n.facetDef : l10n.fieldDefense,
+      'def' => l10n.facetDef,
       'atk' => l10n.facetAtk,
       'level' => l10n.facetLevel,
       'link' => l10n.facetLinkRating,

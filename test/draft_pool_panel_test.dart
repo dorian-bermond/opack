@@ -108,7 +108,7 @@ void main() {
     expect(match('kw:first-strike', gruul), isTrue, reason: 'a dash for the space');
     expect(match('kw:flying', gruul), isFalse);
     expect(match('kw:trample c:r r:rare', gruul), isTrue, reason: 'all together');
-    expect(match('def>=5', gruul), isFalse, reason: 'no defense, not a battle');
+    expect(match('def>=5', gruul), isFalse, reason: 'DEF is no Magic number');
   });
 
   testWidgets('the pool panel folds and unfolds, sorts cards into piles, lights the search', (tester) async {

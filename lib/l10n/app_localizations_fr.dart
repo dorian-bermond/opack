@@ -271,9 +271,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get fieldLoyalty => 'Loyauté';
 
   @override
-  String get fieldDefense => 'Défense';
-
-  @override
   String get termIs => 'est';
 
   @override

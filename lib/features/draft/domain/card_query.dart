@@ -5,7 +5,7 @@ import '../../catalog/domain/models.dart';
 /// A search over cards as a drafter types it, Scryfall's way: words
 /// looked for in the name and the text, comparisons on a number of the
 /// card (`mv>4`, `power=5`, `atk>=2000`, `level<=4`, `cost<3`,
-/// `toughness!=2`, `loyalty>3`, `def>=5`), and terms on what the card is
+/// `toughness!=2`, `loyalty>3`), and terms on what the card is
 /// (`c:rg` holding red and green, `c=r` red alone, `c<=rg` within red
 /// and green, `c:c` colorless, `c:m` multicolored, `t:creature`,
 /// `r:rare`, `kw:flying`), any of them denied with a leading `-`. A card
@@ -87,13 +87,11 @@ class CardQuery {
   /// A number of [info] by [field] (`manaValue`, `power`, `atk`…), `null`
   /// when the card has none.
   static num? numberOf(CardInfo? info, String field) => switch (info) {
-        MtgCardInfo(:final manaValue, :final powerValue, :final toughnessValue, :final loyalty, :final defense) =>
-          switch (field) {
+        MtgCardInfo(:final manaValue, :final powerValue, :final toughnessValue, :final loyalty) => switch (field) {
             'manaValue' => manaValue,
             'power' => powerValue,
             'toughness' => toughnessValue,
             'loyalty' => int.tryParse(loyalty ?? ''),
-            'def' => int.tryParse(defense ?? ''),
             _ => null,
           },
         YgoCardInfo(:final atk, :final def, :final level, :final linkRating) => switch (field) {
