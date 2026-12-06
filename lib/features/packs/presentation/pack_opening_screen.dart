@@ -1,8 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/app_localizations.dart';
-import '../../../shared/widgets/booster_cover.dart';
 import '../../../shared/widgets/card_tile.dart';
 import '../../catalog/domain/models.dart';
 import '../../pools/domain/play_pool.dart';
@@ -11,7 +10,7 @@ import '../../pools/presentation/pool_loader.dart';
 import '../domain/pack_source.dart';
 import 'opening_mode.dart';
 import 'pack_stack.dart';
-import 'sealed_pack.dart';
+import 'booster_to_open.dart';
 
 /// Opens loose packs dealt from a pool, one at a time.
 class PackOpeningScreen extends StatelessWidget {
@@ -45,9 +44,6 @@ class _PackOpeningState extends ConsumerState<_PackOpening> {
 
   BoosterPlay get _play => widget.pool.boosterPlay(_kind)!;
   PackSource get _source => _sources[_kind] ??= _play.newSource();
-
-  /// Relays a slash started anywhere on the screen to the pack.
-  final _slash = SlashController();
 
   List<CardData>? _pack;
   final _opened = <String, int>{};
@@ -85,79 +81,42 @@ class _PackOpeningState extends ConsumerState<_PackOpening> {
     final pool = widget.pool;
     final pack = _pack;
     final swipe = ref.watch(openingModeProvider) == OpeningMode.swipe;
-    final booster = switch (pool.pool.layout) {
-      BoosterLayout(:final booster) => booster,
-      RandomLayout() => null,
-    };
-    // The pack takes the shape of its picture, so the cards inside match it.
-    final cover = coverPicture(ref, context,
-        set: pool.layoutSet, booster: booster, custom: pool.pool.cover, printed: pool.pool.coverPrinted);
-    final aspect = packAspectOf(ref, cover);
-
     return Scaffold(
       appBar: AppBar(title: Text(pool.name)),
       body: pack == null
-          ? LayoutBuilder(builder: (context, constraints) {
-              // The pack takes the height left by the texts around it.
-              final packHeight = (constraints.maxHeight - 190).clamp(200.0, 720.0);
-              final packWidth = (packHeight * aspect).clamp(120.0, constraints.maxWidth - 32);
-              // A slash may start anywhere: the whole screen relays it.
-              return GestureDetector(
-              key: const Key('slashArea'),
-              behavior: HitTestBehavior.opaque,
-              onPanStart: (d) => _slash.start(d.globalPosition),
-              onPanUpdate: (d) => _slash.move(d.globalPosition),
-              onPanEnd: (_) => _slash.end(),
-              child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (pool.pool.boosters.length > 1)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: DropdownButton<String>(
-                        value: _kind,
-                        onChanged: (kind) => setState(() => _kind = kind!),
-                        items: [
-                          for (final kind in pool.pool.boosters)
-                            DropdownMenuItem(value: kind.name, child: Text(kind.name)),
-                        ],
-                      ),
-                    ),
-                  SealedPack(
-                    key: ValueKey('sealed-${_opened[_kind] ?? 0}'),
-                    width: packWidth,
-                    height: packWidth / aspect,
-                    cardAspect: gameCardAspect(pool.pool.game),
-                    enabled: !_exhausted,
-                    onOpen: _open,
-                    controller: _slash,
-                    onTear: _deal,
-                    child: BoosterCover(
-                      set: pool.layoutSet,
-                      label: pool.name,
-                      booster: booster,
-                      custom: pool.pool.cover,
-                      printed: pool.pool.coverPrinted,
-                      width: packWidth,
-                      height: packWidth / aspect,
+          ? BoosterToOpen(
+              play: pool,
+              label: pool.name,
+              game: pool.pool.game,
+              packKey: ValueKey('sealed-${_opened[_kind] ?? 0}'),
+              enabled: !_exhausted,
+              onOpen: _open,
+              onTear: _deal,
+              above: [
+                if (pool.pool.boosters.length > 1)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: DropdownButton<String>(
+                      value: _kind,
+                      onChanged: (kind) => setState(() => _kind = kind!),
+                      items: [
+                        for (final kind in pool.pool.boosters)
+                          DropdownMenuItem(value: kind.name, child: Text(kind.name)),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  Text(l10n.tapToOpen),
-                  if (_play.packCount case final packs?) ...[
-                    const SizedBox(height: 4),
-                    Text(l10n.packsLeft(packs - (_opened[_kind] ?? 0)), style: theme.textTheme.labelMedium),
-                  ],
-                  if (pool.layoutSet?.attribution case final attribution?) ...[
-                    const SizedBox(height: 24),
-                    Text(attribution, style: theme.textTheme.bodySmall),
-                  ],
+              ],
+              below: [
+                if (_play.packCount case final packs?) ...[
+                  const SizedBox(height: 4),
+                  Text(l10n.packsLeft(packs - (_opened[_kind] ?? 0)), style: theme.textTheme.labelMedium),
                 ],
-              ),
-              ),
-            );
-            })
+                if (pool.layoutSet?.attribution case final attribution?) ...[
+                  const SizedBox(height: 24),
+                  Text(attribution, style: theme.textTheme.bodySmall),
+                ],
+              ],
+            )
           : AnimatedSwitcher(
               // The cards settle in from the rising pack.
               duration: const Duration(milliseconds: 350),

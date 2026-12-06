@@ -16,9 +16,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chooseGame => 'Choose a game';
 
   @override
-  String get chooseSet => 'Choose a set';
-
-  @override
   String get gameMtg => 'Magic: The Gathering';
 
   @override
@@ -161,6 +158,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get openAnother => 'Open another';
 
   @override
+  String get openBoostersSetting => 'Open each booster by hand';
+
+  @override
+  String get openBoostersHint =>
+      'In sealed and draft, each booster is torn open one by one, as a loose pack, before its cards show.';
+
+  @override
+  String boosterOf(int n, int total) {
+    return 'Booster $n of $total';
+  }
+
+  @override
+  String get nextBooster => 'Next booster';
+
+  @override
+  String get seePool => 'See the pool';
+
+  @override
+  String get skipOpening => 'Open them all';
+
+  @override
   String get openingModeSetting => 'Pack opening';
 
   @override
@@ -189,18 +207,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dealAgain => 'Deal again';
-
-  @override
-  String get sealedOrder => 'Reveal order';
-
-  @override
-  String get sealedByBooster => 'Booster after booster';
-
-  @override
-  String get sealedBySlot => 'Slot after slot';
-
-  @override
-  String get sealedByQuality => 'Best cards first';
 
   @override
   String get revealPlay => 'Turn the cards on their own';
@@ -362,9 +368,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get boosterCollector => 'Collector Booster';
 
   @override
-  String get tabSets => 'Sets';
-
-  @override
   String get tabCubes => 'Cubes';
 
   @override
@@ -430,9 +433,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editPool => 'Edit';
 
   @override
-  String get tabPools => 'Pools';
-
-  @override
   String get createPool => 'Create a pool';
 
   @override
@@ -490,9 +490,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get poolSources => 'Cards from';
 
   @override
-  String get packLayout => 'Pack layout';
-
-  @override
   String get poolCopies => 'Copies';
 
   @override
@@ -503,11 +500,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get randomPacks => 'Random packs';
-
-  @override
-  String cardsPerPack(int count) {
-    return '$count cards per pack';
-  }
 
   @override
   String cardsUnplaced(int count) {
@@ -702,6 +694,114 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get poolStats => 'Statistics';
+
+  @override
+  String get statsAsfans => 'Asfans';
+
+  @override
+  String get statsAsfansHint =>
+      'The expected number of cards a player opens, by group: in one booster, or over all the boosters of a format. Running out of copies is not counted.';
+
+  @override
+  String get asfanFor => 'For';
+
+  @override
+  String asfanBooster(String name) {
+    return 'One booster · $name';
+  }
+
+  @override
+  String get asfanColumn => 'Asfan';
+
+  @override
+  String get statsShare => 'Share';
+
+  @override
+  String get asfanNone => 'This pool has no booster to open yet.';
+
+  @override
+  String get statsKeyNumbers => 'Key numbers';
+
+  @override
+  String get statsCards => 'Cards';
+
+  @override
+  String get statsWithDetails => 'With details';
+
+  @override
+  String statsAverageOf(String name) {
+    return 'Avg. $name';
+  }
+
+  @override
+  String statsMedianOf(String name) {
+    return 'Median $name';
+  }
+
+  @override
+  String get statsSummary => 'Summary stats';
+
+  @override
+  String get statsOverview => 'Overview';
+
+  @override
+  String get statsAverages => 'Averages';
+
+  @override
+  String get statsTable => 'Table';
+
+  @override
+  String get statsAveragesHint =>
+      'The averages of a characteristic over the cards that have it, by group.';
+
+  @override
+  String get statsTableHint =>
+      'Card counts and shares along two groupings. Click a cell to list its cards.';
+
+  @override
+  String get statsCharacteristic => 'Characteristic';
+
+  @override
+  String get statsRows => 'Rows';
+
+  @override
+  String get statsColumns => 'Columns';
+
+  @override
+  String get statsPercentOf => 'Show percent of';
+
+  @override
+  String get percentTotal => 'Total';
+
+  @override
+  String get percentRow => 'Row';
+
+  @override
+  String get percentColumn => 'Column';
+
+  @override
+  String get percentNone => 'None';
+
+  @override
+  String get statMean => 'Mean';
+
+  @override
+  String get statMedian => 'Median';
+
+  @override
+  String get statDeviation => 'Std. deviation';
+
+  @override
+  String get statCount => 'Count';
+
+  @override
+  String get statSum => 'Sum';
+
+  @override
+  String get statsAllCards => 'All cards';
+
+  @override
+  String get statsScore => 'Rating';
 
   @override
   String cardsShown(int shown, int total) {
@@ -1027,9 +1127,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Change any field for this pool; the original stays and comes back on demand.';
 
   @override
-  String get customField => 'Custom';
-
-  @override
   String revertField(String value) {
     return 'Back to the original: $value';
   }
@@ -1209,9 +1306,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get allQualities => 'Every quality';
 
   @override
-  String get noQualityGroup => 'Without quality value';
-
-  @override
   String get valueCopies => 'Copies of each card holding this value';
 
   @override
@@ -1389,9 +1483,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Press and hold the middle of a card, move to a value, release. The middle takes the value away.';
 
   @override
-  String get wheelNone => 'None';
-
-  @override
   String get tierlistGroup => 'Cards';
 
   @override
@@ -1413,17 +1504,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get tierlistFeedHint =>
       'Drag a card to a tier to give it that value; drop it here to take the value away. Ctrl+Z undoes.';
-
-  @override
-  String get tagQuality => 'Quality (optional)';
-
-  @override
-  String get tagQualityHint =>
-      'Tags of one quality are exclusive: a card holds only one, like a rarity.';
-
-  @override
-  String get qualityHint =>
-      'Tags of one quality are exclusive: giving a card one takes the others away.';
 
   @override
   String get plainTags => 'Other tags';
@@ -1518,13 +1598,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get slotLocked => 'Set slot';
-
-  @override
   String get addSlot => 'Add a slot';
-
-  @override
-  String get slotPullsFrom => 'Pull from';
 
   @override
   String get slotCount => 'Cards per pack';
@@ -1557,13 +1631,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cardTags => 'Tags of this card';
 
   @override
-  String get noTags =>
-      'No tag yet. Tags group cards for your own booster slots.';
-
-  @override
-  String get userSlots => 'Your slots';
-
-  @override
   String get noUserSlots =>
       'No slot of yours yet. A slot pulls cards from one or more tags, each with its chance.';
 
@@ -1578,9 +1645,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get addOption => 'Add an option';
-
-  @override
-  String get editComposition => 'Edit composition';
 
   @override
   String get groupBy => 'Group by';
@@ -1612,12 +1676,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noSecondary => '—';
 
   @override
-  String get setTags => 'Layout tags';
-
-  @override
-  String get resetTag => 'Reset to the layout';
-
-  @override
   String get noTagGroup => 'Without tag';
 
   @override
@@ -1643,9 +1701,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get formats => 'Formats';
-
-  @override
-  String get editFormats => 'Formats';
 
   @override
   String get newFormat => 'New format';
@@ -1678,9 +1733,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get burnPerPass => 'Burn per pass';
-
-  @override
-  String get boosterKind => 'Booster';
 
   @override
   String get boosterKinds => 'Boosters';
@@ -1803,9 +1855,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String artworkLoadFailed(String error) {
     return 'Could not load the artworks: $error';
   }
-
-  @override
-  String get selectionCopies => 'Set the copies…';
 
   @override
   String get selectionTags => 'Edit the tags…';
@@ -1934,4 +1983,72 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fieldSpellKind => 'Kind';
+
+  @override
+  String get aboutSection => 'About';
+
+  @override
+  String get creditsTitle => 'Licences and credits';
+
+  @override
+  String get creditsHint =>
+      'Where the card data, pictures, frames and fonts come from, and the licences of what the app is built with.';
+
+  @override
+  String get creditsLegalese =>
+      'An unofficial fan-made tool, not affiliated with or endorsed by the games\' publishers. The games, their card frames, symbols and artworks belong to their owners.';
+
+  @override
+  String get roomBrowserLink => 'Without the app';
+
+  @override
+  String get roomBrowserHint =>
+      'A player on the same network can open this link in a browser instead: a light page to join, open the packs or draft, with nothing to install.';
+
+  @override
+  String get roomInternet => 'Players elsewhere';
+
+  @override
+  String get roomInternetHint =>
+      'Opens the room to players who are not on your network: they get a web link and play from a browser, or type it as the address in the app.';
+
+  @override
+  String get roomInternetOpen => 'Open to the internet';
+
+  @override
+  String get roomInternetClose => 'Close the internet link';
+
+  @override
+  String get roomInternetOpening => 'Opening…';
+
+  @override
+  String get roomInternetConfirm =>
+      'The room will be reachable from anywhere through localhost.run, a third-party tunnelling service: everything the players and you exchange goes through it, and anyone who has the link and the room\'s code can join. The link works until you close it or leave the room, and is new each time.';
+
+  @override
+  String roomInternetFailed(String error) {
+    return 'The room could not be opened to the internet: $error';
+  }
+
+  @override
+  String get roomInternetDropped =>
+      'The internet link was dropped. Open it again for a new link.';
+
+  @override
+  String get ready => 'Ready';
+
+  @override
+  String get notReady => 'Not ready';
+
+  @override
+  String get readyAsk => 'I am ready';
+
+  @override
+  String readyCount(int ready, int total) {
+    return '$ready of $total ready';
+  }
+
+  @override
+  String get roomWaitingReady =>
+      'The game can start once every player is ready.';
 }

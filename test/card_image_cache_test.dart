@@ -177,6 +177,36 @@ void main() {
     expect(seen, ['images', 'imageinfo', '/HOB_Play_Booster_1.png'], reason: 'small files are fetched as is');
   });
 
+  test("a picture's own web address is told, a listing looked up once for it", () async {
+    final seen = <String>[];
+    final cache = CardImageCache(Future.value(dir), client: MockClient((request) async {
+      seen.add('${request.url}');
+      if (request.url.path == '/api.php') {
+        return http.Response('{"query":{"allimages":[{"name":"x","url":"https://files.example.com/scan.png"}]}}', 200);
+      }
+      if (request.url.path == '/none.php') return http.Response('{"query":{"allimages":[]}}', 200);
+      return http.Response.bytes([1], 200);
+    }));
+    // A picture's address is itself: nothing is asked.
+    final plain = ImageSource('ygo-1', Uri.https('images.example.com', '/cards/1.jpg'));
+    expect('${await cache.linkOf(plain)}', 'https://images.example.com/cards/1.jpg');
+    expect(seen, isEmpty);
+    // A listing is asked, once, for the picture it points to.
+    String? first(Map<String, dynamic> listing) => switch (listing) {
+          {'query': {'allimages': [{'url': final String url}, ...]}} => url,
+          _ => null,
+        };
+    final listed = ImageSource('scan-1', Uri.https('wiki.example.com', '/api.php'), pick: first, fallback: plain);
+    expect('${await cache.linkOf(listed)}', 'https://files.example.com/scan.png');
+    expect('${await cache.linkOf(listed)}', 'https://files.example.com/scan.png');
+    expect(seen, ['https://wiki.example.com/api.php'], reason: 'looked up once, the picture itself not downloaded');
+    // A listing naming no picture has no address; neither has one the app holds itself.
+    expect(await cache.linkOf(ImageSource('scan-2', Uri.https('wiki.example.com', '/none.php'), pick: first)), isNull);
+    expect(await cache.linkOf(ImageSource('render-1', Uri(scheme: 'render', host: 'local', path: '/render-1'))), isNull);
+    // The fallback's is its own.
+    expect('${await cache.linkOf(listed.fallback!)}', 'https://images.example.com/cards/1.jpg');
+  });
+
   test('downloads once, then serves the file from disk', () async {
     var hits = 0;
     final cache = CardImageCache(Future.value(dir), client: MockClient((request) async {
@@ -291,4 +321,3 @@ void main() {
     expect(peak, 2);
   });
 }
-void main2() {}

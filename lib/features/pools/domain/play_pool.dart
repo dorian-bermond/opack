@@ -14,7 +14,10 @@ typedef PoolEntry = ({CardData card, int listed});
 
 /// One kind of booster of a pool, ready to deal.
 class BoosterPlay {
-  const BoosterPlay({required this.packSize, required this.newSource, this.packCount});
+  const BoosterPlay({required this.packSize, required this.newSource, this.packCount, this.formula});
+
+  /// What a pack is made of, for its statistics; none for an empty pool.
+  final BoosterFormula? formula;
 
   final int packSize;
 
@@ -115,6 +118,7 @@ class PlayPool {
         final formula = layoutSet.booster(booster);
         boosters[kind.name] = BoosterPlay(
           packSize: PoolDealer.mainVariant(formula).size,
+          formula: formula,
           newSource: () => upgraded(PackGenerator(formula)),
         );
         continue;
@@ -125,6 +129,7 @@ class PlayPool {
       final sample = PoolDealer(formula, copiesOf: copiesOf);
       boosters[kind.name] = BoosterPlay(
         packSize: sample.packSize,
+        formula: formula,
         packCount: shortSlot || kind.slots.isEmpty ? 0 : sample.packCount,
         newSource: () => upgraded(PoolDealer(formula, copiesOf: copiesOf)),
       );

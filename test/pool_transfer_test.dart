@@ -49,4 +49,16 @@ void main() {
     expect(poolCardList(play, 'fr').split('\n'), ['3 Alpha', '1 beta', '$byDefault Zèbre', ''],
         reason: 'English where no French name');
   });
+
+  test('a cover, the best versions and an export leave the sideboard as it is', () {
+    var pool = Pool.empty(Game.ygo, name: 'p').withSource(const CardsSource([card]), cards: [card]);
+    pool = pool.copyWith(sideboard: {'X-1'});
+    expect(pool.withCover('C:/covers/x.png', printed: true).sideboard, {'X-1'});
+    expect(pool.withCover('C:/covers/x.png', printed: true).coverPrinted, isTrue);
+    expect(pool.withCover(null, printed: true).coverPrinted, isFalse, reason: 'nothing to print');
+    expect(pool.withBestVersions(true).sideboard, {'X-1'});
+    expect(pool.withBestVersions(true).bestVersions, isTrue);
+    expect(pool.withCover('C:/covers/x.png').copyWith(name: 'q').cover, 'C:/covers/x.png');
+    expect(decodePool(encodePool(pool)).sideboard, {'X-1'}, reason: 'the file carries it');
+  });
 }

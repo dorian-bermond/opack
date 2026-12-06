@@ -6,8 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
-import '../../features/card_text/data/card_text_repository.dart';
 import '../../features/catalog/domain/models.dart';
+import '../../core/settings/saved_setting.dart';
+import '../../core/net/timeout_client.dart';
 
 /// A picture to fetch under [key]: [url] first, then [fallback] if that fails.
 /// When [url] answers a JSON listing rather than a picture, [pick] names the
@@ -347,7 +348,7 @@ Uri? wikiScanLookup(CardData card, String language) {
 /// does not retry on every rebuild.
 class CardImageCache {
   CardImageCache(this._directory, {http.Client? client, int parallel = 4})
-      : _client = client ?? http.Client(),
+      : _client = client ?? TimeoutClient(),
         _slots = parallel;
 
   final Future<Directory> _directory;
@@ -401,7 +402,7 @@ class CardImageCache {
     final fallbackFile = fallback == null
         ? null
         : await fetch(fallback.key, fallback.url,
-            fallback: fallback.fallback, pick: fallback.pick, extension: extension);
+            fallback: fallback.fallback, pick: fallback.pick, extension: fallback.extension);
     if (fallbackFile == null) {
       _failed.add(key);
       return null;
@@ -416,44 +417,78 @@ class CardImageCache {
   /// errors are retried once; `null` when the network failed altogether.
   Future<http.Response?> _download(Uri url, String? Function(Map<String, dynamic>)? pick) async {
     try {
-      final lookup = pick ??
-          (url.queryParameters['list'] == 'allimages'
-              ? _wikiScan
-              : url.path.endsWith('/cardinfo.php')
-                  ? _ygoprodeckPicture
-                  : null);
+      final lookup = _lookupFor(url, pick);
       if (lookup == null) return await _getWithRetry(url);
-      final listing = await _getWithRetry(url);
-      if (listing.statusCode != 200) return listing;
-      // A JSON listing, or a web page handed over as `{'html': page}`.
-      Map<String, dynamic> parsed;
-      try {
-        parsed = jsonDecode(utf8.decode(listing.bodyBytes, allowMalformed: true)) as Map<String, dynamic>;
-      } on FormatException {
-        parsed = {'html': utf8.decode(listing.bodyBytes, allowMalformed: true)};
+      final (pictures, failure) = await _pointedTo(url, lookup);
+      if (failure != null) return failure;
+      late http.Response response;
+      for (final picture in pictures) {
+        response = await _getWithRetry(Uri.parse(picture));
+        if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) return response;
       }
-      var picture = lookup(parsed);
-      if (picture == null) return http.Response('', 404);
-      if (Uri.parse(picture).queryParameters['prop'] == 'imageinfo') {
-        // A second hop: the picked file's thumbnail (see [wikiThumbnail]),
-        // or the file itself when the wiki cannot make one.
-        final info = await _getWithRetry(Uri.parse(picture));
-        if (info.statusCode != 200) return info;
-        final candidates = _imageInfoUrls(jsonDecode(info.body) as Map<String, dynamic>, Uri.parse(picture));
-        if (candidates.isEmpty) return http.Response('', 404);
-        http.Response? response;
-        for (final candidate in candidates) {
-          response = await _getWithRetry(Uri.parse(candidate));
-          if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) return response;
-        }
-        return response!;
-      }
-      final response = await _getWithRetry(Uri.parse(picture));
-      return response.bodyBytes.isEmpty ? http.Response('', 502) : response;
+      return response.statusCode == 200 ? http.Response('', 502) : response;
     } on Exception {
       return null;
     }
   }
+
+  /// How the answer at [url] names its picture when it is a listing rather
+  /// than the picture: [pick], else the way of a wiki `allimages` listing
+  /// or of a YGOPRODeck `cardinfo` query; `null` when [url] is the picture.
+  static String? Function(Map<String, dynamic>)? _lookupFor(Uri url, String? Function(Map<String, dynamic>)? pick) =>
+      pick ??
+      (url.queryParameters['list'] == 'allimages'
+          ? _wikiScan
+          : url.path.endsWith('/cardinfo.php')
+              ? _ygoprodeckPicture
+              : null);
+
+  /// The addresses of the pictures the listing at [url] points to, the
+  /// best first; with none, the answer that says why (a 404 when the
+  /// listing names no picture).
+  Future<(List<String> pictures, http.Response? failure)> _pointedTo(
+      Uri url, String? Function(Map<String, dynamic>) lookup) async {
+    final listing = await _getWithRetry(url);
+    if (listing.statusCode != 200) return (const <String>[], listing);
+    // A JSON listing, or a web page handed over as `{'html': page}`.
+    Map<String, dynamic> parsed;
+    try {
+      parsed = jsonDecode(utf8.decode(listing.bodyBytes, allowMalformed: true)) as Map<String, dynamic>;
+    } on FormatException {
+      parsed = {'html': utf8.decode(listing.bodyBytes, allowMalformed: true)};
+    }
+    final picture = lookup(parsed);
+    if (picture == null) return (const <String>[], http.Response('', 404));
+    if (Uri.parse(picture).queryParameters['prop'] != 'imageinfo') return ([picture], null);
+    // A second hop: the picked file's thumbnail (see [wikiThumbnail]),
+    // or the file itself when the wiki cannot make one.
+    final info = await _getWithRetry(Uri.parse(picture));
+    if (info.statusCode != 200) return (const <String>[], info);
+    final candidates = _imageInfoUrls(jsonDecode(info.body) as Map<String, dynamic>, Uri.parse(picture));
+    return candidates.isEmpty ? (const <String>[], http.Response('', 404)) : (candidates, null);
+  }
+
+  final _links = <String, Future<Uri?>>{};
+
+  /// The web address of [source]'s own picture (not its fallback's), for
+  /// someone else to download it from where it lives: the source's address
+  /// when it is the picture, else the one its listing points to, looked up
+  /// once. `null` when the picture is not on the web (one the app drew or
+  /// the user gave) or the listing names none.
+  Future<Uri?> linkOf(ImageSource source) => _links.putIfAbsent(source.key, () async {
+        final url = source.url;
+        if (!url.isScheme('http') && !url.isScheme('https')) return null;
+        final lookup = _lookupFor(url, source.pick);
+        if (lookup == null) return url;
+        try {
+          final (pictures, _) = await _withSlot(() => _pointedTo(url, lookup));
+          return pictures.isEmpty ? null : Uri.parse(pictures.first);
+        } on Exception {
+          // Asked again next time: the network may be back.
+          unawaited(Future(() => _links.remove(source.key)));
+          return null;
+        }
+      });
 
   Future<http.Response> _getWithRetry(Uri url) async {
     final first = await _get(url);
@@ -556,19 +591,7 @@ final cardImageCacheProvider = Provider<CardImageCache?>(
 );
 
 /// Whether pictures may be downloaded; saved across launches, on by default.
-final cardImagesEnabledProvider = NotifierProvider<CardImagesSetting, bool>(CardImagesSetting.new);
-
-class CardImagesSetting extends Notifier<bool> {
-  static const _key = 'cardImages';
-
-  @override
-  bool build() => ref.read(sharedPreferencesProvider).getBool(_key) ?? true;
-
-  void set(bool enabled) {
-    ref.read(sharedPreferencesProvider).setBool(_key, enabled);
-    state = enabled;
-  }
-}
+final cardImagesEnabledProvider = NotifierProvider<SavedBool, bool>(() => SavedBool('cardImages'));
 
 /// Whether the hover preview is held back for the moment, whatever the
 /// setting: while a selection rectangle is drawn, the cards under the

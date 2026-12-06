@@ -93,7 +93,7 @@ String tagLabel(AppLocalizations l10n, String tag) {
   if (tag.indexOf(':') case final i when i > 0) {
     return '${qualityLabel(l10n, tag.substring(0, i))}: ${tagLabel(l10n, tag.substring(i + 1))}';
   }
-  if (tag == 'pool' || Rarity.values.any((r) => r.name == tag)) return valueLabel(l10n, tag);
+  if (tag == allCardsTag || Rarity.values.any((r) => r.name == tag)) return valueLabel(l10n, tag);
   if (!RegExp(r'^[a-z]+[A-Z]').hasMatch(tag)) return tag;
   final words = tag.replaceAllMapped(RegExp(r'([a-z0-9])([A-Z])'), (m) => '${m[1]} ${m[2]!.toLowerCase()}');
   return words[0].toUpperCase() + words.substring(1);
@@ -152,9 +152,10 @@ String valueLabel(AppLocalizations l10n, String value, {Game? game}) {
   if (value.startsWith('$printedRarityQuality:')) {
     return valueLabel(l10n, value.substring(printedRarityQuality.length + 1), game: game);
   }
-  if (value == 'pool') return l10n.allCards;
-  if (value.contains(':')) {
-    final [kind, property] = value.split(':');
+  if (value == allCardsTag) return l10n.allCards;
+  if (value.indexOf(':') case final colon when colon >= 0) {
+    // At the first colon: a value may hold one of its own.
+    final (kind, property) = (value.substring(0, colon), value.substring(colon + 1));
     return '${valueLabel(l10n, kind, game: game)} · ${game == Game.ygo ? ygoWord(l10n.localeName, property) : property}';
   }
   return switch (value) {

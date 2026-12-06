@@ -1,5 +1,5 @@
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -73,7 +73,7 @@ class _AppShortcutsState extends State<AppShortcuts> {
     if (event is! KeyDownEvent) return false;
     final keys = HardwareKeyboard.instance;
     if (event.logicalKey == LogicalKeyboardKey.comma && (keys.isControlPressed || keys.isMetaPressed)) {
-      if (router.state.uri.path != '/settings') router.push('/settings');
+      if (router.state.uri.path != settingsPath) router.push(settingsPath);
       return true;
     }
     final back = event.logicalKey == LogicalKeyboardKey.browserBack ||

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/card_tile.dart';
@@ -242,4 +242,45 @@ class CopiesDropdown extends StatelessWidget {
       ],
     );
   }
+}
+
+/// A whole number between [min] and [max], taken down or up one at a time.
+class IntStepper extends StatelessWidget {
+  const IntStepper({super.key, required this.value, required this.min, required this.max, required this.onChanged});
+
+  final int value;
+  final int min;
+  final int max;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(icon: const Icon(Icons.remove), onPressed: value > min ? () => onChanged(value - 1) : null),
+          Text('$value', style: Theme.of(context).textTheme.titleMedium),
+          IconButton(icon: const Icon(Icons.add), onPressed: value < max ? () => onChanged(value + 1) : null),
+        ],
+      );
+}
+
+/// A titled block of a pool page.
+class PoolSection extends StatelessWidget {
+  const PoolSection({super.key, required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: Theme.of(context).textTheme.labelLarge),
+            const SizedBox(height: 6),
+            child,
+          ],
+        ),
+      );
 }

@@ -4,7 +4,8 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
-import 'app_update.dart';
+import 'app_update.dart';
+import '../net/timeout_client.dart';
 
 /// Why an update could not be installed in place.
 class UpdateInstallException implements Exception {
@@ -72,7 +73,7 @@ class UpdateInstaller {
     String? executable,
     Directory? temporaryDirectory,
     Future<void> Function()? quit,
-  })  : _client = client ?? http.Client(),
+  })  : _client = client ?? TimeoutClient(),
         installDirectory = installDirectory ?? File(Platform.resolvedExecutable).parent,
         executable = executable ?? Platform.resolvedExecutable.split(RegExp(r'[\\/]')).last,
         _temporary = temporaryDirectory ?? Directory.systemTemp,

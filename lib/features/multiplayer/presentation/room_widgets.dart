@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../domain/protocol.dart';
@@ -29,6 +29,16 @@ class PlayersList extends StatelessWidget {
                 : p.connected
                     ? null
                     : Text(l10n.disconnected, style: TextStyle(color: theme.colorScheme.error)),
+            // Who said they are ready for the host to start.
+            trailing: p.bot
+                ? null
+                : p.ready
+                    ? Icon(Icons.check_circle,
+                        key: ValueKey('ready-${p.seat}'), color: theme.colorScheme.primary, semanticLabel: l10n.ready)
+                    : Icon(Icons.hourglass_empty,
+                        key: ValueKey('notReady-${p.seat}'),
+                        color: theme.colorScheme.outline,
+                        semanticLabel: l10n.notReady),
           ),
       ],
     );

@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -15,6 +15,7 @@ import '../data/pool_repository.dart';
 import '../domain/play_pool.dart';
 import '../domain/pool.dart';
 import 'pool_actions.dart';
+import 'pool_widgets.dart';
 import 'pool_loader.dart';
 
 /// The booster composition of a pool: its slots with their weighted
@@ -68,29 +69,8 @@ class _BoosterSettingsState extends ConsumerState<BoosterSettings> {
   BoosterDef get _booster =>
       play.pool.booster(_selected ?? '') ?? BoosterDef(BoosterDef.defaultName, const []);
 
-  Future<String?> _askName(String title) async {
-    final l10n = AppLocalizations.of(context);
-    final controller = TextEditingController();
-    final name = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(labelText: l10n.boosterName),
-          onSubmitted: (value) => Navigator.pop(context, value),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.cancel)),
-          FilledButton(onPressed: () => Navigator.pop(context, controller.text), child: Text(l10n.apply)),
-        ],
-      ),
-    );
-    WidgetsBinding.instance.addPostFrameCallback((_) => controller.dispose());
-    final trimmed = name?.trim() ?? '';
-    return trimmed.isEmpty ? null : trimmed;
-  }
+  Future<String?> _askName(String title) =>
+      askName(context, title, label: AppLocalizations.of(context).boosterName);
 
   Future<void> _prefill(BuildContext context, WidgetRef ref, PackLayout layout) async {
     final l10n = AppLocalizations.of(context);
@@ -357,14 +337,8 @@ class _SlotDialogState extends State<_SlotDialog> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final total = _options.fold(0, (sum, o) => sum + o.weight);
-    Widget stepper(int value, int min, int max, ValueChanged<int> onChanged) => Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(icon: const Icon(Icons.remove), onPressed: value > min ? () => onChanged(value - 1) : null),
-            Text('$value', style: theme.textTheme.titleMedium),
-            IconButton(icon: const Icon(Icons.add), onPressed: value < max ? () => onChanged(value + 1) : null),
-          ],
-        );
+    Widget stepper(int value, int min, int max, ValueChanged<int> onChanged) =>
+        IntStepper(value: value, min: min, max: max, onChanged: onChanged);
 
     return AlertDialog(
       title: Text(widget.initial == null ? l10n.addSlot : l10n.editSlot),

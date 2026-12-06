@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import '../../catalog/domain/models.dart';
 import 'card_filter.dart';
 import 'card_info.dart';
@@ -36,7 +38,11 @@ enum Metric {
 }
 
 class MetricSection {
-  const MetricSection(this.metric, this.rows, {this.average, this.max, this.known});
+  const MetricSection(this.metric, this.rows, {this.average, this.max, this.known, this.stacks});
+
+  /// The rows split by a second trait (a curve by colour): for each of
+  /// its values, in order, a count per row; `null` when not split.
+  final Map<String, List<int>>? stacks;
 
   final Metric metric;
   final List<(String, int)> rows;
@@ -69,11 +75,24 @@ List<MetricSection> _mtg(List<CardWithInfo> cards) {
   final creatures = infos.where((i) => i.types.contains('Creature')).toList();
   final sized = creatures.where((i) => i.powerValue != null && i.toughnessValue != null).toList();
   return [
-    MetricSection(
+    // Lands have no mana value to speak of: they would crowd the 0.
+    _curve(
       Metric.manaCurve,
-      _ordered([for (final i in infos) i.manaValue >= 7 ? '7+' : '${i.manaValue.toInt()}'],
-          order: ['0', '1', '2', '3', '4', '5', '6', '7+']),
-      average: _mean([for (final i in infos) i.manaValue]),
+      [
+        for (final i in infos)
+          if (!i.types.contains('Land'))
+            (
+              i.manaValue >= 7 ? '7+' : '${i.manaValue.toInt()}',
+              i.colors.isEmpty
+                  ? 'C'
+                  : i.colors.length > 1
+                      ? 'multi'
+                      : i.colors.single,
+            ),
+      ],
+      order: const ['0', '1', '2', '3', '4', '5', '6', '7+'],
+      stackOrder: const ['W', 'U', 'B', 'R', 'G', 'multi', 'C'],
+      average: _mean([for (final i in infos) if (!i.types.contains('Land')) i.manaValue]),
     ),
     MetricSection(
       Metric.colors,
@@ -181,10 +200,14 @@ List<MetricSection> _opc(List<CardWithInfo> cards) {
   final withCounter = infos.where((i) => i.counter != null && i.counter! > 0).toList();
   final leaders = infos.where((i) => i.type == 'Leader' && i.life != null).toList();
   return [
-    MetricSection(
+    _curve(
       Metric.costCurve,
-      _ordered([for (final i in withCost) i.cost! >= 8 ? '8+' : '${i.cost}'],
-          order: ['0', '1', '2', '3', '4', '5', '6', '7', '8+']),
+      [
+        for (final i in withCost)
+          (i.cost! >= 8 ? '8+' : '${i.cost}', i.colors.length == 1 ? i.colors.single : 'multi'),
+      ],
+      order: const ['0', '1', '2', '3', '4', '5', '6', '7', '8+'],
+      stackOrder: const [...opcColors, 'multi'],
       average: _mean([for (final i in withCost) i.cost!.toDouble()]),
       known: withCost.length,
     ),
@@ -234,6 +257,27 @@ List<MetricSection> _common(List<CardWithInfo> cards) => [
       ),
     ];
 
+/// A curve: [values] as (bucket, trait), counted by bucket in [order] and
+/// split by trait in [stackOrder] (the traits no card has left out).
+MetricSection _curve(
+  Metric metric,
+  List<(String, String)> values, {
+  required List<String> order,
+  required List<String> stackOrder,
+  double? average,
+  int? known,
+}) {
+  final rows = _ordered([for (final (bucket, _) in values) bucket], order: order);
+  final stacks = <String, List<int>>{};
+  for (final trait in stackOrder) {
+    final counts = [
+      for (final (bucket, _) in rows) values.where((v) => v.$1 == bucket && v.$2 == trait).length,
+    ];
+    if (counts.any((n) => n > 0)) stacks[trait] = counts;
+  }
+  return MetricSection(metric, rows, average: average, known: known, stacks: stacks);
+}
+
 const _buckets = ['0-999', '1000-1999', '2000-2499', '2500-2999', '3000+'];
 
 String _bucket(int value) => value < 1000
@@ -277,4 +321,85 @@ List<(String, int)> _counted(List<String> labels, {int? top}) {
       return byCount != 0 ? byCount : a.$1.compareTo(b.$1);
     });
   return top == null ? rows : rows.take(top).toList();
+}
+
+/// A number a card may have, averaged over groups of cards.
+enum Characteristic {
+  manaValue,
+  power,
+  toughness,
+  level,
+  atk,
+  def,
+  cost,
+  opcPower,
+  counter,
+
+  /// The card's rating (a cube's ELO), when the pool has any.
+  score;
+
+  /// The characteristics of [game]'s cards; the rating only when a card
+  /// of [cards] has one.
+  static List<Characteristic> forGame(Game game, List<CardWithInfo> cards) => [
+        ...switch (game) {
+          Game.mtg => const [manaValue, power, toughness],
+          Game.ygo => const [level, atk, def],
+          Game.opc => const [cost, opcPower, counter],
+        },
+        if (cards.any((c) => c.card.score != null)) score,
+      ];
+
+  /// The value of [item], `null` when it has none (a spell's ATK, a card
+  /// without details). Lands have no mana value: they would drag it down.
+  double? of(CardWithInfo item) {
+    if (this == score) return item.card.score;
+    final value = switch ((this, item.info)) {
+      (manaValue, final MtgCardInfo i) => i.types.contains('Land') ? null : i.manaValue,
+      (power, final MtgCardInfo i) => i.powerValue,
+      (toughness, final MtgCardInfo i) => i.toughnessValue,
+      (level, final YgoCardInfo i) => i.kind == YgoKind.monster ? i.level : null,
+      (atk, final YgoCardInfo i) => i.kind == YgoKind.monster ? i.atk : null,
+      (def, final YgoCardInfo i) => i.kind == YgoKind.monster ? i.def : null,
+      (cost, final OpcCardInfo i) => i.type == 'Leader' ? null : i.cost,
+      (opcPower, final OpcCardInfo i) => i.power,
+      (counter, final OpcCardInfo i) => i.counter,
+      _ => null,
+    };
+    return value?.toDouble();
+  }
+}
+
+/// What a group of cards' values of a [Characteristic] come to.
+typedef ValueStats = ({int count, double mean, double median, double deviation, double sum});
+
+/// The statistics of [values] (the standard deviation is the population's);
+/// `null` without any.
+ValueStats? valueStats(Iterable<double> values) {
+  final sorted = values.toList()..sort();
+  if (sorted.isEmpty) return null;
+  final n = sorted.length;
+  final sum = sorted.fold(0.0, (a, b) => a + b);
+  final mean = sum / n;
+  final median = n.isOdd ? sorted[n ~/ 2] : (sorted[n ~/ 2 - 1] + sorted[n ~/ 2]) / 2;
+  final variance = sorted.fold(0.0, (a, v) => a + (v - mean) * (v - mean)) / n;
+  return (count: n, mean: mean, median: median, deviation: sqrt(variance), sum: sum);
+}
+
+/// The cards of [items] counted along two groupings at once: by the row
+/// and the column each belongs to (a card in several groups counts in
+/// each). `cells[row][column]` holds the cards there.
+Map<String, Map<String, List<CardWithInfo>>> crossTable(
+  List<CardWithInfo> items, {
+  required List<String> Function(CardWithInfo) rowsOf,
+  required List<String> Function(CardWithInfo) columnsOf,
+}) {
+  final cells = <String, Map<String, List<CardWithInfo>>>{};
+  for (final item in items) {
+    for (final row in rowsOf(item)) {
+      for (final column in columnsOf(item)) {
+        ((cells[row] ??= {})[column] ??= []).add(item);
+      }
+    }
+  }
+  return cells;
 }

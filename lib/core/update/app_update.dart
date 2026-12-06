@@ -7,7 +7,8 @@ import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../features/card_text/data/card_text_repository.dart';
+import '../../features/card_text/data/card_text_repository.dart';
+import '../net/timeout_client.dart';
 
 /// A release of the app newer than the one running: its [version]
 /// (`1.3.0`), its page on GitHub and, when the release has a build for
@@ -52,7 +53,7 @@ String? updateAssetSuffix(TargetPlatform platform) => switch (platform) {
 /// Asks GitHub for the app's latest release.
 class UpdateChecker {
   UpdateChecker({http.Client? client, Future<String> Function()? currentVersion, TargetPlatform? platform})
-      : _client = client ?? http.Client(),
+      : _client = client ?? TimeoutClient(),
         _currentVersion = currentVersion ?? _installedVersion,
         _platform = platform ?? defaultTargetPlatform;
 

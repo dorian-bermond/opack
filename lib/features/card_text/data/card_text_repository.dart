@@ -5,7 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../domain/card_text.dart';
+import '../domain/card_text.dart';
+import '../../../core/settings/saved_setting.dart';
+
+// The preferences provider moved to the settings; exported here for the
+// files that still read it from this one.
+export '../../../core/settings/saved_setting.dart' show sharedPreferencesProvider;
 
 /// A passcode as the texts are keyed: without its leading zeros, since a set
 /// prints `02204140` where a search or an imported list gives `2204140`.
@@ -31,11 +36,6 @@ Map<String, CardTexts> _parse(String text) => {
             ],
         },
     };
-
-/// Overridden in `main()` once preferences are loaded.
-final sharedPreferencesProvider = Provider<SharedPreferences>(
-  (ref) => throw UnimplementedError('sharedPreferencesProvider not loaded'),
-);
 
 class TextPreferences {
   const TextPreferences({this.mode = TextVersionMode.printed, this.overrides = const {}});

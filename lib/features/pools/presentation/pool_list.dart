@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -13,6 +13,7 @@ import '../data/pool_repository.dart';
 import '../domain/pool.dart';
 import 'pool_widgets.dart';
 import 'source_picker.dart';
+import 'pool_actions.dart';
 
 /// Saves a new pool started from [source] (with [booster] for a set), or an
 /// empty one without, and opens its editor.
@@ -97,8 +98,7 @@ class PoolList extends ConsumerWidget {
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (error, _) => Center(child: Text('$error')),
             data: (all) {
-              final mine = all;
-              if (mine.isEmpty) {
+              if (all.isEmpty) {
                 return Center(
                   child: Padding(
                     padding: const EdgeInsets.all(24),
@@ -108,8 +108,8 @@ class PoolList extends ConsumerWidget {
               }
               return ListView.builder(
                 padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
-                itemCount: mine.length,
-                itemBuilder: (context, i) => _PoolTile(pool: mine[i], key: ValueKey(mine[i].id)),
+                itemCount: all.length,
+                itemBuilder: (context, i) => _PoolTile(pool: all[i], key: ValueKey(all[i].id)),
               );
             },
           ),
@@ -184,10 +184,7 @@ class _PoolTile extends ConsumerWidget {
                 PopupMenuButton<void>(
                   itemBuilder: (context) => [
                     PopupMenuItem(
-                      onTap: () => pools.save(pool.copyWith(
-                        id: Pool.newId(pool.game),
-                        name: l10n.copyOf(pool.name),
-                      )),
+                      onTap: () async => pools.save(await duplicatePool(pool, l10n.copyOf(pool.name))),
                       child: ListTile(
                         leading: const Icon(Icons.copy),
                         title: Text(l10n.duplicatePool),

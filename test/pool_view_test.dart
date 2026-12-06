@@ -9,6 +9,7 @@ import 'package:opack/features/pools/presentation/pool_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  groupOrderTests();
   test('grouping by tag leaves qualities aside, by quality takes only them', () {
     const card = CardData(id: 'X-1', names: {'en': 'X'}, rarity: Rarity.rare);
     final item = (card: card, info: null, tags: {'mine', 'rarity:rare', 'tier:S'});

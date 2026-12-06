@@ -6,23 +6,27 @@ import '../../draft/domain/draft_session.dart';
 /// What the host and the players say to each other, as JSON lines over a
 /// WebSocket. Every message is a map with a `type`.
 ///
-/// Player to host: `join` {name, code}, `pick` {card}.
+/// Player to host: `join` {name, code, version}, `ready` {ready}, `pick`
+/// {card}. The page
+/// the host serves to browsers (`assets/play/join.html`) speaks it too.
 /// Host to player: `welcome` {seat, game, pool, players}, `players`
 /// {players}, `sealed` {packs}, `draft` {seat view}, `error` {message}.
 const protocolVersion = 1;
 
-/// One seat of the room: a person by name, a bot, and whether the person
-/// is connected.
-typedef RoomPlayer = ({int seat, String name, bool bot, bool connected});
+/// One seat of the room: a person by name, a bot, whether the person is
+/// connected, and whether they said they are ready for the host to start
+/// (the host and the bots always are).
+typedef RoomPlayer = ({int seat, String name, bool bot, bool connected, bool ready});
 
 Map<String, Object?> playerToJson(RoomPlayer p) =>
-    {'seat': p.seat, 'name': p.name, 'bot': p.bot, 'connected': p.connected};
+    {'seat': p.seat, 'name': p.name, 'bot': p.bot, 'connected': p.connected, 'ready': p.ready};
 
 RoomPlayer playerFromJson(Map<String, dynamic> json) => (
       seat: json['seat'] as int,
       name: json['name'] as String,
       bot: json['bot'] as bool? ?? false,
       connected: json['connected'] as bool? ?? true,
+      ready: json['ready'] as bool? ?? false,
     );
 
 /// What a seat sees of a draft: the pack in hand, the pool so far, where

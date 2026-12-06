@@ -67,11 +67,28 @@ class RoomClient {
     if (!_closed) state.value = next;
   }
 
-  /// Connects to `host:port` and asks to join as [name] with [code].
+  /// The WebSocket address of a room given as `host:port` (the local
+  /// network) or as a web link (`https://abc.lhr.life/?code=…`, a room
+  /// opened to the internet), whatever path or query the link carries.
+  static Uri socketAddress(String address) {
+    final typed = address.trim();
+    if (!typed.contains('://')) return Uri.parse('ws://$typed/');
+    final link = Uri.parse(typed);
+    return Uri(
+      scheme: link.scheme == 'https' || link.scheme == 'wss' ? 'wss' : 'ws',
+      host: link.host,
+      port: link.hasPort ? link.port : null,
+      path: '/',
+    );
+  }
+
+  /// Connects to the room at [address] (see [socketAddress]) and asks to
+  /// join as [name] with [code].
   Future<void> connect(String address, {required String name, required String code}) async {
     _update(const ClientState(status: ClientStatus.connecting));
     try {
-      final socket = await WebSocket.connect('ws://$address/').timeout(const Duration(seconds: 8));
+      final socket =
+          await WebSocket.connect('${socketAddress(address)}').timeout(const Duration(seconds: 12));
       _socket = socket;
       socket.add(encodeMessage('join', {'name': name, 'code': code, 'version': protocolVersion}));
       socket.listen(_receive, onDone: () {
@@ -113,6 +130,10 @@ class RoomClient {
 
   List<RoomPlayer> _players(Map<String, dynamic> message) =>
       [for (final p in (message['players'] as List? ?? const []).cast<Map<String, dynamic>>()) playerFromJson(p)];
+
+  /// Tells the host this player is [ready] for the game to start, or not
+  /// any more.
+  void setReady(bool ready) => _socket?.add(encodeMessage('ready', {'ready': ready}));
 
   /// Picks (or burns) [cardId] from the pack in hand.
   void pick(String cardId) => _socket?.add(encodeMessage('pick', {'card': cardId}));

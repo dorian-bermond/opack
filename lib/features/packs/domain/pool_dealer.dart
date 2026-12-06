@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../../catalog/domain/models.dart';
+import 'pack_generator.dart' show weightedIndex;
 import 'pack_source.dart';
 
 /// Unlimited copies of a card.
@@ -172,18 +173,5 @@ class PoolDealer implements PackSource {
     return total;
   }
 
-  int? _weightedIndex(BoosterSheet sheet, bool Function(int) allowed) {
-    var total = 0;
-    for (var i = 0; i < sheet.cards.length; i++) {
-      if (allowed(i)) total += sheet.weights[i];
-    }
-    if (total == 0) return null;
-    var roll = _random.nextInt(total);
-    for (var i = 0; i < sheet.cards.length; i++) {
-      if (!allowed(i)) continue;
-      if (roll < sheet.weights[i]) return i;
-      roll -= sheet.weights[i];
-    }
-    return null;
-  }
+  int? _weightedIndex(BoosterSheet sheet, bool Function(int) allowed) => weightedIndex(sheet, _random, allowed);
 }

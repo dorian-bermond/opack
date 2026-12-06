@@ -71,18 +71,22 @@ class PackGenerator implements PackSource {
     return drawn;
   }
 
-  int? _weightedIndex(BoosterSheet sheet, bool Function(int) allowed) {
-    var total = 0;
-    for (var i = 0; i < sheet.cards.length; i++) {
-      if (allowed(i)) total += sheet.weights[i];
-    }
-    if (total == 0) return null;
-    var roll = _random.nextInt(total);
-    for (var i = 0; i < sheet.cards.length; i++) {
-      if (!allowed(i)) continue;
-      if (roll < sheet.weights[i]) return i;
-      roll -= sheet.weights[i];
-    }
-    return null;
+  int? _weightedIndex(BoosterSheet sheet, bool Function(int) allowed) => weightedIndex(sheet, _random, allowed);
+}
+
+/// The index of a card of [sheet] drawn among the [allowed] ones, each as
+/// likely as its weight; `null` when none is allowed or none weighs.
+int? weightedIndex(BoosterSheet sheet, Random random, bool Function(int index) allowed) {
+  var total = 0;
+  for (var i = 0; i < sheet.cards.length; i++) {
+    if (allowed(i)) total += sheet.weights[i];
   }
+  if (total == 0) return null;
+  var roll = random.nextInt(total);
+  for (var i = 0; i < sheet.cards.length; i++) {
+    if (!allowed(i)) continue;
+    if (roll < sheet.weights[i]) return i;
+    roll -= sheet.weights[i];
+  }
+  return null;
 }

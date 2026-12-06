@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Relays a slash started anywhere on the screen to the sealed pack: the
 /// pointer's positions, in global coordinates.

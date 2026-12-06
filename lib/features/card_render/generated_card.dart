@@ -1,33 +1,21 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/settings/card_languages.dart';
 import '../../shared/images/card_image_cache.dart';
 import '../card_info/data/card_info_repository.dart';
 import '../card_info/domain/card_info.dart';
-import '../card_text/data/card_text_repository.dart';
 import '../card_text/presentation/card_details_sheet.dart';
 import '../pools/domain/ygo_localize.dart';
 import '../catalog/domain/models.dart';
 import '../pools/domain/play_pool.dart';
 import 'ygo_card_face.dart';
+import '../../core/settings/saved_setting.dart';
 
 /// Whether a card whose fields were edited for a pool is drawn from its
 /// details instead of shown as its scan, which no longer tells the truth;
 /// saved across launches, on by default.
-final generatedCardsProvider = NotifierProvider<GeneratedCardsSetting, bool>(GeneratedCardsSetting.new);
-
-class GeneratedCardsSetting extends Notifier<bool> {
-  static const _key = 'generatedCards';
-
-  @override
-  bool build() => ref.read(sharedPreferencesProvider).getBool(_key) ?? true;
-
-  void set(bool enabled) {
-    ref.read(sharedPreferencesProvider).setBool(_key, enabled);
-    state = enabled;
-  }
-}
+final generatedCardsProvider = NotifierProvider<SavedBool, bool>(() => SavedBool('generatedCards'));
 
 /// The details [card] is drawn from in [play], when it is to be drawn
 /// rather than shown as its scan: a Yu-Gi-Oh! card of the pool with edited

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/app_localizations.dart';
@@ -6,6 +6,7 @@ import '../data/pool_repository.dart';
 import '../domain/play_pool.dart';
 import '../domain/pool.dart';
 import 'pool_loader.dart';
+import 'pool_widgets.dart';
 
 /// The formats of a pool: which boosters in which order, opened at once or
 /// drafted with picks and burns per pass.
@@ -131,14 +132,8 @@ class _FormatDialogState extends State<_FormatDialog> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final boosters = widget.play.pool.boosters.map((b) => b.name).toList();
-    Widget stepper(int value, int min, int max, ValueChanged<int> onChanged) => Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(icon: const Icon(Icons.remove), onPressed: value > min ? () => onChanged(value - 1) : null),
-            Text('$value', style: theme.textTheme.titleMedium),
-            IconButton(icon: const Icon(Icons.add), onPressed: value < max ? () => onChanged(value + 1) : null),
-          ],
-        );
+    Widget stepper(int value, int min, int max, ValueChanged<int> onChanged) =>
+        IntStepper(value: value, min: min, max: max, onChanged: onChanged);
 
     return AlertDialog(
       title: Text(widget.initial.name),

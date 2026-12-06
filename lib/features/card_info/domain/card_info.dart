@@ -503,7 +503,8 @@ class YgoCardInfo extends CardInfo {
             : type.contains('Skill')
                 ? YgoKind.skill
                 : YgoKind.monster;
-    final words = type.split(' ');
+    // Whatever their case: the source writes `XYZ Monster`.
+    final words = {for (final word in type.split(' ')) word.toLowerCase()};
     final sets = (json['card_sets'] as List? ?? const []).cast<Map<String, dynamic>>();
     final wanted = printCode == null ? null : _printKey(printCode);
     final printing = sets.where((s) => _printKey(s['set_code'] as String? ?? '') == wanted).firstOrNull ??
@@ -514,7 +515,7 @@ class YgoCardInfo extends CardInfo {
       kind: kind,
       type: type,
       categories: withEffect(
-        [for (final c in ygoCategories) if (words.contains(c)) c],
+        [for (final c in ygoCategories) if (words.contains(c.toLowerCase())) c],
         kind: kind,
         hasEffect: misc == null ? null : misc['has_effect'] == 1,
       ),

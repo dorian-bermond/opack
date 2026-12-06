@@ -767,49 +767,12 @@ class Pool {
   final bool bestVersions;
 
   /// With every dealt card replaced by its most valuable version or not.
-  Pool withBestVersions(bool on) => Pool(
-        id: id,
-        game: game,
-        name: name,
-        sources: sources,
-        layout: layout,
-        config: config,
-        updatedAt: DateTime.now(),
-        tags: tags,
-        boosters: boosters,
-        formats: formats,
-        artworks: artworks,
-        customs: customs,
-        descending: descending,
-        tierlistQuality: tierlistQuality,
-        cover: cover,
-        coverPrinted: coverPrinted,
-        markerQuality: markerQuality,
-        bestVersions: on,
-      );
+  Pool withBestVersions(bool on) => copyWith(bestVersions: on);
 
   /// With [cover] as the booster picture (`null`: the set's), [printed]
   /// on a plain pack or shown as it is.
-  Pool withCover(String? cover, {bool printed = false}) => Pool(
-        id: id,
-        game: game,
-        name: name,
-        sources: sources,
-        layout: layout,
-        config: config,
-        updatedAt: DateTime.now(),
-        tags: tags,
-        boosters: boosters,
-        formats: formats,
-        artworks: artworks,
-        customs: customs,
-        descending: descending,
-        tierlistQuality: tierlistQuality,
-        cover: cover,
-        markerQuality: markerQuality,
-        coverPrinted: cover != null && printed,
-        bestVersions: bestVersions,
-      );
+  Pool withCover(String? cover, {bool printed = false}) =>
+      copyWith(cover: () => cover, coverPrinted: cover != null && printed);
 
   /// The quality the tierlist opens on: the last one used, while it
   /// exists, else the first.
@@ -1104,6 +1067,9 @@ class Pool {
     Map<String, bool>? descending,
     String? tierlistQuality,
     String? Function()? markerQuality,
+    String? Function()? cover,
+    bool? coverPrinted,
+    bool? bestVersions,
   }) {
     var kinds = boosters ?? this.boosters;
     if (slots != null) {
@@ -1128,10 +1094,10 @@ class Pool {
       sideboard: sideboard ?? this.sideboard,
       descending: descending ?? this.descending,
       tierlistQuality: tierlistQuality ?? this.tierlistQuality,
-      cover: cover,
-      coverPrinted: coverPrinted,
+      cover: cover == null ? this.cover : cover(),
+      coverPrinted: coverPrinted ?? this.coverPrinted,
       markerQuality: markerQuality == null ? this.markerQuality : markerQuality(),
-      bestVersions: bestVersions,
+      bestVersions: bestVersions ?? this.bestVersions,
     );
   }
 

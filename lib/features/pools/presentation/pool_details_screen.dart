@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../shared/widgets/set_icon.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -143,7 +143,8 @@ class _PoolDetails extends ConsumerWidget {
                       key: const Key('markerQuality'),
                       value: saved.effectiveMarkerQuality,
                       items: [
-                        for (final quality in saved.qualities)
+                        // The rarity is the fallback, also for a pool with no rarity tag.
+                        for (final quality in {saved.effectiveMarkerQuality, ...saved.qualities})
                           DropdownMenuItem(value: quality, child: Text(qualityLabel(l10n, quality))),
                       ],
                       onChanged: (quality) =>
@@ -304,25 +305,4 @@ class _PoolDetails extends ConsumerWidget {
       ),
     );
   }
-}
-
-/// A titled block of a pool page.
-class PoolSection extends StatelessWidget {
-  const PoolSection({super.key, required this.title, required this.child});
-
-  final String title;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.labelLarge),
-            const SizedBox(height: 6),
-            child,
-          ],
-        ),
-      );
 }

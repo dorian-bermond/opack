@@ -10,7 +10,8 @@ import '../../card_text/domain/card_text.dart';
 import '../../catalog/domain/models.dart';
 import '../../pools/domain/ygo_localize.dart';
 import '../domain/card_info.dart';
-import 'dotgg_one_piece.dart';
+import 'dotgg_one_piece.dart';
+import '../../../core/net/timeout_client.dart';
 
 /// Card details per pool, one JSON file each (a card in two pools is saved
 /// twice, so a pool is self-contained).
@@ -33,7 +34,8 @@ class CardInfoStore {
         for (final MapEntry(:key, :value) in json.entries)
           key: CardInfo.fromJson(value as Map<String, dynamic>),
       };
-    } on FormatException {
+    } on Object {
+      // Details that cannot be read are downloaded again.
       return {};
     }
   }
@@ -56,7 +58,7 @@ class CardInfoStore {
 /// call), YGOPRODeck's card info for Yu-Gi-Oh! (by passcode, in [language]
 /// when it has it).
 class CardInfoFetcher {
-  CardInfoFetcher({http.Client? client}) : _client = client ?? http.Client();
+  CardInfoFetcher({http.Client? client}) : _client = client ?? TimeoutClient();
 
   final http.Client _client;
 

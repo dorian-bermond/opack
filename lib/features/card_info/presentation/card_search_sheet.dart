@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/settings/card_languages.dart';
@@ -231,7 +231,7 @@ class SearchFacets extends StatelessWidget {
 
   List<Widget> _mtgFacets(AppLocalizations l10n, ThemeData theme) => [
         _section(l10n.facetRarity, theme,
-            _chips(Rarity.values.take(4), _query.rarities, (r) => r.label(l10n), (v) => _update(_query.copyWith(rarities: v)))),
+            _chips(const [Rarity.common, Rarity.uncommon, Rarity.rare, Rarity.mythic], _query.rarities, (r) => r.label(l10n), (v) => _update(_query.copyWith(rarities: v)))),
         _section(l10n.facetColor, theme,
             _chips(const ['W', 'U', 'B', 'R', 'G', 'C'], _query.colors, (c) => valueLabel(l10n, c), (v) => _update(_query.copyWith(colors: v)))),
         _section(l10n.facetType, theme,

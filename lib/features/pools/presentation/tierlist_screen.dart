@@ -1,5 +1,5 @@
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -12,7 +12,6 @@ import '../../card_info/domain/card_filter.dart';
 import '../../card_info/domain/card_info.dart';
 import '../../card_info/presentation/filter_sheet.dart';
 import '../../card_info/presentation/labels.dart';
-import '../../card_text/data/card_text_repository.dart';
 import '../../catalog/domain/models.dart';
 import '../data/pool_repository.dart';
 import '../domain/play_pool.dart';
@@ -21,6 +20,7 @@ import 'pool_actions.dart';
 import 'pool_loader.dart';
 import 'pool_view.dart';
 import 'pool_widgets.dart';
+import '../../../core/settings/saved_setting.dart';
 
 /// Tierlist mode: gives cards a value of one quality by dragging them.
 /// A quality is chosen, then a group of cards (every card, a tag, or a
@@ -31,38 +31,22 @@ import 'pool_widgets.dart';
 /// The width of a card in the tierlist, saved across launches.
 final tierlistCardWidthProvider = NotifierProvider<TierlistCardWidth, double>(TierlistCardWidth.new);
 
-class TierlistCardWidth extends Notifier<double> {
-  static const _key = 'tierlistCardWidth';
+class TierlistCardWidth extends SavedNumber {
+  TierlistCardWidth() : super('tierlistCardWidth', fallback: 96, min: min, max: max);
+
   static const min = 56.0;
   static const max = 220.0;
-
-  @override
-  double build() => ref.read(sharedPreferencesProvider).getDouble(_key) ?? 96;
-
-  void set(double width) {
-    final clamped = width.clamp(min, max);
-    ref.read(sharedPreferencesProvider).setDouble(_key, clamped);
-    state = clamped;
-  }
 }
 
 /// The gap between two cards of a tier, saved across launches; negative
 /// gaps overlap the cards, each above its right neighbour.
 final tierlistSpacingProvider = NotifierProvider<TierlistSpacing, double>(TierlistSpacing.new);
 
-class TierlistSpacing extends Notifier<double> {
-  static const _key = 'tierlistSpacing';
+class TierlistSpacing extends SavedNumber {
+  TierlistSpacing() : super('tierlistSpacing', fallback: 8, min: min, max: max);
+
   static const min = -80.0;
   static const max = 24.0;
-
-  @override
-  double build() => ref.read(sharedPreferencesProvider).getDouble(_key) ?? 8;
-
-  void set(double spacing) {
-    final clamped = spacing.clamp(min, max);
-    ref.read(sharedPreferencesProvider).setDouble(_key, clamped);
-    state = clamped;
-  }
 }
 
 class TierlistScreen extends StatelessWidget {
@@ -674,8 +658,9 @@ class _CardFlow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-        final stepX = cardWidth + spacing;
-        final stepY = cardHeight + spacing;
+        // Never still nor backwards, however far the cards overlap.
+        final stepX = (cardWidth + spacing).clamp(8.0, double.infinity);
+        final stepY = (cardHeight + spacing).clamp(8.0, double.infinity);
         final columns = (((width - cardWidth) / stepX).floor() + 1).clamp(1, 1 << 16);
         final rows = children.isEmpty ? 0 : (children.length / columns).ceil();
         final height = rows == 0 ? 0.0 : cardHeight + (rows - 1) * stepY;

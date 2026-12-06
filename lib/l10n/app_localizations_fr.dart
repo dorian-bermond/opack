@@ -16,9 +16,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get chooseGame => 'Choisissez un jeu';
 
   @override
-  String get chooseSet => 'Choisissez une extension';
-
-  @override
   String get gameMtg => 'Magic: The Gathering';
 
   @override
@@ -164,6 +161,27 @@ class AppLocalizationsFr extends AppLocalizations {
   String get openAnother => 'Ouvrir un autre';
 
   @override
+  String get openBoostersSetting => 'Ouvrir chaque booster à la main';
+
+  @override
+  String get openBoostersHint =>
+      'En scellé et en draft, chaque booster est déchiré un par un, comme un booster seul, avant que ses cartes ne s\'affichent.';
+
+  @override
+  String boosterOf(int n, int total) {
+    return 'Booster $n sur $total';
+  }
+
+  @override
+  String get nextBooster => 'Booster suivant';
+
+  @override
+  String get seePool => 'Voir le pool';
+
+  @override
+  String get skipOpening => 'Tout ouvrir';
+
+  @override
   String get openingModeSetting => 'Ouverture des boosters';
 
   @override
@@ -193,18 +211,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get dealAgain => 'Redistribuer';
-
-  @override
-  String get sealedOrder => 'Ordre de révélation';
-
-  @override
-  String get sealedByBooster => 'Booster après booster';
-
-  @override
-  String get sealedBySlot => 'Emplacement après emplacement';
-
-  @override
-  String get sealedByQuality => 'Meilleures cartes d\'abord';
 
   @override
   String get revealPlay => 'Retourner les cartes toutes seules';
@@ -368,9 +374,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get boosterCollector => 'Booster collector';
 
   @override
-  String get tabSets => 'Extensions';
-
-  @override
   String get tabCubes => 'Cubes';
 
   @override
@@ -436,9 +439,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get editPool => 'Modifier';
 
   @override
-  String get tabPools => 'Pools';
-
-  @override
   String get createPool => 'Créer un pool';
 
   @override
@@ -496,9 +496,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get poolSources => 'Cartes de';
 
   @override
-  String get packLayout => 'Composition des boosters';
-
-  @override
   String get poolCopies => 'Exemplaires';
 
   @override
@@ -509,11 +506,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get randomPacks => 'Boosters aléatoires';
-
-  @override
-  String cardsPerPack(int count) {
-    return '$count cartes par booster';
-  }
 
   @override
   String cardsUnplaced(int count) {
@@ -708,6 +700,114 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get poolStats => 'Statistiques';
+
+  @override
+  String get statsAsfans => 'Asfans';
+
+  @override
+  String get statsAsfansHint =>
+      'Le nombre de cartes qu\'un joueur s\'attend à ouvrir, par groupe : dans un booster, ou sur tous les boosters d\'un format. L\'épuisement des exemplaires n\'est pas compté.';
+
+  @override
+  String get asfanFor => 'Pour';
+
+  @override
+  String asfanBooster(String name) {
+    return 'Un booster · $name';
+  }
+
+  @override
+  String get asfanColumn => 'Asfan';
+
+  @override
+  String get statsShare => 'Part';
+
+  @override
+  String get asfanNone => 'Ce pool n\'a pas encore de booster à ouvrir.';
+
+  @override
+  String get statsKeyNumbers => 'Chiffres clés';
+
+  @override
+  String get statsCards => 'Cartes';
+
+  @override
+  String get statsWithDetails => 'Avec détails';
+
+  @override
+  String statsAverageOf(String name) {
+    return 'Moy. $name';
+  }
+
+  @override
+  String statsMedianOf(String name) {
+    return 'Médiane $name';
+  }
+
+  @override
+  String get statsSummary => 'Résumé';
+
+  @override
+  String get statsOverview => 'Vue d\'ensemble';
+
+  @override
+  String get statsAverages => 'Moyennes';
+
+  @override
+  String get statsTable => 'Tableau';
+
+  @override
+  String get statsAveragesHint =>
+      'Les moyennes d\'une caractéristique sur les cartes qui l\'ont, par groupe.';
+
+  @override
+  String get statsTableHint =>
+      'Nombre et part des cartes selon deux regroupements. Cliquez une case pour lister ses cartes.';
+
+  @override
+  String get statsCharacteristic => 'Caractéristique';
+
+  @override
+  String get statsRows => 'Lignes';
+
+  @override
+  String get statsColumns => 'Colonnes';
+
+  @override
+  String get statsPercentOf => 'Pourcentage de';
+
+  @override
+  String get percentTotal => 'Total';
+
+  @override
+  String get percentRow => 'Ligne';
+
+  @override
+  String get percentColumn => 'Colonne';
+
+  @override
+  String get percentNone => 'Aucun';
+
+  @override
+  String get statMean => 'Moyenne';
+
+  @override
+  String get statMedian => 'Médiane';
+
+  @override
+  String get statDeviation => 'Écart type';
+
+  @override
+  String get statCount => 'Nombre';
+
+  @override
+  String get statSum => 'Somme';
+
+  @override
+  String get statsAllCards => 'Toutes les cartes';
+
+  @override
+  String get statsScore => 'Note';
 
   @override
   String cardsShown(int shown, int total) {
@@ -1034,9 +1134,6 @@ class AppLocalizationsFr extends AppLocalizations {
       'Changez n\'importe quel champ pour ce pool ; l\'original reste et revient à la demande.';
 
   @override
-  String get customField => 'Personnalisé';
-
-  @override
   String revertField(String value) {
     return 'Revenir à l\'original : $value';
   }
@@ -1214,9 +1311,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get allQualities => 'Toutes les qualités';
-
-  @override
-  String get noQualityGroup => 'Sans valeur de qualité';
 
   @override
   String get valueCopies => 'Exemplaires de chaque carte portant cette valeur';
@@ -1398,9 +1492,6 @@ class AppLocalizationsFr extends AppLocalizations {
       'Maintenez le milieu d\'une carte, glissez vers une valeur, relâchez. Le milieu retire la valeur.';
 
   @override
-  String get wheelNone => 'Aucune';
-
-  @override
   String get tierlistGroup => 'Cartes';
 
   @override
@@ -1422,17 +1513,6 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get tierlistFeedHint =>
       'Glissez une carte vers un tier pour lui donner cette valeur ; déposez-la ici pour la lui retirer. Ctrl+Z annule.';
-
-  @override
-  String get tagQuality => 'Qualité (facultatif)';
-
-  @override
-  String get tagQualityHint =>
-      'Les tags d\'une qualité sont exclusifs : une carte n\'en porte qu\'un, comme une rareté.';
-
-  @override
-  String get qualityHint =>
-      'Les tags d\'une qualité sont exclusifs : en donner un à une carte lui retire les autres.';
 
   @override
   String get plainTags => 'Autres tags';
@@ -1528,13 +1608,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get slotLocked => 'Emplacement de l\'extension';
-
-  @override
   String get addSlot => 'Ajouter un emplacement';
-
-  @override
-  String get slotPullsFrom => 'Tirer parmi';
 
   @override
   String get slotCount => 'Cartes par booster';
@@ -1567,13 +1641,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get cardTags => 'Étiquettes de cette carte';
 
   @override
-  String get noTags =>
-      'Aucune étiquette pour l\'instant. Les étiquettes regroupent des cartes pour vos propres emplacements de booster.';
-
-  @override
-  String get userSlots => 'Vos emplacements';
-
-  @override
   String get noUserSlots =>
       'Aucun emplacement à vous pour l\'instant. Un emplacement tire des cartes d\'une ou plusieurs étiquettes, chacune avec sa probabilité.';
 
@@ -1588,9 +1655,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get addOption => 'Ajouter une option';
-
-  @override
-  String get editComposition => 'Modifier la composition';
 
   @override
   String get groupBy => 'Grouper par';
@@ -1622,12 +1686,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get noSecondary => '—';
 
   @override
-  String get setTags => 'Étiquettes de l\'extension';
-
-  @override
-  String get resetTag => 'Rétablir l\'extension';
-
-  @override
   String get noTagGroup => 'Sans étiquette';
 
   @override
@@ -1653,9 +1711,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get formats => 'Formats';
-
-  @override
-  String get editFormats => 'Formats';
 
   @override
   String get newFormat => 'Nouveau format';
@@ -1688,9 +1743,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get burnPerPass => 'Cartes brûlées par passage';
-
-  @override
-  String get boosterKind => 'Booster';
 
   @override
   String get boosterKinds => 'Boosters';
@@ -1817,9 +1869,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String artworkLoadFailed(String error) {
     return 'Impossible de charger les illustrations : $error';
   }
-
-  @override
-  String get selectionCopies => 'Définir les exemplaires…';
 
   @override
   String get selectionTags => 'Modifier les étiquettes…';
@@ -1949,4 +1998,72 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get fieldSpellKind => 'Genre';
+
+  @override
+  String get aboutSection => 'À propos';
+
+  @override
+  String get creditsTitle => 'Licences et crédits';
+
+  @override
+  String get creditsHint =>
+      'D\'où viennent les données, images, cadres et polices des cartes, et les licences de ce avec quoi l\'application est faite.';
+
+  @override
+  String get creditsLegalese =>
+      'Un outil de fan non officiel, sans lien avec les éditeurs des jeux ni approuvé par eux. Les jeux, leurs cadres de cartes, symboles et illustrations appartiennent à leurs propriétaires.';
+
+  @override
+  String get roomBrowserLink => 'Sans l\'application';
+
+  @override
+  String get roomBrowserHint =>
+      'Un joueur du même réseau peut ouvrir ce lien dans un navigateur : une page légère pour rejoindre, ouvrir les boosters ou drafter, sans rien installer.';
+
+  @override
+  String get roomInternet => 'Joueurs ailleurs';
+
+  @override
+  String get roomInternetHint =>
+      'Ouvre le salon aux joueurs qui ne sont pas sur votre réseau : ils reçoivent un lien web et jouent depuis un navigateur, ou le saisissent comme adresse dans l\'application.';
+
+  @override
+  String get roomInternetOpen => 'Ouvrir à Internet';
+
+  @override
+  String get roomInternetClose => 'Fermer le lien Internet';
+
+  @override
+  String get roomInternetOpening => 'Ouverture…';
+
+  @override
+  String get roomInternetConfirm =>
+      'Le salon sera joignable de partout via localhost.run, un service de tunnel tiers : tout ce que les joueurs et vous échangez passe par lui, et toute personne ayant le lien et le code du salon peut rejoindre. Le lien fonctionne jusqu\'à ce que vous le fermiez ou quittiez le salon, et change à chaque fois.';
+
+  @override
+  String roomInternetFailed(String error) {
+    return 'Le salon n\'a pas pu être ouvert à Internet : $error';
+  }
+
+  @override
+  String get roomInternetDropped =>
+      'Le lien Internet a été coupé. Ouvrez-le de nouveau pour un nouveau lien.';
+
+  @override
+  String get ready => 'Prêt';
+
+  @override
+  String get notReady => 'Pas prêt';
+
+  @override
+  String get readyAsk => 'Je suis prêt';
+
+  @override
+  String readyCount(int ready, int total) {
+    return '$ready sur $total prêts';
+  }
+
+  @override
+  String get roomWaitingReady =>
+      'La partie pourra commencer quand tous les joueurs seront prêts.';
 }

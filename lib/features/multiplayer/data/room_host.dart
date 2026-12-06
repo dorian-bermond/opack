@@ -50,8 +50,13 @@ class RoomState {
 
 /// A room on the local network: this device deals and passes, the
 /// others join by address and code. Seat 0 is the host.
+///
+/// The others join from the app, or from a browser: given a [page], the
+/// host serves it at its address, a light player's side that needs no
+/// install, and the cards' pictures with it ([imageOf]).
 class RoomHost {
-  RoomHost({required this.play, required this.hostName, Random? random}) : _random = random ?? Random() {
+  RoomHost({required this.play, required this.hostName, this.page, this.imageOf, this.linkOf, Random? random})
+      : _random = random ?? Random() {
     code = newRoomCode(_random.nextInt);
   }
 
@@ -59,6 +64,30 @@ class RoomHost {
   final String hostName;
   final Random _random;
   late final String code;
+
+  /// The HTML page a browser gets at the room's address; none, no page.
+  final String? page;
+
+  /// The picture file of a card of the pool, for the browsers; `null`
+  /// when it has none (they show the card's name instead).
+  final Future<File?> Function(CardData card)? imageOf;
+
+  /// The web address a card's picture is downloaded from, for a browser to
+  /// get it there itself rather than through this device: the first place
+  /// to look at [attempt] 0, the next ones after it; `null` when that
+  /// place has none or there is no such place.
+  final Future<Uri?> Function(CardData card, int attempt)? linkOf;
+
+  /// The pool's cards by id, to answer for a picture.
+  late final _cards = {for (final entry in play.entries) entry.card.id: entry.card};
+
+  /// The link that opens the room's page in a browser at [address]
+  /// (`host:port`), the code filled in.
+  String browserLink(String address) => 'http://$address/?code=$code';
+
+  /// The same link at a public [address] (an `https://…` one a tunnel
+  /// gave), for players elsewhere.
+  String publicLink(Uri address) => address.replace(path: '/', queryParameters: {'code': code}).toString();
 
   HttpServer? _server;
   final _clients = <int, _Client>{};
@@ -87,13 +116,71 @@ class RoomHost {
     return [for (final i in interfaces) for (final a in i.addresses) '${a.address}:$port'];
   }
 
-  Future<void> _serve(HttpRequest request) async {
-    if (!WebSocketTransformer.isUpgradeRequest(request)) {
-      request.response
-        ..statusCode = HttpStatus.notFound
-        ..close();
-      return;
+  /// A plain request, from a browser: the page at the root, a card's
+  /// picture at `/card/<id>?code=<code>`, nothing else.
+  ///
+  /// With `&try=<n>` the picture is not sent but pointed to: a redirect to
+  /// the web address it is downloaded from (see [linkOf]), so the browser
+  /// gets it from its source, quickly and without this device's upload; a
+  /// 404 when that place has none, for the browser to try the next. Without
+  /// `try`, this device sends the picture itself (it has or downloads it).
+  Future<void> _serveFile(HttpRequest request) async {
+    final response = request.response;
+    Future<void> refuse(int status) async {
+      response.statusCode = status;
+      await response.close();
     }
+
+    try {
+      if (request.method != 'GET') return await refuse(HttpStatus.methodNotAllowed);
+      final segments = request.uri.pathSegments;
+      final page = this.page;
+      if (page != null && (segments.isEmpty || (segments.length == 1 && segments.single == 'index.html'))) {
+        response.headers
+          ..contentType = ContentType('text', 'html', charset: 'utf-8')
+          ..set(HttpHeaders.cacheControlHeader, 'no-cache');
+        response.write(page);
+        return await response.close();
+      }
+      if (segments.length == 2 && segments.first == 'card') {
+        // Only for who has the room's code, only cards of the pool.
+        if (request.uri.queryParameters['code'] != code) return await refuse(HttpStatus.forbidden);
+        final card = _cards[segments[1]];
+        if (card != null && request.uri.queryParameters['try'] != null) {
+          final attempt = int.tryParse(request.uri.queryParameters['try']!);
+          final link = attempt == null || attempt < 0 ? null : await linkOf?.call(card, attempt);
+          if (link == null) return await refuse(HttpStatus.notFound);
+          response
+            ..statusCode = HttpStatus.found
+            ..headers.set(HttpHeaders.locationHeader, '$link')
+            ..headers.set(HttpHeaders.cacheControlHeader, 'max-age=3600');
+          return await response.close();
+        }
+        final file = card == null ? null : await imageOf?.call(card);
+        if (file == null || !await file.exists()) return await refuse(HttpStatus.notFound);
+        response.headers
+          ..contentType = switch (file.path.split('.').last.toLowerCase()) {
+            'png' => ContentType('image', 'png'),
+            'webp' => ContentType('image', 'webp'),
+            _ => ContentType('image', 'jpeg'),
+          }
+          ..set(HttpHeaders.cacheControlHeader, 'max-age=3600');
+        await response.addStream(file.openRead());
+        return await response.close();
+      }
+      return await refuse(HttpStatus.notFound);
+    } on Object {
+      // A browser that went away mid-answer, a picture that failed: nothing to tell.
+      try {
+        await refuse(HttpStatus.internalServerError);
+      } on Object {
+        // The answer was already on its way.
+      }
+    }
+  }
+
+  Future<void> _serve(HttpRequest request) async {
+    if (!WebSocketTransformer.isUpgradeRequest(request)) return _serveFile(request);
     final socket = await WebSocketTransformer.upgrade(request);
     _Client? client;
     socket.listen((data) {
@@ -123,12 +210,26 @@ class RoomHost {
             'players': [for (final p in players) playerToJson(p)],
           }));
           _publishPlayers();
+        case 'ready':
+          // Said in the lobby, before the game: who is set for the host to start.
+          if (client case final c? when state.value.phase == RoomPhase.lobby) {
+            c.ready = message['ready'] == true;
+            _publishPlayers();
+          }
         case 'pick':
           if (client case final c?) pick(c.seat, '${message['card']}');
       }
     }, onDone: () {
       if (client case final c?) {
         c.connected = false;
+        if (state.value.phase == RoomPhase.lobby) {
+          // Gone before the game: the seat is free again, nobody is dealt in for it.
+          _clients.remove(c.seat);
+        } else if (_draft case final draft?) {
+          // Gone during a draft: the seat is played for them, the others go on.
+          draft.leave(c.seat);
+          _publishDraft();
+        }
         _publishPlayers();
       }
     }, onError: (_) {});
@@ -144,12 +245,17 @@ class RoomHost {
 
   /// Everyone seated: the host, then the people, then the bots of a draft.
   List<RoomPlayer> get players => [
-        (seat: 0, name: hostName, bot: false, connected: true),
-        for (final c in _clients.values) (seat: c.seat, name: c.name, bot: false, connected: c.connected),
+        (seat: 0, name: hostName, bot: false, connected: true, ready: true),
+        for (final c in _clients.values)
+          (seat: c.seat, name: c.name, bot: false, connected: c.connected, ready: c.ready),
         if (_draft case final draft?)
           for (var seat = 0; seat < draft.seats; seat++)
-            if (!draft.humans.contains(seat)) (seat: seat, name: 'Bot $seat', bot: true, connected: true),
+            if (!draft.humans.contains(seat)) (seat: seat, name: 'Bot $seat', bot: true, connected: true, ready: true),
       ]..sort((a, b) => a.seat - b.seat);
+
+  /// Whether everyone seated said they are ready: the game starts only
+  /// then. The host is, and so is a room with nobody else in it.
+  bool get everyoneReady => _clients.values.every((c) => c.ready);
 
   void _publishPlayers() {
     final list = players;
@@ -276,6 +382,9 @@ class _Client {
   final String name;
   final WebSocket socket;
   bool connected = true;
+
+  /// Whether the player said they are ready for the game to start.
+  bool ready = false;
 
   void send(String message) {
     if (connected) socket.add(message);

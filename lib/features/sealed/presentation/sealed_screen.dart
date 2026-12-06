@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -19,6 +19,7 @@ import '../../card_render/generated_card.dart';
 import '../../card_text/presentation/card_details_sheet.dart';
 import '../../catalog/domain/models.dart';
 import '../../packs/domain/pack_source.dart';
+import '../../packs/presentation/booster_to_open.dart';
 import '../../packs/presentation/opening_mode.dart';
 import '../../packs/presentation/pack_stack.dart';
 import '../../pools/domain/pool.dart';
@@ -134,6 +135,127 @@ class _SealedViewState extends ConsumerState<SealedView> {
 
   /// The stack opened on its spread at once.
   bool _allAtOnce = false;
+
+  /// The booster in hand while the deal's boosters are opened one by one
+  /// (see [openBoostersProvider]), and whether it is torn open, its cards
+  /// showing; `null` once they all are, or when they are not opened by hand.
+  late int? _opening = ref.read(openBoostersProvider) && _packs.isNotEmpty ? 0 : null;
+  bool _torn = false;
+
+  /// The booster in hand is open: its first card was seen in the tear.
+  void _tearOpen() => setState(() {
+        _torn = true;
+        _revealed.add((_opening!, 0));
+      });
+
+  /// On to the next booster; after the last, to the whole pool, face up.
+  void _nextBooster() => setState(() {
+        final next = _opening! + 1;
+        _torn = false;
+        if (next < _packs.length) {
+          _opening = next;
+        } else {
+          _endOpening();
+        }
+      });
+
+  /// Every booster open at once: the whole pool, face up.
+  void _endOpening() {
+    _opening = null;
+    _torn = false;
+    _revealed.addAll([
+      for (final (p, pack) in _packs.indexed)
+        for (var s = 0; s < pack.length; s++) (p, s),
+    ]);
+    _allAtOnce = true;
+  }
+
+  /// The boosters opened one by one: the one in hand sealed, then its
+  /// cards, turned as a loose pack's are, before the next.
+  Widget _openingScreen(BuildContext context, int index) {
+    final l10n = AppLocalizations.of(context);
+    final swipe = ref.watch(openingModeProvider) == OpeningMode.swipe;
+    final pack = _packs[index];
+    final last = index == _packs.length - 1;
+    final count = l10n.boosterOf(index + 1, _packs.length);
+    return Scaffold(
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(widget.title),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(24),
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text('${widget.subtitle} · $count', key: const Key('sealedBoosterCount')),
+          ),
+        ),
+        actions: [
+          IconButton(
+            key: const Key('sealedSkipOpening'),
+            tooltip: l10n.skipOpening,
+            icon: const Icon(Icons.skip_next),
+            onPressed: () => setState(_endOpening),
+          ),
+          ExitButton(message: l10n.exitSealed),
+        ],
+      ),
+      body: !_torn
+          ? BoosterToOpen(
+              play: widget.play,
+              label: widget.title,
+              game: widget.game ?? Game.ygo,
+              packKey: ValueKey('sealedBooster-$_deals-$index'),
+              onOpen: _tearOpen,
+              onTear: () => CardTile(card: pack.first),
+              below: [
+                const SizedBox(height: 4),
+                Text(count, style: Theme.of(context).textTheme.labelMedium),
+              ],
+            )
+          : swipe
+              ? PackStack(
+                  key: ValueKey('sealedOpen-$_deals-$index'),
+                  cards: pack,
+                  asideHint: true,
+                  onFlyOut: (i, {required left}) => setState(() {
+                    _revealed.add((index, i));
+                    if (left) _aside.add((index, i));
+                  }),
+                )
+              : CardGrid(
+                  key: ValueKey('sealedOpen-$_deals-$index'),
+                  itemCount: pack.length,
+                  itemBuilder: (context, i) => _tile((pack: index, slot: i, card: pack[i])),
+                ),
+      bottomNavigationBar: !_torn
+          ? null
+          : SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: swipe || [for (var i = 0; i < pack.length; i++) (index, i)].every(_revealed.contains)
+                            ? null
+                            : () => setState(() => _revealed.addAll([for (var i = 0; i < pack.length; i++) (index, i)])),
+                        child: Text(l10n.revealAll),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        key: const Key('sealedNextBooster'),
+                        onPressed: _nextBooster,
+                        child: Text(last ? l10n.seePool : l10n.nextBooster),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+    );
+  }
 
   /// The cards set aside (as (pack, slot)): swiped left in the stack, or
   /// moved across in the spread; listed apart, out of the export's deck.
@@ -265,6 +387,8 @@ class _SealedViewState extends ConsumerState<SealedView> {
         _aside.clear();
         _deals++;
         _allAtOnce = false;
+        _opening = ref.read(openBoostersProvider) && _packs.isNotEmpty ? 0 : null;
+        _torn = false;
         _stop();
       });
 
@@ -389,8 +513,13 @@ class _SealedViewState extends ConsumerState<SealedView> {
     }
   }
 
+  // Every way back asks first, as the red exit does.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ExitGuard(message: AppLocalizations.of(context).exitSealed, child: _screen(context));
+
+  Widget _screen(BuildContext context) {
+    if (_opening case final index?) return _openingScreen(context, index);
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final swipe = ref.watch(openingModeProvider) == OpeningMode.swipe;

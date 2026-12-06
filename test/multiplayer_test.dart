@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -36,6 +37,9 @@ Future<void> until(bool Function() ready, {Duration limit = const Duration(secon
 }
 
 void main() {
+  addressTests();
+  leaveTests();
+  browserTests();
   test('people pick at their own pace; the pass moves once all are done, bots filling the rest', () {
     final draft = MultiDraft([DraftRound(_Packs(3))], seats: 4, humans: {0, 2}, random: Random(1));
     expect(draft.waitingOn, {0, 2});
@@ -74,8 +78,10 @@ void main() {
     expect(decodeMessage('not json'), isNull);
     expect(decodeMessage('{"x":1}'), isNull, reason: 'no type');
     expect(newRoomCode((n) => 0), 'AAAA');
-    final player = playerFromJson(playerToJson((seat: 2, name: 'Bob', bot: false, connected: true)));
+    final player = playerFromJson(playerToJson((seat: 2, name: 'Bob', bot: false, connected: true, ready: true)));
     expect(player.name, 'Bob');
+    expect(player.ready, isTrue);
+    expect(playerFromJson(const {'seat': 1, 'name': 'Old'}).ready, isFalse, reason: 'not said: not ready');
   });
 
   test('a host deals sealed and runs a draft with a player over the loopback', () async {
@@ -96,6 +102,21 @@ void main() {
     expect(client.state.value.poolName, 'Room pool');
     await until(() => host.state.value.players.length == 2);
     expect(host.state.value.players.map((p) => p.name), ['Host', 'Bob']);
+
+    // Bob says he is ready, then not any more; the host always is. The
+    // game waits for everyone.
+    expect(host.state.value.players.map((p) => p.ready), [true, false]);
+    expect(host.everyoneReady, isFalse);
+    client.setReady(true);
+    await until(() => host.state.value.players.last.ready);
+    await until(() => client.state.value.players.last.ready);
+    expect(host.everyoneReady, isTrue);
+    client.setReady(false);
+    await until(() => !host.state.value.players.last.ready);
+    expect(host.everyoneReady, isFalse);
+    client.setReady(true);
+    await until(() => host.state.value.players.last.ready);
+    expect(host.everyoneReady, isTrue);
 
     // A wrong code is refused.
     final intruder = RoomClient();
@@ -132,6 +153,106 @@ void main() {
     await host.stop();
     await until(() => client.state.value.status == ClientStatus.closed);
     await client.close();
+  });
+}
+
+void leaveTests() {
+  test('a player who leaves a draft is played for: the others go on to the end', () {
+    final draft = MultiDraft(
+      [DraftRound(_Packs(4), picks: 1, burn: 1)],
+      seats: 3,
+      humans: {0, 1},
+      random: Random(1),
+    );
+    expect(draft.waitingOn, {0, 1});
+    // Seat 1 leaves before picking: nobody waits on it any more.
+    draft.leave(1);
+    expect(draft.waitingOn, {0});
+    expect(draft.pools[1], hasLength(1), reason: 'its hand was played');
+    expect(draft.pickFor(1, draft.packFor(1).first.id), isFalse, reason: 'it no longer picks itself');
+    // Seat 0 alone plays the draft out.
+    var guard = 0;
+    while (!draft.isFinished && guard++ < 100) {
+      expect(draft.pickFor(0, draft.packFor(0).first.id), isTrue);
+    }
+    expect(draft.isFinished, isTrue);
+    expect(draft.pools.map((p) => p.length), everyElement(2), reason: 'two picks each from packs of four');
+
+    // Everyone gone: the draft still ends, no one left to wait on.
+    final empty = MultiDraft([DraftRound(_Packs(3), picks: 1)], seats: 2, humans: {0, 1}, random: Random(1));
+    empty.leave(0);
+    expect(empty.isFinished, isFalse);
+    empty.leave(1);
+    expect(empty.isFinished, isTrue);
+  });
+}
+
+void browserTests() {
+  test('the host serves a page to browsers, and the pictures of its cards to who has the code', () async {
+    final temp = await Directory.systemTemp.createTemp('opack-room-');
+    addTearDown(() => temp.delete(recursive: true));
+    final picture = await File('${temp.path}/card.png').writeAsBytes([1, 2, 3]);
+    const known = CardData(id: 'X-1', names: {'en': 'Alpha'}, rarity: Rarity.common);
+    const bare = CardData(id: 'X 2/b', names: {'en': 'Beta'}, rarity: Rarity.common);
+    final pool = Pool.empty(Game.ygo, name: 'p').withSource(const CardsSource([known, bare]), cards: [known, bare]);
+    final host = RoomHost(
+      play: PlayPool.resolve(pool, sets: const {}, cubes: const {}),
+      hostName: 'Host',
+      page: '<html>the page</html>',
+      imageOf: (card) async => card.id == 'X-1' ? picture : null,
+      // X-1's picture lives at its second place; the others nowhere on the web.
+      linkOf: (card, attempt) async =>
+          card.id == 'X-1' && attempt == 1 ? Uri.parse('https://images.example.com/cards/1.jpg?a=b') : null,
+      random: Random(3),
+    );
+    await host.start();
+    addTearDown(host.stop);
+    final http = HttpClient();
+    addTearDown(http.close);
+    String? lastLocation;
+    Future<(int, ContentType?, List<int>)> get(String path, {String method = 'GET'}) async {
+      final request = await http.openUrl(method, Uri.parse('http://127.0.0.1:${host.port}$path'));
+      // Redirects are read, not followed: where a picture is pointed to is the answer.
+      request.followRedirects = false;
+      final response = await request.close();
+      lastLocation = response.headers.value(HttpHeaders.locationHeader);
+      final body = await response.fold<List<int>>([], (all, chunk) => all..addAll(chunk));
+      return (response.statusCode, response.headers.contentType, body);
+    }
+
+    expect(host.browserLink('192.168.1.10:5000'), 'http://192.168.1.10:5000/?code=${host.code}');
+    expect(host.everyoneReady, isTrue, reason: 'alone in the room: nobody to wait for');
+    for (final path in ['/', '/index.html', '/?code=${host.code}']) {
+      final (status, type, body) = await get(path);
+      expect(status, 200, reason: path);
+      expect(type?.mimeType, 'text/html');
+      expect(String.fromCharCodes(body), '<html>the page</html>');
+    }
+    final (status, type, body) = await get('/card/X-1?code=${host.code}');
+    expect((status, type?.mimeType), (200, 'image/png'));
+    expect(body, [1, 2, 3]);
+    // Asked where the picture lives: pointed to its place on the web, or
+    // told there is none there, for the browser to try the next.
+    expect((await get('/card/X-1?code=${host.code}&try=1')).$1, 302);
+    expect(lastLocation, 'https://images.example.com/cards/1.jpg?a=b');
+    expect((await get('/card/X-1?code=${host.code}&try=0')).$1, 404, reason: 'nothing at the first place');
+    expect((await get('/card/X-1?code=${host.code}&try=7')).$1, 404, reason: 'no such place');
+    expect((await get('/card/X-1?code=${host.code}&try=x')).$1, 404);
+    expect((await get('/card/X-1?code=ZZZZ&try=1')).$1, 403, reason: 'not without the code either');
+    expect((await get('/card/X-1')).$1, 403, reason: 'no code');
+    expect((await get('/card/X-1?code=ZZZZ')).$1, 403);
+    expect((await get('/card/${Uri.encodeComponent('X 2/b')}?code=${host.code}')).$1, 404, reason: 'no picture');
+    expect((await get('/card/nope?code=${host.code}')).$1, 404, reason: 'not a card of the pool');
+    expect((await get('/card/..%2F..%2Fsecret?code=${host.code}')).$1, 404);
+    expect((await get('/anything')).$1, 404);
+    expect((await get('/', method: 'POST')).$1, 405);
+
+    // Without a page the address answers nothing to a browser.
+    final plain = RoomHost(play: host.play, hostName: 'Host', random: Random(3));
+    await plain.start();
+    addTearDown(plain.stop);
+    final request = await http.getUrl(Uri.parse('http://127.0.0.1:${plain.port}/'));
+    expect((await request.close()).statusCode, 404);
   });
 }
 

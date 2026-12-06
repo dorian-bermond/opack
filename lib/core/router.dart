@@ -11,6 +11,8 @@ import '../features/pools/presentation/pool_composition_screen.dart';
 import '../features/pools/presentation/pool_details_screen.dart';
 import '../features/pools/presentation/pool_editor_screen.dart';
 import '../features/pools/presentation/pool_formats_screen.dart';
+import '../features/pools/presentation/pool_stats_screen.dart';
+import '../features/card_info/domain/card_filter.dart';
 import '../features/pools/presentation/pools_screen.dart';
 import '../features/pools/presentation/tag_wheel_screen.dart';
 import '../features/pools/presentation/tierlist_screen.dart';
@@ -26,8 +28,9 @@ const cubesPath = '/cubes';
 /// `/settings`: the settings page.
 const settingsPath = '/settings';
 
-/// `/game/<game>/pool/<id>/<mode>`, mode being `open`, `sealed`, `draft`,
-/// `edit` or `details`. The game segment keeps pool ids unique per game.
+/// `/game/<game>/pool/<id>/<mode>`, mode being one of the pool's pages
+/// routed below (`open`, `sealed`, `draft`, `edit`, `details`…). The game
+/// segment keeps pool ids unique per game.
 String poolModePath(Game game, String poolId, String mode) =>
     '/game/${game.name}/pool/${Uri.encodeComponent(poolId)}/$mode';
 
@@ -106,6 +109,14 @@ final router = GoRouter(
             GoRoute(
               path: 'pool/:pool/copies',
               builder: (context, state) => CopiesScreen(poolId: _pool(state)),
+            ),
+            GoRoute(
+              path: 'pool/:pool/stats',
+              // The editor hands over its filters, to start with the same cards.
+              builder: (context, state) => PoolStatsScreen(
+                poolId: _pool(state),
+                filter: switch (state.extra) { final CardFilter filter => filter, _ => null },
+              ),
             ),
             GoRoute(
               path: 'pool/:pool/composition',

@@ -6,7 +6,8 @@ import 'package:http/http.dart' as http;
 
 import '../../features/card_info/data/dotgg_one_piece.dart';
 import '../../features/catalog/domain/models.dart';
-import 'card_image_cache.dart';
+import 'card_image_cache.dart';
+import '../../core/net/timeout_client.dart';
 
 /// One picture a card can be shown with: its [key] (see
 /// [CardData.artwork]), a [label] naming the scan, whether it is the
@@ -20,7 +21,7 @@ typedef Artwork = ({String key, String label, bool own, String? language, bool s
 /// language. Yu-Gi-Oh!: every scan on the Yu-Gi-Oh! wiki (each set, region,
 /// rarity and edition), then YGOPRODeck's pictures (alternate artworks).
 class ArtworkSearch {
-  ArtworkSearch({http.Client? client}) : _client = client ?? http.Client();
+  ArtworkSearch({http.Client? client}) : _client = client ?? TimeoutClient();
 
   final http.Client _client;
 

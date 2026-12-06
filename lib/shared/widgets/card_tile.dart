@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,11 +9,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/settings/card_languages.dart';
 import '../../features/card_render/generated_card.dart';
 import '../../features/card_text/presentation/card_details_sheet.dart';
-import '../../features/card_text/data/card_text_repository.dart';
 import '../../features/catalog/domain/models.dart';
 import '../../features/pools/presentation/pool_loader.dart';
 import '../../l10n/app_localizations.dart';
 import '../images/card_image_cache.dart';
+import '../../core/settings/saved_setting.dart';
 
 /// The colors chosen for rarities, over the defaults; saved across
 /// launches. [RarityPresentation.color] reads them.
@@ -99,20 +99,9 @@ extension BoosterTypePresentation on BoosterType {
 enum RarityMarker { none, border, dot }
 
 /// The chosen [RarityMarker], saved across launches.
-final rarityMarkerProvider = NotifierProvider<RarityMarkerSetting, RarityMarker>(RarityMarkerSetting.new);
-
-class RarityMarkerSetting extends Notifier<RarityMarker> {
-  static const _key = 'rarityMarker';
-
-  @override
-  RarityMarker build() =>
-      RarityMarker.values.asNameMap()[ref.read(sharedPreferencesProvider).getString(_key)] ?? RarityMarker.none;
-
-  void select(RarityMarker marker) {
-    ref.read(sharedPreferencesProvider).setString(_key, marker.name);
-    state = marker;
-  }
-}
+final rarityMarkerProvider = NotifierProvider<SavedChoice<RarityMarker>, RarityMarker>(
+  () => SavedChoice('rarityMarker', RarityMarker.values, RarityMarker.none),
+);
 
 /// Width over height of a card: Yu-Gi-Oh! cards are 59 × 86 mm, MtG and
 /// One Piece ones 63 × 88 mm.

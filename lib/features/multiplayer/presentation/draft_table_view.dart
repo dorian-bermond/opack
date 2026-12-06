@@ -1,28 +1,48 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/card_tile.dart';
+import '../../catalog/domain/models.dart';
 import '../../draft/domain/draft_session.dart';
+import '../../packs/presentation/booster_to_open.dart';
+import '../../pools/domain/play_pool.dart';
 import '../domain/protocol.dart';
 
 /// One seat of a draft played with others: the pack in hand to pick
 /// from, who the pass waits on, and the pool once it is over. The same
 /// for the host and for a player, fed by a [SeatView].
-class DraftTableView extends StatelessWidget {
-  const DraftTableView({super.key, required this.seat, required this.onPick, this.title});
+class DraftTableView extends ConsumerStatefulWidget {
+  const DraftTableView({super.key, required this.seat, required this.onPick, this.title, this.play, this.label = ''});
 
-  final ValueListenable<SeatView?> seat;
+  /// The seat as the room last told it, `null` until it does.
+  final SeatView? seat;
   final void Function(String cardId) onPick;
   final String? title;
+
+  /// The pool drafted, for its booster's picture; a plain pack showing
+  /// [label] without it (a player who only joined).
+  final PlayPool? play;
+  final String label;
+
+  @override
+  ConsumerState<DraftTableView> createState() => _DraftTableViewState();
+}
+
+class _DraftTableViewState extends ConsumerState<DraftTableView> {
+  /// The last round whose booster this seat opened: each round's first
+  /// pack comes sealed (see [openBoostersProvider]), the ones passed do not.
+  int _openedRound = 0;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    return ValueListenableBuilder<SeatView?>(
-      valueListenable: seat,
-      builder: (context, view, _) {
+    final view = widget.seat;
+    final title = widget.title;
+    final onPick = widget.onPick;
+    return Builder(
+      builder: (context) {
         if (view == null) return const Center(child: CircularProgressIndicator());
         if (view.finished) {
           final pool = [...view.pool]..sort((a, b) => b.rarity.index.compareTo(a.rarity.index));
@@ -53,7 +73,20 @@ class DraftTableView extends StatelessWidget {
               ),
             ],
           ),
-          body: Opacity(
+          body: ref.watch(openBoostersProvider) &&
+                  view.pick == 1 &&
+                  _openedRound < view.round &&
+                  !waiting &&
+                  view.pack.isNotEmpty
+              ? BoosterToOpen(
+                  play: widget.play,
+                  label: widget.play?.name ?? widget.label,
+                  game: widget.play?.pool.game ?? Game.mtg,
+                  packKey: ValueKey('draftBooster-${view.round}'),
+                  onOpen: () => setState(() => _openedRound = view.round),
+                  onTear: () => CardTile(card: view.pack.first),
+                )
+              : Opacity(
             opacity: waiting ? 0.6 : 1,
             child: CardGrid(
               itemCount: view.pack.length,

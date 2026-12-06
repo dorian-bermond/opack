@@ -54,13 +54,33 @@ class MultiDraft {
   /// The people the pass still waits on.
   Set<int> get waitingOn => isFinished ? const {} : {for (final seat in humans) if (!doneFor(seat)) seat};
 
-  /// [seat] takes (or burns) the card [cardId] from the pack in hand.
-  /// Answers whether something happened: nothing while the seat is done
-  /// for the pass or the card is not in hand.
-  bool pickFor(int seat, String cardId) {
-    if (isFinished || !humans.contains(seat) || doneFor(seat)) return false;
-    final card = _packs[seat].where((c) => c.id == cardId).firstOrNull;
-    if (card == null) return false;
+  /// The people who left: their seat is played for them from then on.
+  final _left = <int>{};
+
+  /// [seat]'s player is gone: the hand in progress is finished as a bot
+  /// would (the best cards picked, the worst burned), and so is every
+  /// later one, so the others are not left waiting on it.
+  void leave(int seat) {
+    if (isFinished || !humans.contains(seat) || !_left.add(seat)) return;
+    _advance();
+  }
+
+  /// Plays the hands of those who left, then ends the pass once nobody is
+  /// waited on, as often as that holds (everyone may be gone).
+  void _advance() {
+    while (!isFinished) {
+      for (final seat in _left) {
+        while (!doneFor(seat)) {
+          _apply(seat, _botChoice(_packs[seat], best: phaseFor(seat) == DraftPhase.pick));
+        }
+      }
+      if (waitingOn.isNotEmpty) return;
+      _endPass();
+    }
+  }
+
+  /// [seat] takes [card] from its pack, or burns it, as its phase says.
+  void _apply(int seat, CardData card) {
     if (phaseFor(seat) == DraftPhase.pick) {
       _take(seat, card);
       _picked[seat] = (_picked[seat] ?? 0) + 1;
@@ -68,7 +88,17 @@ class MultiDraft {
       _packs[seat].remove(card);
       _burned[seat] = (_burned[seat] ?? 0) + 1;
     }
-    if (waitingOn.isEmpty) _endPass();
+  }
+
+  /// [seat] takes (or burns) the card [cardId] from the pack in hand.
+  /// Answers whether something happened: nothing while the seat is done
+  /// for the pass or the card is not in hand.
+  bool pickFor(int seat, String cardId) {
+    if (isFinished || !humans.contains(seat) || doneFor(seat)) return false;
+    final card = _packs[seat].where((c) => c.id == cardId).firstOrNull;
+    if (card == null || _left.contains(seat)) return false;
+    _apply(seat, card);
+    _advance();
     return true;
   }
 

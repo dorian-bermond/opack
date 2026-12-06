@@ -1,7 +1,8 @@
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opack/features/packs/presentation/sealed_pack.dart';
 import 'package:opack/features/card_info/data/card_info_repository.dart';
 import 'package:opack/features/card_info/domain/card_filter.dart';
 import 'package:opack/features/card_info/domain/card_info.dart';
@@ -234,8 +235,9 @@ void main() {
   });
 }
 
-Future<ProviderContainer> _mtgContainer(WidgetTester tester, Map<String, CardInfo> infos) async {
-  SharedPreferences.setMockInitialValues({});
+Future<ProviderContainer> _mtgContainer(WidgetTester tester, Map<String, CardInfo> infos,
+    {bool openBoosters = false}) async {
+  SharedPreferences.setMockInitialValues({'openBoosters': openBoosters});
   final prefs = await SharedPreferences.getInstance();
   final store = MemoryCardInfoStore();
   await store.save('p', infos);
@@ -295,6 +297,46 @@ void mtgPiles() {
     expect(
         find.descendant(of: find.byKey(const ValueKey('draftPile-6')), matching: find.byKey(const ValueKey('draftPoolCard-0'))),
         findsOneWidget);
+  });
+
+  testWidgets("each round's booster comes sealed, torn open before its cards are picked", (tester) async {
+    tester.view.physicalSize = const Size(1000, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const pack = [
+      CardData(id: 'X-1', names: {'en': 'Alpha'}, rarity: Rarity.common),
+      CardData(id: 'X-2', names: {'en': 'Beta'}, rarity: Rarity.common),
+    ];
+    final container = await _mtgContainer(tester, const {}, openBoosters: true);
+    await tester.pumpWidget(_app(
+      container,
+      DraftView(newSession: () => DraftSession(const _FixedPacks(pack), rounds: 2, seats: 2)),
+    ));
+    await tester.pumpAndSettle();
+    Finder pick(String id) => find.byKey(ValueKey('draftPick-$id'));
+    Future<void> take(String id) async {
+      await tester.tap(pick(id));
+      await tester.pumpAndSettle();
+      await tester.tap(pick(id));
+      await tester.pumpAndSettle();
+    }
+
+    // Round 1: sealed, nothing to pick until it is torn open.
+    expect(find.byType(SealedPack), findsOneWidget);
+    expect(pick('X-1'), findsNothing);
+    await tester.tap(find.byType(SealedPack));
+    await tester.pumpAndSettle();
+    expect(find.byType(SealedPack), findsNothing);
+    await take('X-1');
+    // The pack passed on comes open.
+    expect(find.byType(SealedPack), findsNothing);
+    await take(tester.widgetList(pick('X-1')).isEmpty ? 'X-2' : 'X-1');
+    // Round 2: a new booster, sealed again.
+    expect(find.byType(SealedPack), findsOneWidget);
+    expect(pick('X-1'), findsNothing);
+    await tester.tap(find.byType(SealedPack));
+    await tester.pumpAndSettle();
+    expect(pick('X-1'), findsOneWidget);
   });
 
   testWidgets('a click sets a card of the pack apart, a second click picks it, a right-click shows it', (tester) async {

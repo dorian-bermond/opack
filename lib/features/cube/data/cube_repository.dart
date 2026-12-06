@@ -10,6 +10,7 @@ import '../../catalog/data/catalog_repository.dart';
 import '../../catalog/domain/models.dart';
 import '../domain/cube.dart';
 import '../domain/cube_parsers.dart';
+import '../../../core/net/timeout_client.dart';
 
 /// Imported cubes, saved as JSON files in the app support directory.
 class CubeStore {
@@ -28,8 +29,9 @@ class CubeStore {
       if (file is! File || !file.path.endsWith('.json')) continue;
       try {
         cubes.add(Cube.fromJson(jsonDecode(await file.readAsString()) as Map<String, dynamic>));
-      } on FormatException {
-        // Skip a corrupt file rather than hiding every cube.
+      } on Object {
+        // Skip a corrupt file (not JSON, or a field missing or ill-typed)
+        // rather than hiding every cube.
       }
     }
     return cubes..sort((a, b) => b.importedAt.compareTo(a.importedAt));
@@ -81,7 +83,7 @@ Future<Cube> importCubeCobra(String input, CatalogRepository catalog, {http.Clie
   final id = cubeCobraId(input);
   if (id.isEmpty) throw CubeImportException('Empty cube ID');
   final uri = Uri.https('cubecobra.com', '/cube/api/cubeJSON/${Uri.encodeComponent(id)}');
-  final response = await (client ?? http.Client()).get(uri);
+  final response = await (client ?? TimeoutClient()).get(uri);
   if (response.statusCode != 200) {
     throw CubeImportException('CubeCobra: HTTP ${response.statusCode} for "$id"');
   }

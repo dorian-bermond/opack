@@ -1,19 +1,20 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/app_localizations.dart';
-import '../../card_text/data/card_text_repository.dart';
 import '../../../shared/widgets/card_tile.dart';
 import '../../../shared/widgets/exit_button.dart';
 import '../../../shared/widgets/size_sliders.dart';
 import '../../catalog/domain/models.dart';
 import '../../packs/domain/pack_source.dart';
+import '../../packs/presentation/booster_to_open.dart';
 import '../../pools/domain/pool.dart';
 import '../../pools/domain/play_pool.dart';
 import '../../pools/presentation/pool_loader.dart';
 import '../../pools/presentation/pool_view.dart';
 import '../domain/draft_session.dart';
 import 'draft_pool_panel.dart';
+import '../../../core/settings/saved_setting.dart';
 
 class DraftScreen extends StatelessWidget {
   const DraftScreen({super.key, required this.game, required this.poolId, this.formatId});
@@ -57,19 +58,7 @@ class DraftScreen extends StatelessWidget {
 /// Whether the pack's cards size themselves to the room left above the
 /// pool zone (the default), saved across launches; off, the draft's
 /// gallery size and spacing settings apply.
-final draftAutoSizeProvider = NotifierProvider<DraftAutoSize, bool>(DraftAutoSize.new);
-
-class DraftAutoSize extends Notifier<bool> {
-  static const _key = 'draftAutoSize';
-
-  @override
-  bool build() => ref.read(sharedPreferencesProvider).getBool(_key) ?? true;
-
-  void set(bool on) {
-    ref.read(sharedPreferencesProvider).setBool(_key, on);
-    state = on;
-  }
-}
+final draftAutoSizeProvider = NotifierProvider<SavedBool, bool>(() => SavedBool('draftAutoSize'));
 
 /// Runs a draft from [newSession]; restarting creates a new one.
 class DraftView extends ConsumerStatefulWidget {
@@ -121,6 +110,10 @@ class _DraftViewState extends ConsumerState<DraftView> with TickerProviderStateM
   }
 
   late DraftSession _session = widget.newSession();
+
+  /// The last round whose booster the drafter opened: each round's first
+  /// pack comes sealed (see [openBoostersProvider]), the ones passed do not.
+  int _openedRound = 0;
 
   /// The card a click set apart; a second click on it commits the pick.
   CardData? _preselected;
@@ -203,8 +196,17 @@ class _DraftViewState extends ConsumerState<DraftView> with TickerProviderStateM
         ),
       );
 
+  // Every way back asks first, as the red exit does.
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return ExitGuard(
+      message: _session.isFinished ? l10n.exitDraftDone : l10n.exitDraft,
+      child: _screen(context),
+    );
+  }
+
+  Widget _screen(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final session = _session;
 
@@ -219,7 +221,10 @@ class _DraftViewState extends ConsumerState<DraftView> with TickerProviderStateM
             IconButton(
               tooltip: l10n.restart,
               icon: const Icon(Icons.refresh),
-              onPressed: () => setState(() => _session = widget.newSession()),
+              onPressed: () => setState(() {
+                _session = widget.newSession();
+                _openedRound = 0;
+              }),
             ),
             ExitButton(message: l10n.exitDraftDone),
           ],
@@ -263,7 +268,16 @@ class _DraftViewState extends ConsumerState<DraftView> with TickerProviderStateM
       body: Column(
         children: [
           Expanded(
-            child: _PackGrid(
+            child: ref.watch(openBoostersProvider) && session.pick == 1 && _openedRound < session.round
+                ? BoosterToOpen(
+                    play: widget.play,
+                    label: widget.play?.name ?? '',
+                    game: widget.play?.pool.game ?? Game.mtg,
+                    packKey: ValueKey('draftBooster-${session.round}'),
+                    onOpen: () => setState(() => _openedRound = session.round),
+                    onTear: () => CardTile(card: session.currentPack.first),
+                  )
+                : _PackGrid(
               aspect: widget.play == null ? 63 / 88 : gameCardAspect(widget.play!.pool.game),
               itemCount: pack.length,
               itemBuilder: (context, i) {

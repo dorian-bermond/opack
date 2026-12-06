@@ -2,10 +2,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opack/shared/widgets/charts.dart';
+import 'package:opack/features/packs/presentation/sealed_pack.dart';
 import 'package:opack/core/settings/ygo_settings.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -370,6 +372,35 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('Gallery'), findsOneWidget, reason: 'back in the editor');
+    // The statistics are a page of their own: the breakdowns at a glance,
+    // then averages by group and a table along two groupings.
+    await tester.tap(find.byTooltip('Statistics'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Statistics · '), findsOneWidget);
+    expect(find.byKey(const Key('statsShown')), findsOneWidget);
+    expect(find.byKey(const Key('statsKeyNumbers')), findsOneWidget);
+    expect(find.byKey(const Key('statsSummary')), findsOneWidget);
+    // The rarities are shares of a whole: a ring.
+    expect(find.descendant(of: find.byKey(const Key('metric-rarity')), matching: find.byType(DonutChart)),
+        findsOneWidget);
+    await tester.tap(find.byKey(const Key('statsAveragesTab')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('statsAveragesTable')), findsOneWidget);
+    expect(find.text('Median'), findsOneWidget);
+    expect(find.text('All cards'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('statsTableTab')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('statsCrossTable')), findsOneWidget);
+    expect(find.text('Total'), findsNWidgets(3), reason: 'the totals, a column and a row, and the share chosen');
+    // What a player expects to open: the groups of one booster add up to its size.
+    await tester.tap(find.byKey(const Key('statsAsfansTab')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('statsAsfansTable')), findsOneWidget);
+    expect(find.byKey(const Key('statsAsfansChart')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('statsAsfansTable')), matching: find.text('9.00')), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Gallery'), findsOneWidget, reason: 'back in the editor again');
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('Circuit Break'), findsOneWidget);
@@ -378,7 +409,27 @@ void main() {
     await tester.tap(find.text('Sealed'));
     await settleLoading(tester);
     expect(find.text('Sealed pool'), findsOneWidget);
+    // The boosters come sealed, opened one by one: the first torn by a tap,
+    // its first card seen in the tear, the others face down.
+    expect(find.textContaining('Closed ×1 · 5 packs · Booster 1 of 5'), findsOneWidget);
+    expect(find.byType(CardTile), findsNothing);
+    await tester.tap(find.byType(SealedPack));
+    await tester.pumpAndSettle();
+    expect(find.byType(SealedPack), findsNothing);
+    final opened = tester.widgetList<CardTile>(find.byType(CardTile)).toList();
+    expect(opened.length, 9);
+    expect(opened.where((t) => t.revealed).length, 1);
+    // The next one comes sealed in turn.
+    await tester.tap(find.byKey(const Key('sealedNextBooster')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Booster 2 of 5'), findsWidgets);
+    expect(find.byType(SealedPack), findsOneWidget);
+    // All open at once: the whole pool, face up.
+    await tester.tap(find.byKey(const Key('sealedSkipOpening')));
+    await tester.pumpAndSettle();
     expect(find.textContaining('Closed ×1 · 5 packs · 45 cards'), findsOneWidget);
+    expect(find.byType(SealedPack), findsNothing);
+    expect(tester.widgetList<CardTile>(find.byType(CardTile)).every((t) => t.revealed), isTrue);
     // No back button: a red exit asks first, and cancelling stays.
     expect(find.byType(BackButton), findsNothing);
     await tester.tap(find.byKey(const Key('exitGame')));

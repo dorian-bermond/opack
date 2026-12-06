@@ -25,8 +25,9 @@ class PoolStore {
       if (file is! File || !file.path.endsWith('.json')) continue;
       try {
         pools.add(Pool.fromJson(jsonDecode(await file.readAsString()) as Map<String, dynamic>));
-      } on FormatException {
-        // Skip a corrupt file rather than hiding every pool.
+      } on Object {
+        // Skip a corrupt file (not JSON, or a field missing or ill-typed)
+        // rather than hiding every pool.
       }
     }
     return pools..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));

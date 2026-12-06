@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/settings/card_languages.dart';
@@ -305,7 +305,7 @@ class _YgoTexts extends ConsumerWidget {
           if (!languages.contains(uiLang)) OtherLanguageNote(lang: languages.first, wanted: uiLang),
           TabBar(tabs: [
             for (final lang in languages)
-              Tab(text: _languageName(l10n, lang)),
+              Tab(text: languageName(l10n, lang)),
           ]),
           Expanded(
             child: TabBarView(
@@ -324,12 +324,6 @@ class _YgoTexts extends ConsumerWidget {
       ),
     );
   }
-
-  String _languageName(AppLocalizations l10n, String lang) => switch (lang) {
-        'fr' => l10n.languageFrench,
-        'en' => l10n.languageEnglish,
-        _ => lang.toUpperCase(),
-      };
 }
 
 class _VersionList extends ConsumerWidget {

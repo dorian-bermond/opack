@@ -1,16 +1,20 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'dart:io';
+
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/settings/card_languages.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/images/card_image_cache.dart';
 import '../../card_text/data/card_text_repository.dart';
 import '../../pools/domain/play_pool.dart';
 import '../../pools/domain/pool.dart';
 import '../../pools/presentation/pool_loader.dart';
 import '../../sealed/presentation/sealed_screen.dart';
 import '../data/room_host.dart';
-import '../domain/protocol.dart';
+import '../data/room_tunnel.dart';
 import 'draft_table_view.dart';
 import 'room_widgets.dart';
 
@@ -44,6 +48,15 @@ class _RoomState extends ConsumerState<_Room> {
   RoomHost? _host;
   List<String> _addresses = const [];
   String? _error;
+
+  /// Whether this device can open the room to the internet (see [RoomTunnel]).
+  bool _canTunnel = false;
+  RoomTunnel? _tunnel;
+
+  /// The room's public address once opened to the internet.
+  Uri? _publicAddress;
+  bool _tunnelOpening = false;
+  String? _tunnelError;
   PlayFormat? _format;
   late int _seats;
   late final _name = TextEditingController(text: ref.read(sharedPreferencesProvider).getString(_nameKey) ?? '');
@@ -53,11 +66,79 @@ class _RoomState extends ConsumerState<_Room> {
     super.initState();
     _format = widget.play.pool.playFormats.firstOrNull;
     _seats = _format == null ? 2 : widget.play.seatsForFormat(_format!);
+    RoomTunnel.available().then((can) {
+      if (mounted && can) setState(() => _canTunnel = true);
+    });
+  }
+
+  /// Opens the room to players elsewhere, once the host agreed to what
+  /// that means; closes it again when it is open.
+  Future<void> _toggleTunnel() async {
+    final host = _host;
+    if (host == null || _tunnelOpening) return;
+    if (_tunnel case final open?) {
+      open.close();
+      setState(() {
+        _tunnel = null;
+        _publicAddress = null;
+      });
+      return;
+    }
+    final l10n = AppLocalizations.of(context);
+    final agreed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: const Key('tunnelConfirm'),
+        title: Text(l10n.roomInternetOpen),
+        content: Text(l10n.roomInternetConfirm),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.cancel)),
+          FilledButton(
+            key: const Key('tunnelConfirmed'),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l10n.roomInternetOpen),
+          ),
+        ],
+      ),
+    );
+    if (agreed != true || !mounted) return;
+    setState(() {
+      _tunnelOpening = true;
+      _tunnelError = null;
+    });
+    final support = await getApplicationSupportDirectory();
+    final tunnel = RoomTunnel(knownHosts: File('${support.path}/tunnel_known_hosts'))
+      ..onDropped = () {
+        if (!mounted) return;
+        setState(() {
+          _tunnel = null;
+          _publicAddress = null;
+          _tunnelError = AppLocalizations.of(context).roomInternetDropped;
+        });
+      };
+    try {
+      final address = await tunnel.open(host.port);
+      // The room was left meanwhile: nothing to show the link in.
+      if (!mounted || _host != host) return tunnel.close();
+      setState(() {
+        _tunnel = tunnel;
+        _publicAddress = address;
+        _tunnelOpening = false;
+      });
+    } on RoomTunnelException catch (e) {
+      if (mounted) {
+        setState(() {
+          _tunnelOpening = false;
+          _tunnelError = l10n.roomInternetFailed('$e');
+        });
+      }
+    }
   }
 
   @override
   void dispose() {
     _name.dispose();
+    _tunnel?.close();
     _host?.stop();
     super.dispose();
   }
@@ -65,8 +146,31 @@ class _RoomState extends ConsumerState<_Room> {
   Future<void> _open() async {
     final name = _name.text.trim();
     if (name.isEmpty) return;
+    // Read before anything is awaited: the pictures' language for the browsers.
+    final language = ref.read(cardLanguagesProvider).picture ?? Localizations.localeOf(context).languageCode;
     await ref.read(sharedPreferencesProvider).setString(_nameKey, name);
-    final host = RoomHost(play: widget.play, hostName: name);
+    // Players may join from a browser: the host hands them the page and
+    // the pictures it has or downloads.
+    final host = RoomHost(
+      play: widget.play,
+      hostName: name,
+      page: await rootBundle.loadString('assets/play/join.html'),
+      imageOf: (card) async {
+        final source = cardImageSource(card, language: language);
+        return source == null ? null : ref.read(cardImageProvider(source).future);
+      },
+      // A browser first gets a picture from where it lives on the web: the
+      // card's picture, then the ones it falls back on, in that order.
+      linkOf: (card, attempt) async {
+        final cache = ref.read(cardImageCacheProvider);
+        if (cache == null || !ref.read(cardImagesEnabledProvider)) return null;
+        var source = cardImageSource(card, language: language);
+        for (var i = 0; i < attempt && source != null; i++) {
+          source = source.fallback;
+        }
+        return source == null ? null : cache.linkOf(source);
+      },
+    );
     try {
       await host.start();
       final addresses = await host.addresses();
@@ -105,8 +209,10 @@ class _RoomState extends ConsumerState<_Room> {
             subtitle: l10n.packsCount(state.hostPacks!.length),
             deal: () => state.hostPacks!,
             canRedeal: false,
+            game: widget.play.pool.game,
+            play: widget.play,
           ),
-        RoomPhase.draft => DraftTableView(seat: _HostSeat(host.state), onPick: (id) => host.pick(0, id)),
+        RoomPhase.draft => DraftTableView(seat: state.hostSeat, onPick: (id) => host.pick(0, id), play: widget.play),
       },
     );
   }
@@ -187,9 +293,10 @@ class _RoomState extends ConsumerState<_Room> {
     final theme = Theme.of(context);
     final format = _format!;
     final people = state.players.where((p) => !p.bot).length;
+    // A draft seats everyone who joined, also past the seats asked for.
     final canStart = format.kind == FormatKind.sealed
         ? widget.play.canPlay(format, players: people)
-        : widget.play.canPlay(format, players: _seats);
+        : widget.play.canPlay(format, players: _seats > people ? _seats : people);
     return Scaffold(
       appBar: AppBar(title: Text(l10n.playTogether)),
       body: ListView(
@@ -211,11 +318,76 @@ class _RoomState extends ConsumerState<_Room> {
               ),
             ),
           if (_addresses.isEmpty) Text(l10n.noAddress, style: TextStyle(color: theme.colorScheme.error)),
+          if (_addresses.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(l10n.roomBrowserLink, style: theme.textTheme.labelLarge),
+            Text(l10n.roomBrowserHint, style: theme.textTheme.bodySmall),
+            for (final address in _addresses)
+              ListTile(
+                key: ValueKey('browserLink-$address'),
+                dense: true,
+                title: SelectableText(host.browserLink(address)),
+                trailing: IconButton(
+                  tooltip: l10n.copy,
+                  icon: const Icon(Icons.copy),
+                  onPressed: () => Clipboard.setData(ClipboardData(text: host.browserLink(address))),
+                ),
+              ),
+          ],
+          if (_canTunnel) ...[
+            const SizedBox(height: 8),
+            Text(l10n.roomInternet, style: theme.textTheme.labelLarge),
+            Text(l10n.roomInternetHint, style: theme.textTheme.bodySmall),
+            if (_publicAddress case final address?)
+              ListTile(
+                key: const Key('publicLink'),
+                dense: true,
+                title: SelectableText(host.publicLink(address)),
+                trailing: IconButton(
+                  tooltip: l10n.copy,
+                  icon: const Icon(Icons.copy),
+                  onPressed: () => Clipboard.setData(ClipboardData(text: host.publicLink(address))),
+                ),
+              ),
+            if (_tunnelError case final error?)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(error, style: TextStyle(color: theme.colorScheme.error)),
+              ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: OutlinedButton.icon(
+                  key: const Key('tunnelToggle'),
+                  icon: _tunnelOpening
+                      ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                      : Icon(_tunnel == null ? Icons.public : Icons.public_off),
+                  label: Text(_tunnelOpening
+                      ? l10n.roomInternetOpening
+                      : _tunnel == null
+                          ? l10n.roomInternetOpen
+                          : l10n.roomInternetClose),
+                  onPressed: _tunnelOpening ? null : _toggleTunnel,
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 8),
           Text(l10n.roomCode, style: theme.textTheme.labelLarge),
           SelectableText(host.code, key: const Key('roomCode'), style: theme.textTheme.headlineMedium),
           const SizedBox(height: 16),
           PlayersList(players: state.players, self: 0),
+          // Who is set: the game starts once everyone is.
+          if (people > 1)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                l10n.readyCount(state.players.where((p) => !p.bot && p.ready).length, people),
+                key: const Key('readyCount'),
+                style: theme.textTheme.bodySmall,
+              ),
+            ),
           const SizedBox(height: 16),
           Text(
             '${format.name} · ${format.kind == FormatKind.sealed ? l10n.modeSealed : l10n.modeDraft}'
@@ -225,33 +397,22 @@ class _RoomState extends ConsumerState<_Room> {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(l10n.roomTooSmall, style: TextStyle(color: theme.colorScheme.error)),
+            )
+          else if (!host.everyoneReady)
+            // The game waits for everyone to say they are ready.
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(l10n.roomWaitingReady, key: const Key('waitingReady'), style: theme.textTheme.bodySmall),
             ),
           const SizedBox(height: 12),
           FilledButton.icon(
             key: const Key('hostStart'),
             icon: const Icon(Icons.play_arrow),
             label: Text(l10n.startGame),
-            onPressed: canStart ? _start : null,
+            onPressed: canStart && host.everyoneReady ? _start : null,
           ),
         ],
       ),
     );
-  }
-}
-
-/// The host's seat out of the room's state, as a listenable of its own.
-class _HostSeat extends ValueNotifier<SeatView?> {
-  _HostSeat(this.source) : super(source.value.hostSeat) {
-    source.addListener(_sync);
-  }
-
-  final ValueListenable<RoomState> source;
-
-  void _sync() => value = source.value.hostSeat;
-
-  @override
-  void dispose() {
-    source.removeListener(_sync);
-    super.dispose();
   }
 }

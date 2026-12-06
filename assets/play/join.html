@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Opack</title>
+<style>
+  :root { color-scheme: dark; --bg: #16131c; --panel: #221d2b; --line: #3a3346; --ink: #ece7f3; --dim: #a79fb5;
+    --accent: #b69df8; --danger: #f2a0a0; --ok: #8fd6a0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; background: var(--panel); border-bottom: 1px solid var(--line);
+    padding: 10px 16px; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; }
+  /* Pushed to the right end of the header: the top right corner. */
+  button.gear { padding: 4px 10px; font-size: 20px; line-height: 1; border-radius: 10px; align-self: center;
+    margin-left: auto; }
+  button.gear.on { border-color: var(--accent); color: var(--accent); }
+  .setting { padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .setting .what { font-weight: 600; }
+  .setting .hint { color: var(--dim); font-size: 14px; margin: 2px 0 8px; }
+  .choices { display: flex; gap: 8px; flex-wrap: wrap; }
+  .choices button.picked { background: var(--accent); color: #1c1530; border-color: var(--accent); font-weight: 600; }
+  input[type=range] { padding: 0; max-width: 320px; accent-color: var(--accent); }
+  ul.players .ok { color: var(--ok); }
+  /* The pile: the top card large, the ones under it showing at its edges. */
+  .pile { position: relative; width: min(340px, 78vw); margin: 16px auto 24px; touch-action: pan-y; user-select: none; }
+  .pile .under { position: absolute; inset: 0; border-radius: 12px; background: var(--panel);
+    border: 1px solid var(--line); }
+  .pile .under.one { transform: translate(6px, 6px) rotate(1.5deg); }
+  .pile .under.two { transform: translate(12px, 12px) rotate(3deg); }
+  .pile .top { position: relative; border-radius: 12px; cursor: grab; transition: transform .18s ease, opacity .18s ease; }
+  .pile .top.held { transition: none; cursor: grabbing; }
+  .pile .stamp { position: absolute; top: 14px; padding: 4px 10px; border-radius: 8px; font-weight: 700;
+    border: 2px solid currentColor; background: rgba(0, 0, 0, .55); opacity: 0; pointer-events: none; }
+  .pile .stamp.keep { right: 14px; color: var(--ok); transform: rotate(8deg); }
+  .pile .stamp.aside { left: 14px; color: var(--danger); transform: rotate(-8deg); }
+  /* The picture is not dragged off on its own: the card is. */
+  .pile img { pointer-events: none; }
+  .pileRow { justify-content: center; }
+  button.ready.on { background: var(--ok); border-color: var(--ok); color: #10281a; font-weight: 600; }
+  header .sub { color: var(--dim); font-size: 14px; }
+  main { padding: 16px; max-width: 1100px; margin: 0 auto; }
+  h2 { font-size: 15px; color: var(--dim); font-weight: 600; margin: 20px 0 8px; }
+  p { margin: 8px 0; }
+  .dim { color: var(--dim); }
+  .error { color: var(--danger); }
+  label { display: block; font-size: 14px; color: var(--dim); margin: 12px 0 4px; }
+  input { width: 100%; max-width: 320px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); font: inherit; }
+  button { font: inherit; padding: 10px 16px; border-radius: 20px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); cursor: pointer; }
+  button.primary { background: var(--accent); color: #1c1530; border-color: var(--accent); font-weight: 600; }
+  button:disabled { opacity: .45; cursor: default; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 12px 0; }
+  ul.players { list-style: none; padding: 0; margin: 0; }
+  ul.players li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+  ul.players .me { color: var(--accent); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--card, 118px), 1fr)); gap: 8px; }
+  .card { position: relative; border-radius: 7px; overflow: hidden; background: var(--panel);
+    border: 1px solid var(--line); cursor: pointer; padding: 0; display: block; width: 100%; }
+  .card.ygo { aspect-ratio: 59 / 86; }
+  .card.other { aspect-ratio: 63 / 88; }
+  .card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .card .face { position: absolute; inset: 0; padding: 8px; display: flex; flex-direction: column;
+    justify-content: space-between; text-align: left; font-size: 13px; }
+  .card .face small { color: var(--dim); }
+  .card.back { background: repeating-linear-gradient(45deg, #2b2440, #2b2440 8px, #332a4c 8px, #332a4c 16px); }
+  .card.back::after { content: "?"; position: absolute; inset: 0; display: grid; place-items: center;
+    font-size: 34px; color: var(--accent); }
+  .card.chosen { outline: 3px solid var(--accent); }
+  .card.still { cursor: default; }
+  .foil { position: absolute; top: 4px; right: 6px; color: #ffe08a; text-shadow: 0 0 3px #000; }
+  dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink);
+    padding: 16px; max-width: min(92vw, 420px); }
+  dialog::backdrop { background: rgba(0, 0, 0, .7); }
+  dialog .big { width: 100%; }
+  dialog .big.ygo { aspect-ratio: 59 / 86; }
+  dialog .big.other { aspect-ratio: 63 / 88; }
+  dialog h3 { margin: 10px 0 2px; font-size: 16px; }
+  .status { padding: 8px 12px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); }
+  .status.go { border-color: var(--accent); }
+</style>
+</head>
+<body>
+<header><h1 id="title">Opack</h1><span class="sub" id="subtitle"></span><button class="gear" id="gear" type="button">&#9881;</button></header>
+<main id="main"></main>
+<dialog id="zoom"></dialog>
+<script>
+'use strict';
+// The player's side of a room played from a browser: joins the host over
+// its WebSocket and shows what it sends (the lobby, a sealed deal to open,
+// a draft to pick from). The pictures come from the host too.
+(function () {
+  var french = (navigator.language || 'en').toLowerCase().indexOf('fr') === 0;
+  var T = french ? {
+    name: 'Votre nom', code: 'Code du salon', join: 'Rejoindre', joining: 'Connexion…',
+    lobby: 'En attente de l’hôte', lobbyReady: 'La partie commence quand tout le monde est prêt',
+    players: 'Joueurs', bot: 'bot', away: 'déconnecté',
+    badCode: 'Ce code n’est pas celui du salon.', started: 'La partie a déjà commencé.',
+    lost: 'Connexion au salon perdue.', retry: 'Réessayer',
+    pack: 'Booster', revealAll: 'Tout révéler', revealed: 'révélées', tapToTurn: 'Touchez une carte pour la retourner.',
+    yourPool: 'Vos cartes', copyList: 'Copier la liste', copied: 'Liste copiée',
+    round: 'Manche', pick: 'choix', pickN: 'À choisir', burnN: 'À défausser', waiting: 'En attente de',
+    take: 'Prendre', burn: 'Défausser', cancel: 'Annuler', close: 'Fermer', done: 'Draft terminé', cards: 'cartes',
+    yourPack: 'Votre booster', foil: 'Foil',
+    settings: 'Réglages', back: 'Retour', ready: 'Prêt', readyAsk: 'Je suis prêt', notReady: 'pas prêt',
+    readyOff: 'Vous n\u2019êtes plus marqué prêt : les réglages sont ouverts.',
+    cardSize: 'Taille des cartes', cardSizeHint: 'La largeur d\u2019une carte dans les grilles.',
+    opening: 'Ouverture des boosters', openingHint: 'Comment les cartes d\u2019un scellé se révèlent.',
+    byHand: 'À la main', oneByOne: 'Une par une, toutes seules', allAtOnce: 'Toutes d\u2019un coup',
+    pace: 'Rythme', paceHint: 'La vitesse quand les cartes se révèlent toutes seules.',
+    slow: 'Lent', steady: 'Posé', fast: 'Rapide',
+    confirm: 'Confirmer chaque choix', confirmHint: 'En draft, voir la carte en grand avant de la prendre ; sinon un toucher la prend.',
+    on: 'Oui', off: 'Non',
+    inPile: 'En pile', keep: 'Garder', aside: 'Mettre de côté', asideTitle: 'Mises de côté', kept: 'Gardées',
+    pileHint: 'Glissez à droite (ou touchez) pour garder la carte, à gauche pour la mettre de côté. Les flèches du clavier aussi.'
+  } : {
+    name: 'Your name', code: 'Room code', join: 'Join', joining: 'Connecting…',
+    lobby: 'Waiting for the host', lobbyReady: 'The game starts once everyone is ready', players: 'Players', bot: 'bot', away: 'disconnected',
+    badCode: 'That is not the room’s code.', started: 'The game has already started.',
+    lost: 'The connection to the room was lost.', retry: 'Try again',
+    pack: 'Pack', revealAll: 'Reveal all', revealed: 'revealed', tapToTurn: 'Tap a card to turn it over.',
+    yourPool: 'Your cards', copyList: 'Copy the list', copied: 'List copied',
+    round: 'Round', pick: 'pick', pickN: 'To pick', burnN: 'To burn', waiting: 'Waiting for',
+    take: 'Take', burn: 'Burn', cancel: 'Cancel', close: 'Close', done: 'Draft done', cards: 'cards',
+    yourPack: 'Your pack', foil: 'Foil',
+    settings: 'Settings', back: 'Back', ready: 'Ready', readyAsk: 'I am ready', notReady: 'not ready',
+    readyOff: 'You are no longer marked ready: the settings are open.',
+    cardSize: 'Card size', cardSizeHint: 'How wide a card is in the grids.',
+    opening: 'Pack opening', openingHint: 'How the cards of a sealed deal are revealed.',
+    byHand: 'By hand', oneByOne: 'One by one, on their own', allAtOnce: 'All at once',
+    pace: 'Pace', paceHint: 'How fast the cards turn when they turn on their own.',
+    slow: 'Slow', steady: 'Steady', fast: 'Fast',
+    confirm: 'Confirm each pick', confirmHint: 'In a draft, see the card large before taking it; otherwise a tap takes it.',
+    on: 'Yes', off: 'No',
+    inPile: 'In a pile', keep: 'Keep', aside: 'Set aside', asideTitle: 'Set aside', kept: 'Kept',
+    pileHint: 'Swipe right (or tap) to keep the card, left to set it aside. The arrow keys do it too.'
+  };
+  var lang = french ? 'fr' : 'en';
+  var params = new URLSearchParams(location.search);
+  var main = document.getElementById('main');
+  var zoom = document.getElementById('zoom');
+  var state = { phase: 'form', code: (params.get('code') || '').toUpperCase(), name: '', seat: null, game: 'ygo',
+    pool: '', players: [], packs: null, revealed: {}, aside: {}, draft: null, error: null };
+  var socket = null;
+  try { state.name = localStorage.getItem('opackName') || ''; } catch (e) { /* private mode */ }
+
+  // How this player likes packs opened; kept on this device.
+  var settings = { cardSize: 118, opening: 'hand', pace: 'steady', confirm: true };
+  var PACES = { slow: 900, steady: 450, fast: 180 };
+  try {
+    var saved = JSON.parse(localStorage.getItem('opackSettings') || '{}');
+    if (saved.cardSize >= 70 && saved.cardSize <= 240) settings.cardSize = saved.cardSize;
+    if (['hand', 'pile', 'auto', 'all'].indexOf(saved.opening) >= 0) settings.opening = saved.opening;
+    if (PACES[saved.pace]) settings.pace = saved.pace;
+    if (typeof saved.confirm === 'boolean') settings.confirm = saved.confirm;
+  } catch (e) { /* none saved, or private mode */ }
+  function applySettings() {
+    document.documentElement.style.setProperty('--card', settings.cardSize + 'px');
+    try { localStorage.setItem('opackSettings', JSON.stringify(settings)); } catch (e) { /* private mode */ }
+  }
+  var settingsOpen = false;
+  var ready = false;
+  var readyNote = false;
+  var revealTimer = null;
+  // Sends the pile's top card out (aside or kept) while a pile is shown.
+  var pileKeys = null;
+  document.addEventListener('keydown', function (event) {
+    if (!pileKeys || settingsOpen || zoom.open) return;
+    if (event.key === 'ArrowLeft') { event.preventDefault(); pileKeys(true); }
+    if (event.key === 'ArrowRight') { event.preventDefault(); pileKeys(false); }
+  });
+
+  function send(message) {
+    if (socket && socket.readyState === 1) socket.send(JSON.stringify(message));
+  }
+  // Ready is said in the lobby, for the host to see before it starts.
+  function setReady(value) {
+    if (ready === value) return;
+    ready = value;
+    if (state.phase === 'lobby') send({ type: 'ready', ready: ready });
+  }
+  function openSettings() {
+    settingsOpen = true;
+    // Someone changing their settings is not waiting for the start.
+    if (state.phase === 'lobby' && ready) { setReady(false); readyNote = true; }
+    render();
+  }
+  function closeSettings() { settingsOpen = false; render(); }
+
+  function el(tag, attrs, children) {
+    var node = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (key) {
+      var value = attrs[key];
+      if (key === 'class') node.className = value;
+      else if (key === 'text') node.textContent = value;
+      else if (key.indexOf('on') === 0) node.addEventListener(key.slice(2), value);
+      else if (value !== false && value != null) node.setAttribute(key, value === true ? '' : value);
+    });
+    (children || []).forEach(function (child) { if (child) node.appendChild(child); });
+    return node;
+  }
+  function nameOf(card) { return (card.names && (card.names[lang] || card.names.en)) || card.id; }
+  function shape() { return state.game === 'ygo' ? 'ygo' : 'other'; }
+  // Where a card's picture is asked for. The host points to the place it
+  // lives on the web (tries 0, 1, 2: the picture, then what it falls back
+  // on), which is quick and spares the host; when none of those answers
+  // (or there is no internet), the host sends the picture itself.
+  var PICTURE_TRIES = [0, 1, 2, 'host'];
+  function pictureOf(card, step) {
+    var how = PICTURE_TRIES[step];
+    return '/card/' + encodeURIComponent(card.id) + '?code=' + encodeURIComponent(state.code) +
+      (how === 'host' ? '' : '&try=' + how);
+  }
+
+  // A card: its picture from the host, its name and rarity until (or
+  // unless) the picture comes.
+  function cardFace(card, extra) {
+    var face = el('span', { class: 'face' }, [
+      el('span', { text: nameOf(card) }),
+      el('small', { text: card.id + ' · ' + card.rarity })
+    ]);
+    var step = 0;
+    // No referrer: the picture's site is not told the room's address.
+    var img = el('img', { src: pictureOf(card, step), alt: nameOf(card), loading: 'lazy',
+      referrerpolicy: 'no-referrer', 'data-step': '0' });
+    img.style.visibility = 'hidden';
+    img.addEventListener('load', function () { img.style.visibility = 'visible'; face.style.display = 'none'; });
+    img.addEventListener('error', function () {
+      // The next place to look; the name alone once there is none left.
+      step++;
+      if (step >= PICTURE_TRIES.length) { img.remove(); return; }
+      img.setAttribute('data-step', String(step));
+      img.src = pictureOf(card, step);
+    });
+    return el('button', Object.assign({ class: 'card ' + shape(), type: 'button', title: nameOf(card) }, extra || {}),
+      [face, img, card.foil ? el('span', { class: 'foil', text: '✦', title: T.foil }) : null]);
+  }
+
+  function showZoom(card, actions) {
+    zoom.textContent = '';
+    var big = cardFace(card, { class: 'card still big ' + shape() });
+    zoom.appendChild(big);
+    zoom.appendChild(el('h3', { text: nameOf(card) }));
+    zoom.appendChild(el('p', { class: 'dim', text: card.id + ' · ' + card.rarity + (card.foil ? ' · ' + T.foil : '') }));
+    zoom.appendChild(el('div', { class: 'row' }, actions.concat([
+      el('button', { type: 'button', text: actions.length ? T.cancel : T.close, onclick: function () { zoom.close(); } })
+    ])));
+    if (!zoom.open) zoom.showModal();
+  }
+
+  function listText(cards) {
+    var counts = {};
+    cards.forEach(function (card) { var n = nameOf(card); counts[n] = (counts[n] || 0) + 1; });
+    return Object.keys(counts).sort(function (a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : 1; })
+      .map(function (n) { return counts[n] + ' ' + n; }).join('\n') + '\n';
+  }
+  function copyButton(cards) {
+    var button = el('button', { type: 'button', text: T.copyList });
+    button.addEventListener('click', function () {
+      var text = listText(cards);
+      var done = function () { button.textContent = T.copied; };
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
+      } else { fallbackCopy(text); done(); }
+    });
+    return button;
+  }
+  // Plain http on a local address is no "secure context": the old way.
+  function fallbackCopy(text) {
+    var area = el('textarea', {});
+    area.value = text;
+    document.body.appendChild(area);
+    area.select();
+    try { document.execCommand('copy'); } catch (e) { /* nothing more to try */ }
+    area.remove();
+  }
+
+  function connect() {
+    state.phase = 'joining';
+    state.error = null;
+    render();
+    try { localStorage.setItem('opackName', state.name); } catch (e) { /* private mode */ }
+    socket = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/');
+    socket.addEventListener('open', function () {
+      send({ type: 'join', name: state.name, code: state.code, version: 1 });
+    });
+    socket.addEventListener('message', function (event) {
+      var message;
+      try { message = JSON.parse(event.data); } catch (e) { return; }
+      receive(message);
+    });
+    socket.addEventListener('close', function () {
+      if (state.phase === 'error') return;
+      // What was dealt stays on screen; only say the room is gone.
+      state.error = T.lost;
+      if (state.phase === 'joining' || state.phase === 'lobby') state.phase = 'error';
+      render();
+    });
+  }
+
+  function receive(message) {
+    switch (message.type) {
+      case 'welcome':
+        ready = false;
+        readyNote = false;
+        state.phase = 'lobby';
+        state.seat = message.seat;
+        state.game = message.game || 'ygo';
+        state.pool = message.pool || '';
+        state.players = message.players || [];
+        break;
+      case 'players':
+        state.players = message.players || [];
+        break;
+      case 'sealed':
+        state.phase = 'sealed';
+        state.packs = message.packs || [];
+        state.revealed = {};
+        state.aside = {};
+        startOpening();
+        break;
+      case 'draft':
+        state.phase = 'draft';
+        state.draft = message;
+        if (zoom.open) zoom.close();
+        if (revealTimer) { clearInterval(revealTimer); revealTimer = null; }
+        break;
+      case 'error':
+        state.phase = 'error';
+        state.error = message.message === 'code' ? T.badCode : message.message === 'started' ? T.started
+          : String(message.message);
+        break;
+      default:
+        return;
+    }
+    render();
+  }
+
+  function renderForm() {
+    var name = el('input', { id: 'name', value: state.name, maxlength: 24, autocomplete: 'nickname' });
+    var code = el('input', { id: 'code', value: state.code, maxlength: 4, autocapitalize: 'characters' });
+    var go = function () {
+      state.name = name.value.trim();
+      state.code = code.value.trim().toUpperCase();
+      if (state.name && state.code) connect();
+    };
+    [name, code].forEach(function (input) {
+      input.addEventListener('keydown', function (event) { if (event.key === 'Enter') go(); });
+    });
+    main.appendChild(el('label', { for: 'name', text: T.name }));
+    main.appendChild(name);
+    main.appendChild(el('label', { for: 'code', text: T.code }));
+    main.appendChild(code);
+    main.appendChild(el('div', { class: 'row' }, [
+      el('button', { class: 'primary', type: 'button', id: 'join', text: T.join, onclick: go })
+    ]));
+    if (state.error) main.appendChild(el('p', { class: 'error', text: state.error }));
+    (state.name ? code : name).focus();
+  }
+
+  function playersList() {
+    return el('ul', { class: 'players', id: 'players' }, state.players.map(function (p) {
+      var tags = [p.bot ? T.bot : null, p.connected === false ? T.away : null,
+        !p.bot && !p.ready ? T.notReady : null].filter(Boolean);
+      return el('li', { class: p.seat === state.seat ? 'me' : '' }, [
+        !p.bot && p.ready ? el('span', { class: 'ok', text: '✓ ' }) : null,
+        el('span', { text: p.name + (tags.length ? ' (' + tags.join(', ') + ')' : '') })
+      ]);
+    }));
+  }
+
+  function renderLobby() {
+    // Until everyone is ready, that is what is waited for; then, the host.
+    var everyone = state.players.every(function (p) { return p.bot || p.ready; });
+    main.appendChild(el('p', { class: 'status go', id: 'lobby', text: (everyone ? T.lobby : T.lobbyReady) + '…' }));
+    main.appendChild(el('div', { class: 'row' }, [
+      el('button', { class: 'ready' + (ready ? ' on' : ''), type: 'button', id: 'ready',
+        text: ready ? '✓ ' + T.ready : T.readyAsk,
+        onclick: function () { readyNote = false; setReady(!ready); render(); } })
+    ]));
+    if (readyNote) main.appendChild(el('p', { class: 'dim', id: 'readyNote', text: T.readyOff }));
+    main.appendChild(el('h2', { text: T.players }));
+    main.appendChild(playersList());
+  }
+
+  // The keys of the sealed cards still face down, in the order dealt.
+  function faceDown() {
+    var keys = [];
+    (state.packs || []).forEach(function (pack, p) {
+      pack.forEach(function (_, i) { if (!state.revealed[p + ':' + i]) keys.push(p + ':' + i); });
+    });
+    return keys;
+  }
+  // Opens the sealed deal the way the settings ask: left to the player,
+  // card after card at a pace, or all of it at once.
+  function startOpening() {
+    if (revealTimer) { clearInterval(revealTimer); revealTimer = null; }
+    if (state.phase !== 'sealed') return;
+    if (settings.opening === 'all') {
+      faceDown().forEach(function (key) { state.revealed[key] = true; });
+    } else if (settings.opening === 'auto') {
+      revealTimer = setInterval(function () {
+        // Not while the player is in the settings, choosing how.
+        if (settingsOpen) return;
+        var left = faceDown();
+        if (left.length) { state.revealed[left[0]] = true; render(); }
+        if (left.length <= 1) { clearInterval(revealTimer); revealTimer = null; }
+      }, PACES[settings.pace]);
+    }
+  }
+
+  function renderSettings() {
+    function choice(label, hint, options, current, pick, id) {
+      return el('div', { class: 'setting', id: id }, [
+        el('div', { class: 'what', text: label }),
+        el('div', { class: 'hint', text: hint }),
+        el('div', { class: 'choices' }, options.map(function (option) {
+          return el('button', { type: 'button', class: option[0] === current ? 'picked' : '',
+            'data-value': String(option[0]), text: option[1],
+            onclick: function () { pick(option[0]); applySettings(); startOpening(); render(); } });
+        }))
+      ]);
+    }
+    var size = el('input', { type: 'range', id: 'cardSize', min: 70, max: 240, step: 2, value: settings.cardSize });
+    size.addEventListener('input', function () { settings.cardSize = Number(size.value); applySettings(); });
+    main.appendChild(el('div', { class: 'row' }, [
+      el('button', { class: 'primary', type: 'button', id: 'settingsBack', text: T.back, onclick: closeSettings })
+    ]));
+    main.appendChild(el('div', { class: 'setting' }, [
+      el('div', { class: 'what', text: T.cardSize }),
+      el('div', { class: 'hint', text: T.cardSizeHint }),
+      size,
+      // A card of that size, to see it change.
+      el('div', { class: 'grid' }, [el('button', { class: 'card back still ' + shape(), type: 'button' })])
+    ]));
+    main.appendChild(choice(T.opening, T.openingHint,
+      [['hand', T.byHand], ['pile', T.inPile], ['auto', T.oneByOne], ['all', T.allAtOnce]], settings.opening,
+      function (value) { settings.opening = value; }, 'settingOpening'));
+    main.appendChild(choice(T.pace, T.paceHint,
+      [['slow', T.slow], ['steady', T.steady], ['fast', T.fast]], settings.pace,
+      function (value) { settings.pace = value; }, 'settingPace'));
+    main.appendChild(choice(T.confirm, T.confirmHint, [[true, T.on], [false, T.off]], settings.confirm,
+      function (value) { settings.confirm = value; }, 'settingConfirm'));
+  }
+
+  // The card of the sealed deal under a key such as `1:3`.
+  function cardAt(key) {
+    var at = key.split(':');
+    return state.packs[Number(at[0])][Number(at[1])];
+  }
+
+  // The top card of the pile goes: kept, or set aside, and the next shows.
+  function pileOut(key, aside) {
+    state.revealed[key] = true;
+    if (aside) state.aside[key] = true;
+    render();
+  }
+
+  // The deal as a pile: its top card face up, swiped right (or tapped) to
+  // keep it, left to set it aside; the arrow keys and two buttons do it too.
+  function renderPile(left) {
+    var key = left[0];
+    var card = cardAt(key);
+    var top = cardFace(card, { class: 'card top ' + shape(), id: 'pileTop' });
+    var keepStamp = el('span', { class: 'stamp keep', text: T.keep });
+    var asideStamp = el('span', { class: 'stamp aside', text: T.aside });
+    top.appendChild(keepStamp);
+    top.appendChild(asideStamp);
+    var start = null, moved = 0, gone = false;
+    function fly(aside) {
+      if (gone) return;
+      gone = true;
+      top.classList.remove('held');
+      top.style.transform = 'translate(' + (aside ? -140 : 140) + '%, 10%) rotate(' + (aside ? -18 : 18) + 'deg)';
+      top.style.opacity = '0';
+      setTimeout(function () { pileOut(key, aside); }, 190);
+    }
+    top.addEventListener('pointerdown', function (event) {
+      start = event.clientX; moved = 0;
+      top.classList.add('held');
+      if (top.setPointerCapture) { try { top.setPointerCapture(event.pointerId); } catch (e) { /* not capturable */ } }
+    });
+    top.addEventListener('pointermove', function (event) {
+      if (start === null || gone) return;
+      moved = event.clientX - start;
+      top.style.transform = 'translateX(' + moved + 'px) rotate(' + (moved / 18) + 'deg)';
+      var pull = Math.min(1, Math.abs(moved) / 90);
+      keepStamp.style.opacity = moved > 0 ? pull : 0;
+      asideStamp.style.opacity = moved < 0 ? pull : 0;
+    });
+    function release() {
+      if (start === null || gone) return;
+      start = null;
+      top.classList.remove('held');
+      // A real swipe decides; a tap keeps; anything between comes back.
+      if (moved <= -70) fly(true);
+      else if (moved >= 70 || Math.abs(moved) < 8) fly(false);
+      else { top.style.transform = ''; keepStamp.style.opacity = 0; asideStamp.style.opacity = 0; }
+    }
+    top.addEventListener('pointerup', release);
+    top.addEventListener('pointercancel', function () {
+      start = null; top.classList.remove('held'); top.style.transform = '';
+    });
+    pileKeys = function (aside) { fly(aside); };
+    main.appendChild(el('div', { class: 'pile', id: 'pile' }, [
+      left.length > 2 ? el('div', { class: 'under two' }) : null,
+      left.length > 1 ? el('div', { class: 'under one' }) : null,
+      top
+    ]));
+    main.appendChild(el('div', { class: 'row pileRow' }, [
+      el('button', { type: 'button', id: 'pileAside', text: '← ' + T.aside, onclick: function () { fly(true); } }),
+      el('button', { class: 'primary', type: 'button', id: 'pileKeep', text: T.keep + ' →', onclick: function () { fly(false); } })
+    ]));
+    main.appendChild(el('p', { class: 'dim', id: 'pileHint', text: T.pileHint }));
+  }
+
+  function renderSealed() {
+    var all = [];
+    var total = 0, shown = 0;
+    pileKeys = null;
+    state.packs.forEach(function (pack, p) {
+      pack.forEach(function (card, i) {
+        total++;
+        if (state.revealed[p + ':' + i]) { shown++; if (!state.aside[p + ':' + i]) all.push(card); }
+      });
+    });
+    main.appendChild(el('div', { class: 'row' }, [
+      el('span', { class: 'status', id: 'sealedCount', text: shown + ' / ' + total + ' ' + T.revealed }),
+      el('button', { type: 'button', id: 'revealAll', text: T.revealAll, disabled: shown === total,
+        onclick: function () {
+          state.packs.forEach(function (pack, p) { pack.forEach(function (_, i) { state.revealed[p + ':' + i] = true; }); });
+          render();
+        } }),
+      shown === total ? copyButton(all) : null
+    ]));
+    var left = faceDown();
+    if (settings.opening === 'pile' && left.length) { renderPile(left); return; }
+    // Once a pile is through, what was kept and what was set aside, apart.
+    var asideKeys = Object.keys(state.aside);
+    if (shown === total && asideKeys.length) {
+      main.appendChild(el('h2', { text: T.kept + ' · ' + all.length }));
+      main.appendChild(el('div', { class: 'grid', id: 'keptCards' }, all.map(function (card) {
+        return cardFace(card, { onclick: function () { showZoom(card, []); } });
+      })));
+      main.appendChild(el('h2', { text: T.asideTitle + ' · ' + asideKeys.length }));
+      main.appendChild(el('div', { class: 'grid', id: 'asideCards' }, asideKeys.map(function (key) {
+        var card = cardAt(key);
+        return cardFace(card, { onclick: function () { showZoom(card, []); } });
+      })));
+      return;
+    }
+    if (shown === 0) main.appendChild(el('p', { class: 'dim', text: T.tapToTurn }));
+    state.packs.forEach(function (pack, p) {
+      main.appendChild(el('h2', { text: T.pack + ' ' + (p + 1) }));
+      main.appendChild(el('div', { class: 'grid' }, pack.map(function (card, i) {
+        var key = p + ':' + i;
+        if (!state.revealed[key]) {
+          return el('button', { class: 'card back ' + shape(), type: 'button',
+            onclick: function () { state.revealed[key] = true; render(); } });
+        }
+        return cardFace(card, { onclick: function () { showZoom(card, []); } });
+      })));
+    });
+  }
+
+  function renderDraft() {
+    var d = state.draft;
+    var pool = d.pool || [];
+    if (d.finished) {
+      main.appendChild(el('div', { class: 'row' }, [
+        el('span', { class: 'status go', id: 'draftDone', text: T.done + ' · ' + pool.length + ' ' + T.cards }),
+        copyButton(pool)
+      ]));
+      main.appendChild(el('div', { class: 'grid' }, pool.map(function (card) {
+        return cardFace(card, { onclick: function () { showZoom(card, []); } });
+      })));
+      return;
+    }
+    var waiting = d.remaining === 0;
+    var burning = d.phase === 'burn';
+    var status = waiting ? T.waiting + ' ' + (d.waiting || []).join(', ')
+      : (burning ? T.burnN : T.pickN) + ': ' + d.remaining;
+    main.appendChild(el('p', { class: 'status' + (waiting ? '' : ' go'), id: 'draftStatus',
+      text: T.round + ' ' + d.round + '/' + d.rounds + ' · ' + T.pick + ' ' + d.pick + ' · ' + status }));
+    main.appendChild(el('h2', { text: T.yourPack }));
+    main.appendChild(el('div', { class: 'grid', id: 'pack' }, (d.pack || []).map(function (card) {
+      return cardFace(card, { onclick: function () {
+        // Taken at a tap when the player asked for no second step.
+        if (!waiting && !settings.confirm) { send({ type: 'pick', card: card.id }); return; }
+        // A second step before a card is taken for good.
+        showZoom(card, waiting ? [] : [el('button', { class: 'primary', type: 'button', id: 'confirmPick',
+          text: burning ? T.burn : T.take, onclick: function () {
+            send({ type: 'pick', card: card.id });
+            zoom.close();
+          } })]);
+      } });
+    })));
+    main.appendChild(el('h2', { text: T.yourPool + ' · ' + pool.length }));
+    main.appendChild(el('div', { class: 'grid', id: 'pool' }, pool.map(function (card) {
+      return cardFace(card, { onclick: function () { showZoom(card, []); } });
+    })));
+  }
+
+  function render() {
+    document.getElementById('subtitle').textContent = state.pool;
+    main.textContent = '';
+    main.setAttribute('data-phase', state.phase);
+    main.setAttribute('data-view', settingsOpen ? 'settings' : 'game');
+    var gear = document.getElementById('gear');
+    gear.className = 'gear' + (settingsOpen ? ' on' : '');
+    gear.title = T.settings;
+    gear.setAttribute('aria-label', T.settings);
+    pileKeys = null;
+    if (settingsOpen) { renderSettings(); return; }
+    switch (state.phase) {
+      case 'form': renderForm(); break;
+      case 'joining': main.appendChild(el('p', { class: 'dim', text: T.joining })); break;
+      case 'lobby': renderLobby(); break;
+      case 'sealed': renderSealed(); break;
+      case 'draft': renderDraft(); break;
+      case 'error':
+        main.appendChild(el('p', { class: 'error', id: 'error', text: state.error || T.lost }));
+        main.appendChild(el('div', { class: 'row' }, [
+          el('button', { type: 'button', text: T.retry, onclick: function () { state.phase = 'form'; render(); } })
+        ]));
+        break;
+    }
+    // The room went away under a game: what was dealt stays, with a word.
+    if (state.error && (state.phase === 'sealed' || state.phase === 'draft')) {
+      main.insertBefore(el('p', { class: 'error', id: 'error', text: state.error }), main.firstChild);
+    }
+  }
+
+  applySettings();
+  document.getElementById('gear').addEventListener('click', function () {
+    if (settingsOpen) closeSettings(); else openSettings();
+  });
+  render();
+  // A link carrying the name too joins at once (used to try the page).
+  if (params.get('name') && state.code) { state.name = params.get('name'); connect(); }
+})();
+</script>
+</body>
+</html>

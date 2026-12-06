@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_en.dart';
@@ -78,8 +78,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -87,9 +86,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -109,12 +106,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Choose a game'**
   String get chooseGame;
-
-  /// No description provided for @chooseSet.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose a set'**
-  String get chooseSet;
 
   /// No description provided for @gameMtg.
   ///
@@ -380,6 +371,42 @@ abstract class AppLocalizations {
   /// **'Open another'**
   String get openAnother;
 
+  /// No description provided for @openBoostersSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Open each booster by hand'**
+  String get openBoostersSetting;
+
+  /// No description provided for @openBoostersHint.
+  ///
+  /// In en, this message translates to:
+  /// **'In sealed and draft, each booster is torn open one by one, as a loose pack, before its cards show.'**
+  String get openBoostersHint;
+
+  /// No description provided for @boosterOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Booster {n} of {total}'**
+  String boosterOf(int n, int total);
+
+  /// No description provided for @nextBooster.
+  ///
+  /// In en, this message translates to:
+  /// **'Next booster'**
+  String get nextBooster;
+
+  /// No description provided for @seePool.
+  ///
+  /// In en, this message translates to:
+  /// **'See the pool'**
+  String get seePool;
+
+  /// No description provided for @skipOpening.
+  ///
+  /// In en, this message translates to:
+  /// **'Open them all'**
+  String get skipOpening;
+
   /// No description provided for @openingModeSetting.
   ///
   /// In en, this message translates to:
@@ -421,30 +448,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Deal again'**
   String get dealAgain;
-
-  /// No description provided for @sealedOrder.
-  ///
-  /// In en, this message translates to:
-  /// **'Reveal order'**
-  String get sealedOrder;
-
-  /// No description provided for @sealedByBooster.
-  ///
-  /// In en, this message translates to:
-  /// **'Booster after booster'**
-  String get sealedByBooster;
-
-  /// No description provided for @sealedBySlot.
-  ///
-  /// In en, this message translates to:
-  /// **'Slot after slot'**
-  String get sealedBySlot;
-
-  /// No description provided for @sealedByQuality.
-  ///
-  /// In en, this message translates to:
-  /// **'Best cards first'**
-  String get sealedByQuality;
 
   /// No description provided for @revealPlay.
   ///
@@ -722,12 +725,6 @@ abstract class AppLocalizations {
   /// **'Collector Booster'**
   String get boosterCollector;
 
-  /// No description provided for @tabSets.
-  ///
-  /// In en, this message translates to:
-  /// **'Sets'**
-  String get tabSets;
-
   /// No description provided for @tabCubes.
   ///
   /// In en, this message translates to:
@@ -830,12 +827,6 @@ abstract class AppLocalizations {
   /// **'Edit'**
   String get editPool;
 
-  /// No description provided for @tabPools.
-  ///
-  /// In en, this message translates to:
-  /// **'Pools'**
-  String get tabPools;
-
   /// No description provided for @createPool.
   ///
   /// In en, this message translates to:
@@ -926,12 +917,6 @@ abstract class AppLocalizations {
   /// **'Cards from'**
   String get poolSources;
 
-  /// No description provided for @packLayout.
-  ///
-  /// In en, this message translates to:
-  /// **'Pack layout'**
-  String get packLayout;
-
   /// No description provided for @poolCopies.
   ///
   /// In en, this message translates to:
@@ -955,12 +940,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Random packs'**
   String get randomPacks;
-
-  /// No description provided for @cardsPerPack.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} cards per pack'**
-  String cardsPerPack(int count);
 
   /// No description provided for @cardsUnplaced.
   ///
@@ -1261,6 +1240,204 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Statistics'**
   String get poolStats;
+
+  /// No description provided for @statsAsfans.
+  ///
+  /// In en, this message translates to:
+  /// **'Asfans'**
+  String get statsAsfans;
+
+  /// No description provided for @statsAsfansHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The expected number of cards a player opens, by group: in one booster, or over all the boosters of a format. Running out of copies is not counted.'**
+  String get statsAsfansHint;
+
+  /// No description provided for @asfanFor.
+  ///
+  /// In en, this message translates to:
+  /// **'For'**
+  String get asfanFor;
+
+  /// No description provided for @asfanBooster.
+  ///
+  /// In en, this message translates to:
+  /// **'One booster · {name}'**
+  String asfanBooster(String name);
+
+  /// No description provided for @asfanColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Asfan'**
+  String get asfanColumn;
+
+  /// No description provided for @statsShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get statsShare;
+
+  /// No description provided for @asfanNone.
+  ///
+  /// In en, this message translates to:
+  /// **'This pool has no booster to open yet.'**
+  String get asfanNone;
+
+  /// No description provided for @statsKeyNumbers.
+  ///
+  /// In en, this message translates to:
+  /// **'Key numbers'**
+  String get statsKeyNumbers;
+
+  /// No description provided for @statsCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Cards'**
+  String get statsCards;
+
+  /// No description provided for @statsWithDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'With details'**
+  String get statsWithDetails;
+
+  /// No description provided for @statsAverageOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Avg. {name}'**
+  String statsAverageOf(String name);
+
+  /// No description provided for @statsMedianOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Median {name}'**
+  String statsMedianOf(String name);
+
+  /// No description provided for @statsSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Summary stats'**
+  String get statsSummary;
+
+  /// No description provided for @statsOverview.
+  ///
+  /// In en, this message translates to:
+  /// **'Overview'**
+  String get statsOverview;
+
+  /// No description provided for @statsAverages.
+  ///
+  /// In en, this message translates to:
+  /// **'Averages'**
+  String get statsAverages;
+
+  /// No description provided for @statsTable.
+  ///
+  /// In en, this message translates to:
+  /// **'Table'**
+  String get statsTable;
+
+  /// No description provided for @statsAveragesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The averages of a characteristic over the cards that have it, by group.'**
+  String get statsAveragesHint;
+
+  /// No description provided for @statsTableHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Card counts and shares along two groupings. Click a cell to list its cards.'**
+  String get statsTableHint;
+
+  /// No description provided for @statsCharacteristic.
+  ///
+  /// In en, this message translates to:
+  /// **'Characteristic'**
+  String get statsCharacteristic;
+
+  /// No description provided for @statsRows.
+  ///
+  /// In en, this message translates to:
+  /// **'Rows'**
+  String get statsRows;
+
+  /// No description provided for @statsColumns.
+  ///
+  /// In en, this message translates to:
+  /// **'Columns'**
+  String get statsColumns;
+
+  /// No description provided for @statsPercentOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Show percent of'**
+  String get statsPercentOf;
+
+  /// No description provided for @percentTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get percentTotal;
+
+  /// No description provided for @percentRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Row'**
+  String get percentRow;
+
+  /// No description provided for @percentColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Column'**
+  String get percentColumn;
+
+  /// No description provided for @percentNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get percentNone;
+
+  /// No description provided for @statMean.
+  ///
+  /// In en, this message translates to:
+  /// **'Mean'**
+  String get statMean;
+
+  /// No description provided for @statMedian.
+  ///
+  /// In en, this message translates to:
+  /// **'Median'**
+  String get statMedian;
+
+  /// No description provided for @statDeviation.
+  ///
+  /// In en, this message translates to:
+  /// **'Std. deviation'**
+  String get statDeviation;
+
+  /// No description provided for @statCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Count'**
+  String get statCount;
+
+  /// No description provided for @statSum.
+  ///
+  /// In en, this message translates to:
+  /// **'Sum'**
+  String get statSum;
+
+  /// No description provided for @statsAllCards.
+  ///
+  /// In en, this message translates to:
+  /// **'All cards'**
+  String get statsAllCards;
+
+  /// No description provided for @statsScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Rating'**
+  String get statsScore;
 
   /// No description provided for @cardsShown.
   ///
@@ -1820,12 +1997,6 @@ abstract class AppLocalizations {
   /// **'Change any field for this pool; the original stays and comes back on demand.'**
   String get editCardHint;
 
-  /// No description provided for @customField.
-  ///
-  /// In en, this message translates to:
-  /// **'Custom'**
-  String get customField;
-
   /// No description provided for @revertField.
   ///
   /// In en, this message translates to:
@@ -2150,12 +2321,6 @@ abstract class AppLocalizations {
   /// **'Every quality'**
   String get allQualities;
 
-  /// No description provided for @noQualityGroup.
-  ///
-  /// In en, this message translates to:
-  /// **'Without quality value'**
-  String get noQualityGroup;
-
   /// No description provided for @valueCopies.
   ///
   /// In en, this message translates to:
@@ -2456,12 +2621,6 @@ abstract class AppLocalizations {
   /// **'Press and hold the middle of a card, move to a value, release. The middle takes the value away.'**
   String get wheelHint;
 
-  /// No description provided for @wheelNone.
-  ///
-  /// In en, this message translates to:
-  /// **'None'**
-  String get wheelNone;
-
   /// No description provided for @tierlistGroup.
   ///
   /// In en, this message translates to:
@@ -2503,24 +2662,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Drag a card to a tier to give it that value; drop it here to take the value away. Ctrl+Z undoes.'**
   String get tierlistFeedHint;
-
-  /// No description provided for @tagQuality.
-  ///
-  /// In en, this message translates to:
-  /// **'Quality (optional)'**
-  String get tagQuality;
-
-  /// No description provided for @tagQualityHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Tags of one quality are exclusive: a card holds only one, like a rarity.'**
-  String get tagQualityHint;
-
-  /// No description provided for @qualityHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Tags of one quality are exclusive: giving a card one takes the others away.'**
-  String get qualityHint;
 
   /// No description provided for @plainTags.
   ///
@@ -2678,23 +2819,11 @@ abstract class AppLocalizations {
   /// **'{count, plural, =0{no card} =1{1 card} other{{count} cards}}'**
   String slotCards(int count);
 
-  /// No description provided for @slotLocked.
-  ///
-  /// In en, this message translates to:
-  /// **'Set slot'**
-  String get slotLocked;
-
   /// No description provided for @addSlot.
   ///
   /// In en, this message translates to:
   /// **'Add a slot'**
   String get addSlot;
-
-  /// No description provided for @slotPullsFrom.
-  ///
-  /// In en, this message translates to:
-  /// **'Pull from'**
-  String get slotPullsFrom;
 
   /// No description provided for @slotCount.
   ///
@@ -2750,18 +2879,6 @@ abstract class AppLocalizations {
   /// **'Tags of this card'**
   String get cardTags;
 
-  /// No description provided for @noTags.
-  ///
-  /// In en, this message translates to:
-  /// **'No tag yet. Tags group cards for your own booster slots.'**
-  String get noTags;
-
-  /// No description provided for @userSlots.
-  ///
-  /// In en, this message translates to:
-  /// **'Your slots'**
-  String get userSlots;
-
   /// No description provided for @noUserSlots.
   ///
   /// In en, this message translates to:
@@ -2791,12 +2908,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add an option'**
   String get addOption;
-
-  /// No description provided for @editComposition.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit composition'**
-  String get editComposition;
 
   /// No description provided for @groupBy.
   ///
@@ -2840,18 +2951,6 @@ abstract class AppLocalizations {
   /// **'—'**
   String get noSecondary;
 
-  /// No description provided for @setTags.
-  ///
-  /// In en, this message translates to:
-  /// **'Layout tags'**
-  String get setTags;
-
-  /// No description provided for @resetTag.
-  ///
-  /// In en, this message translates to:
-  /// **'Reset to the layout'**
-  String get resetTag;
-
   /// No description provided for @noTagGroup.
   ///
   /// In en, this message translates to:
@@ -2893,12 +2992,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Formats'**
   String get formats;
-
-  /// No description provided for @editFormats.
-  ///
-  /// In en, this message translates to:
-  /// **'Formats'**
-  String get editFormats;
 
   /// No description provided for @newFormat.
   ///
@@ -2959,12 +3052,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Burn per pass'**
   String get burnPerPass;
-
-  /// No description provided for @boosterKind.
-  ///
-  /// In en, this message translates to:
-  /// **'Booster'**
-  String get boosterKind;
 
   /// No description provided for @boosterKinds.
   ///
@@ -3145,12 +3232,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not load the artworks: {error}'**
   String artworkLoadFailed(String error);
-
-  /// No description provided for @selectionCopies.
-  ///
-  /// In en, this message translates to:
-  /// **'Set the copies…'**
-  String get selectionCopies;
 
   /// No description provided for @selectionTags.
   ///
@@ -3373,6 +3454,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Kind'**
   String get fieldSpellKind;
+
+  /// No description provided for @aboutSection.
+  ///
+  /// In en, this message translates to:
+  /// **'About'**
+  String get aboutSection;
+
+  /// No description provided for @creditsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Licences and credits'**
+  String get creditsTitle;
+
+  /// No description provided for @creditsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Where the card data, pictures, frames and fonts come from, and the licences of what the app is built with.'**
+  String get creditsHint;
+
+  /// No description provided for @creditsLegalese.
+  ///
+  /// In en, this message translates to:
+  /// **'An unofficial fan-made tool, not affiliated with or endorsed by the games\' publishers. The games, their card frames, symbols and artworks belong to their owners.'**
+  String get creditsLegalese;
+
+  /// No description provided for @roomBrowserLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Without the app'**
+  String get roomBrowserLink;
+
+  /// No description provided for @roomBrowserHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A player on the same network can open this link in a browser instead: a light page to join, open the packs or draft, with nothing to install.'**
+  String get roomBrowserHint;
+
+  /// No description provided for @roomInternet.
+  ///
+  /// In en, this message translates to:
+  /// **'Players elsewhere'**
+  String get roomInternet;
+
+  /// No description provided for @roomInternetHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens the room to players who are not on your network: they get a web link and play from a browser, or type it as the address in the app.'**
+  String get roomInternetHint;
+
+  /// No description provided for @roomInternetOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open to the internet'**
+  String get roomInternetOpen;
+
+  /// No description provided for @roomInternetClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close the internet link'**
+  String get roomInternetClose;
+
+  /// No description provided for @roomInternetOpening.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening…'**
+  String get roomInternetOpening;
+
+  /// No description provided for @roomInternetConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'The room will be reachable from anywhere through localhost.run, a third-party tunnelling service: everything the players and you exchange goes through it, and anyone who has the link and the room\'s code can join. The link works until you close it or leave the room, and is new each time.'**
+  String get roomInternetConfirm;
+
+  /// No description provided for @roomInternetFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The room could not be opened to the internet: {error}'**
+  String roomInternetFailed(String error);
+
+  /// No description provided for @roomInternetDropped.
+  ///
+  /// In en, this message translates to:
+  /// **'The internet link was dropped. Open it again for a new link.'**
+  String get roomInternetDropped;
+
+  /// No description provided for @ready.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get ready;
+
+  /// No description provided for @notReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Not ready'**
+  String get notReady;
+
+  /// No description provided for @readyAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'I am ready'**
+  String get readyAsk;
+
+  /// No description provided for @readyCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{ready} of {total} ready'**
+  String readyCount(int ready, int total);
+
+  /// No description provided for @roomWaitingReady.
+  ///
+  /// In en, this message translates to:
+  /// **'The game can start once every player is ready.'**
+  String get roomWaitingReady;
 }
 
 class _AppLocalizationsDelegate

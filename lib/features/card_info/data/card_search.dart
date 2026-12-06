@@ -7,7 +7,8 @@ import '../../catalog/domain/models.dart';
 import '../domain/card_info.dart';
 
 export '../domain/card_info.dart' show ygoAttributes;
-import 'dotgg_one_piece.dart';
+import 'dotgg_one_piece.dart';
+import '../../../core/net/timeout_client.dart';
 
 /// A card found online, ready to join a pool with its details.
 typedef FoundCard = ({CardData card, CardInfo info});
@@ -160,7 +161,7 @@ const mtgSearchTypes = [
 /// Searches cards online to add to a pool: Scryfall for MtG (first page,
 /// 175 cards), YGOPRODeck for Yu-Gi-Oh! (first [pageSize]).
 class CardSearch {
-  CardSearch({http.Client? client, this.pageSize = 60}) : _client = client ?? http.Client();
+  CardSearch({http.Client? client, this.pageSize = 60}) : _client = client ?? TimeoutClient();
 
   final http.Client _client;
   final int pageSize;

@@ -188,6 +188,27 @@ void main() {
       expect(sections[Metric.sets]!.rows, [('MID', 2), ('DMC', 1)]);
       expect(sections.containsKey(Metric.kind), isFalse);
     });
+
+    test('averages of a characteristic, and cards counted along two groupings', () {
+      final stats = valueStats([1, 2, 3, 6])!;
+      expect((stats.count, stats.mean, stats.median, stats.sum), (4, 3.0, 2.5, 12.0));
+      expect(stats.deviation, closeTo(1.8708, 0.0001));
+      expect(valueStats([5, 1, 3])!.median, 3);
+      expect(valueStats(const []), isNull);
+      // A card without details has no value; the others their own.
+      expect(Characteristic.manaValue.of(creature), 3);
+      expect(Characteristic.manaValue.of(unknown), isNull);
+      expect(Characteristic.forGame(Game.mtg, [creature]),
+          [Characteristic.manaValue, Characteristic.power, Characteristic.toughness]);
+      final table = crossTable(
+        [creature, dfc, unknown],
+        rowsOf: (c) => [c.card.rarity.name],
+        columnsOf: (c) => c.info == null ? const ['?'] : const ['known', 'all'],
+      );
+      expect(table[creature.card.rarity.name]!['known'], [creature]);
+      expect(table[creature.card.rarity.name]!['all'], [creature], reason: 'a card counts in each of its groups');
+      expect(table[unknown.card.rarity.name]!.keys, ['?']);
+    });
   });
 
   group('store and fetcher', () {
@@ -263,5 +284,17 @@ void main() {
       expect(printings.map((p) => p.code), ['MP18-EN104', 'CIBR-EN001']);
       expect(printings.first.setName, '2018 Mega-Tin Mega Pack');
     });
+  });
+
+  test('a Yu-Gi-Oh! type is read whatever its case: the source writes XYZ', () {
+    final xyz = YgoCardInfo.fromYgoprodeck(const {
+      'id': 1, 'name': 'Utopia', 'type': 'XYZ Monster', 'frameType': 'xyz', 'race': 'Warrior', 'level': 4,
+    });
+    expect(xyz.categories, contains('Xyz'));
+    expect(xyz.isXyz, isTrue);
+    final pendulum = YgoCardInfo.fromYgoprodeck(const {
+      'id': 2, 'name': 'P', 'type': 'XYZ Pendulum Effect Monster', 'frameType': 'xyz_pendulum', 'race': 'Dragon',
+    });
+    expect(pendulum.categories, containsAll(['Xyz', 'Pendulum', 'Effect']));
   });
 }

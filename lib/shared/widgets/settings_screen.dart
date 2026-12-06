@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/settings/card_languages.dart';
@@ -9,6 +9,7 @@ import '../../core/settings/ygo_settings.dart';
 import '../../features/card_render/generated_card.dart';
 import '../../features/card_text/data/card_text_repository.dart';
 import '../../features/card_text/domain/card_text.dart';
+import '../../features/packs/presentation/booster_to_open.dart';
 import '../../features/packs/presentation/opening_mode.dart';
 import '../../features/catalog/domain/models.dart';
 import '../../l10n/app_localizations.dart';
@@ -19,8 +20,10 @@ import '../images/artwork_picker.dart';
 import '../images/card_image_cache.dart';
 import 'card_tile.dart';
 import 'update_banner.dart';
+import '../../core/credits.dart';
+import '../../core/update/app_update.dart';
 
-/// The settings in three tabs: General (languages, card text), Cards
+/// The settings in tabs: General (languages, card text), Cards
 /// (pictures, rarity marker and colors) and Opening (pack opening, sealed
 /// reveal order), each cut into titled sections. A language is picked on
 /// one line, by flag.
@@ -38,7 +41,6 @@ class SettingsScreen extends ConsumerWidget {
     final ygoSplit = ref.watch(ygoSplitNormalEffectProvider);
     final marker = ref.watch(rarityMarkerProvider);
     final opening = ref.watch(openingModeProvider);
-    final sealedOrder = ref.watch(sealedOrderProvider);
     final rarityColors = ref.watch(rarityColorsProvider);
     final cardLanguages = ref.watch(cardLanguagesProvider);
     final languagesSetting = ref.read(cardLanguagesProvider.notifier);
@@ -98,6 +100,26 @@ class SettingsScreen extends ConsumerWidget {
                 onChanged: (m) => ref.read(textPreferencesProvider.notifier).setMode(m!),
               ),
               _Section(title: l10n.updatesSection, children: const [UpdateSettings()]),
+              _Section(
+                title: l10n.aboutSection,
+                children: [
+                  ListTile(
+                    key: const Key('settingCredits'),
+                    leading: const Icon(Icons.info_outline),
+                    title: Text(l10n.creditsTitle),
+                    subtitle: Text(l10n.creditsHint),
+                    onTap: () {
+                      registerCredits();
+                      showLicensePage(
+                        context: context,
+                        applicationName: l10n.appTitle,
+                        applicationVersion: ref.read(appVersionProvider).value,
+                        applicationLegalese: l10n.creditsLegalese,
+                      );
+                    },
+                  ),
+                ],
+              ),
             ],
           ),
           ListView(
@@ -207,11 +229,12 @@ class SettingsScreen extends ConsumerWidget {
                 choices: [(OpeningMode.grid, l10n.openingGrid), (OpeningMode.swipe, l10n.openingSwipe)],
                 onChanged: (m) => ref.read(openingModeProvider.notifier).select(m!),
               ),
-              _Choice<SealedOrder>(
-                title: l10n.sealedOrder,
-                value: sealedOrder,
-                choices: [for (final o in SealedOrder.values) (o, o.label(l10n))],
-                onChanged: (o) => ref.read(sealedOrderProvider.notifier).select(o!),
+              SwitchListTile(
+                key: const Key('settingOpenBoosters'),
+                title: Text(l10n.openBoostersSetting),
+                subtitle: Text(l10n.openBoostersHint),
+                value: ref.watch(openBoostersProvider),
+                onChanged: ref.read(openBoostersProvider.notifier).set,
               ),
             ],
           ),

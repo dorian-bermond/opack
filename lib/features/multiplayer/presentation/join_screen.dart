@@ -1,12 +1,10 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../card_text/data/card_text_repository.dart';
 import '../../sealed/presentation/sealed_screen.dart';
 import '../data/room_client.dart';
-import '../domain/protocol.dart';
 import 'draft_table_view.dart';
 import 'room_widgets.dart';
 
@@ -74,6 +72,17 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
                 const SizedBox(height: 12),
                 PlayersList(players: state.players, self: state.seat),
                 const SizedBox(height: 16),
+                // Tells the host one is set: the game starts once everyone is.
+                Builder(builder: (context) {
+                  final ready = state.players.where((p) => p.seat == state.seat).firstOrNull?.ready ?? false;
+                  return FilledButton.tonalIcon(
+                    key: const Key('readyToggle'),
+                    icon: Icon(ready ? Icons.check_circle : Icons.radio_button_unchecked),
+                    label: Text(ready ? l10n.ready : l10n.readyAsk),
+                    onPressed: () => client.setReady(!ready),
+                  );
+                }),
+                const SizedBox(height: 8),
                 OutlinedButton(onPressed: _leave, child: Text(l10n.leaveRoom)),
               ],
             ),
@@ -84,7 +93,7 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
             deal: () => state.packs!,
             canRedeal: false,
           ),
-        ClientStatus.draft => DraftTableView(seat: _SeatOf(client.state), onPick: client.pick),
+        ClientStatus.draft => DraftTableView(seat: state.draft, onPick: client.pick, label: state.poolName ?? ''),
         ClientStatus.error || ClientStatus.closed => Scaffold(
             appBar: AppBar(title: Text(l10n.joinRoom)),
             body: Center(
@@ -149,21 +158,4 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
           ],
         ),
       );
-}
-
-/// The draft seat out of the client's state, as a listenable of its own.
-class _SeatOf extends ValueNotifier<SeatView?> {
-  _SeatOf(this.source) : super(source.value.draft) {
-    source.addListener(_sync);
-  }
-
-  final ValueListenable<ClientState> source;
-
-  void _sync() => value = source.value.draft;
-
-  @override
-  void dispose() {
-    source.removeListener(_sync);
-    super.dispose();
-  }
 }

@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -57,26 +57,52 @@ Future<void> pickPoolCover(BuildContext context, WidgetRef ref, Pool pool) async
   final dir = await poolCoversDirectory();
   await dir.create(recursive: true);
   final target = File('${dir.path}/${pool.id}.$extension');
-  await target.writeAsBytes(bytes, flush: true);
-  // A new picture under an old path: measures and decoded pixels are stale.
-  TrimmedImage.forget(target.path);
-  ref.invalidate(coverAspectProvider(target.path));
-  await FileImage(target).evict();
-  if (pool.cover case final old? when old != target.path) {
-    final previous = File(old);
-    if (await previous.exists()) await previous.delete();
-  }
+  // Beside its place first: the picture the pool has stays whole until the
+  // new one is settled on.
+  final picked = File('${target.path}.new');
+  await picked.writeAsBytes(bytes, flush: true);
   var printed = false;
-  if (!isPackShaped(await TrimmedImage.aspectOf(target))) {
-    if (!context.mounted) return;
-    final choice = await askOddPicture(context);
+  if (!isPackShaped(await TrimmedImage.aspectOf(picked))) {
+    final choice = context.mounted ? await askOddPicture(context) : null;
     if (choice == null) {
-      await target.delete();
+      TrimmedImage.forget(picked.path);
+      await picked.delete();
       return;
     }
     printed = choice;
   }
+  TrimmedImage.forget(picked.path);
+  if (pool.cover case final old? when old != target.path) await _deleteCover(ref, old, of: pool);
+  await picked.rename(target.path);
+  // A new picture under an old path: measures and decoded pixels are stale.
+  TrimmedImage.forget(target.path);
+  ref.invalidate(coverAspectProvider(target.path));
+  await FileImage(target).evict();
   savePool(ref, pool.withCover(target.path, printed: printed));
+}
+
+/// Deletes the cover file at [path], unless another pool than [of] shows
+/// it too (pools duplicated before each copy had its own file).
+Future<void> _deleteCover(WidgetRef ref, String path, {required Pool of}) async {
+  final pools = ref.read(poolsProvider).value ?? const <Pool>[];
+  if (pools.any((p) => p.id != of.id && p.cover == path)) return;
+  final file = File(path);
+  if (await file.exists()) await file.delete();
+}
+
+/// A copy of [pool] named [name], with a cover file of its own: the two
+/// pools' pictures can then change or go one without the other.
+Future<Pool> duplicatePool(Pool pool, String name) async {
+  final copy = pool.copyWith(id: Pool.newId(pool.game), name: name);
+  final cover = pool.cover;
+  if (cover == null) return copy;
+  final source = File(cover);
+  if (!await source.exists()) return copy.withCover(null);
+  final extension = cover.contains('.') ? cover.split('.').last : 'png';
+  final dir = await poolCoversDirectory();
+  await dir.create(recursive: true);
+  final target = await source.copy('${dir.path}/${copy.id}.$extension');
+  return copy.withCover(target.path, printed: pool.coverPrinted);
 }
 
 /// Tells that the picked picture is not shaped like a pack and asks what
@@ -186,10 +212,7 @@ Future<void> importPoolInto(BuildContext context, WidgetRef ref, Pool pool) asyn
 
 /// Drops the pool's own booster picture, back to the set's.
 Future<void> clearPoolCover(WidgetRef ref, Pool pool) async {
-  if (pool.cover case final path?) {
-    final file = File(path);
-    if (await file.exists()) await file.delete();
-  }
+  if (pool.cover case final path?) await _deleteCover(ref, path, of: pool);
   savePool(ref, pool.withCover(null));
 }
 

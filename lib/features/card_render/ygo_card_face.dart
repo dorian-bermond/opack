@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../card_info/domain/card_info.dart';
 import '../card_info/domain/ygo_words.dart';

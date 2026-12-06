@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,7 +10,6 @@ import '../../../shared/widgets/size_sliders.dart';
 import '../../card_info/domain/card_filter.dart';
 import '../../card_info/domain/card_info.dart';
 import '../../card_info/presentation/labels.dart';
-import '../../card_text/data/card_text_repository.dart';
 import '../../card_text/presentation/card_details_sheet.dart';
 import '../../catalog/domain/models.dart';
 import '../domain/pool.dart';
@@ -18,26 +17,16 @@ import 'card_edit_sheet.dart';
 import 'marquee_selection.dart';
 import 'pool_loader.dart';
 import 'pool_widgets.dart';
+import '../../../core/settings/saved_setting.dart';
 
 /// How the editor lays out a pool's cards: compact rows, a picture grid,
 /// overlapping stacks grouped by the sort key, or pictures with full text.
 enum PoolView { list, gallery, stacks, spoiler }
 
 /// The chosen [PoolView], saved across launches.
-final poolViewProvider = NotifierProvider<PoolViewSetting, PoolView>(PoolViewSetting.new);
-
-class PoolViewSetting extends Notifier<PoolView> {
-  static const _key = 'poolView';
-
-  @override
-  PoolView build() =>
-      PoolView.values.asNameMap()[ref.read(sharedPreferencesProvider).getString(_key)] ?? PoolView.list;
-
-  void select(PoolView view) {
-    ref.read(sharedPreferencesProvider).setString(_key, view.name);
-    state = view;
-  }
-}
+final poolViewProvider = NotifierProvider<SavedChoice<PoolView>, PoolView>(
+  () => SavedChoice('poolView', PoolView.values, PoolView.list),
+);
 
 /// Cards per row of a gallery, saved across launches; one setting per
 /// [key] (the pool, the search results). `0` means as many as fit.
@@ -499,21 +488,9 @@ enum CopiesBadgeMode { none, changed, always }
 
 /// The chosen [CopiesBadgeMode], saved across launches; the changed cards
 /// only by default.
-final copiesBadgeProvider = NotifierProvider<CopiesBadgeSetting, CopiesBadgeMode>(CopiesBadgeSetting.new);
-
-class CopiesBadgeSetting extends Notifier<CopiesBadgeMode> {
-  static const _key = 'copiesBadge';
-
-  @override
-  CopiesBadgeMode build() =>
-      CopiesBadgeMode.values.asNameMap()[ref.read(sharedPreferencesProvider).getString(_key)] ??
-      CopiesBadgeMode.changed;
-
-  void select(CopiesBadgeMode mode) {
-    ref.read(sharedPreferencesProvider).setString(_key, mode.name);
-    state = mode;
-  }
-}
+final copiesBadgeProvider = NotifierProvider<SavedChoice<CopiesBadgeMode>, CopiesBadgeMode>(
+  () => SavedChoice('copiesBadge', CopiesBadgeMode.values, CopiesBadgeMode.changed),
+);
 
 /// A small copies badge over a card picture.
 class _CopiesBadge extends StatelessWidget {
@@ -560,7 +537,13 @@ int compareGroups(
     case GroupBy.none:
       return 0;
     case GroupBy.tag:
-      int rank(String label) => label.isEmpty ? 1 << 20 : pool.plainTags.indexOf(label);
+      // A label the pool does not list goes after its tags, as an unknown
+      // value does below, not ahead of them all.
+      int rank(String label) {
+        if (label.isEmpty) return 1 << 20;
+        final at = pool.plainTags.indexOf(label);
+        return at < 0 ? 1 << 19 : at;
+      }
       return rank(labelA).compareTo(rank(labelB));
     case GroupBy.quality:
       int rank(String label) {

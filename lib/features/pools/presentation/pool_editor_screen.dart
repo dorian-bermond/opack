@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -17,7 +17,6 @@ import '../../card_info/domain/card_info.dart';
 import '../../card_info/presentation/card_search_sheet.dart';
 import '../../card_info/presentation/filter_sheet.dart';
 import '../../card_info/presentation/labels.dart';
-import '../../card_info/presentation/metrics_sheet.dart';
 import '../../card_info/presentation/search_panel.dart';
 import '../../card_text/presentation/card_details_sheet.dart';
 import '../../catalog/domain/models.dart';
@@ -167,7 +166,7 @@ class _PoolEditorState extends ConsumerState<_PoolEditor> {
     final ids = {for (final c in widget.pool.tagCards[basket] ?? const <CardData>[]) c.id};
     if (!ids.add(card.id)) return;
     setState(() => _undo.add(pool));
-    _save(_withTagCards(pool, basket, ids));
+    _save(pool.withTag(basket, ids));
   }
 
   /// Restores the pool as it was before the last drop.
@@ -312,17 +311,13 @@ class _PoolEditorState extends ConsumerState<_PoolEditor> {
 
   void _stopTagging({required bool apply}) {
     final tag = _taggingTag;
-    if (apply && tag != null) _save(_withTagCards(_pool, tag, _taggingNow));
+    if (apply && tag != null) _save(_pool.withTag(tag, _taggingNow));
     setState(() {
       _taggingTag = null;
       _taggingBefore = const {};
       _taggingNow = {};
     });
   }
-
-  Pool _withTagCards(Pool pool, String tag, Set<String> cardIds) => pool.withTag(tag, cardIds);
-
-  List<String> _visibleTags(PlayPool play) => play.tagNames;
 
   void _toggleTagging(CardData card) => setState(() {
         _taggingNow.contains(card.id) ? _taggingNow.remove(card.id) : _taggingNow.add(card.id);
@@ -709,7 +704,7 @@ class _PoolEditorState extends ConsumerState<_PoolEditor> {
       return;
     }
     final play = widget.pool;
-    final all = _visibleTags(play);
+    final all = play.tagNames;
     final cardIds = {for (final c in cards) c.id};
     final chosen = {
       for (final tag in all)
@@ -781,7 +776,7 @@ class _PoolEditorState extends ConsumerState<_PoolEditor> {
       if (result.contains(tag) == before.contains(tag)) continue;
       final ids = {for (final c in play.tagCards[tag] ?? const <CardData>[]) c.id};
       result.contains(tag) ? ids.addAll(cardIds) : ids.removeAll(cardIds);
-      updated = _withTagCards(updated, tag, ids);
+      updated = updated.withTag(tag, ids);
     }
     _save(updated);
   }
@@ -857,7 +852,7 @@ class _PoolEditorState extends ConsumerState<_PoolEditor> {
     ref.watch(ygoSplitNormalEffectProvider);
     final header = <Widget>[
       if (_taggingTag case final tag?)
-        _Section(
+        PoolSection(
           title: l10n.poolTags,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -958,7 +953,7 @@ class _PoolEditorState extends ConsumerState<_PoolEditor> {
             IconButton(
               tooltip: l10n.poolStats,
               icon: const Icon(Icons.bar_chart),
-              onPressed: () => showMetricsSheet(context, game: pool.game, items: items),
+              onPressed: () => context.push(poolModePath(pool.game, pool.id, 'stats'), extra: _filter),
             ),
           ],
         ),
@@ -1415,24 +1410,3 @@ class _Basket extends StatelessWidget {
     );
   }
 }
-
-class _Section extends StatelessWidget {
-  const _Section({required this.title, required this.child});
-
-  final String title;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.labelLarge),
-            const SizedBox(height: 6),
-            child,
-          ],
-        ),
-      );
-}
-
