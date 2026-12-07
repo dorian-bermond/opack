@@ -52,6 +52,101 @@ class AppLocalizationsFr extends AppLocalizations {
   String get playTogether => 'Jouer ensemble';
 
   @override
+  String get play => 'Jouer';
+
+  @override
+  String get playWho => 'Qui joue ?';
+
+  @override
+  String get playSolo => 'Solo';
+
+  @override
+  String get playSoloHint =>
+      'Vous seul, des bots aux autres places d\'un draft.';
+
+  @override
+  String get playHotseat => 'Chacun son tour';
+
+  @override
+  String get playHotseatHint =>
+      'Plusieurs joueurs sur cet appareil, qui se le passent.';
+
+  @override
+  String get playOnline => 'En ligne';
+
+  @override
+  String get playOnlineHint =>
+      'Une salle que d\'autres rejoignent depuis leur appareil ou navigateur ; vous jouez aussi depuis celui-ci.';
+
+  @override
+  String get playFormat => 'Format';
+
+  @override
+  String get chaosDraft => 'Draft chaos';
+
+  @override
+  String get chaosSealed => 'Scellé chaos';
+
+  @override
+  String get chaosHint =>
+      'Chaque booster vient d\'un pool tiré au sort parmi ceux cochés.';
+
+  @override
+  String get chaosPools => 'Pools où piocher';
+
+  @override
+  String get chaosOnlineHint =>
+      'Les parties chaos se jouent sur cet appareil pour l\'instant.';
+
+  @override
+  String get choosePool => 'Pool';
+
+  @override
+  String get noFormatOfKind =>
+      'Ce pool n\'a pas de format de ce type : ajoutez-en un depuis sa page des formats.';
+
+  @override
+  String get boostersPerPlayer => 'Boosters par joueur';
+
+  @override
+  String get draftRounds => 'Boosters par place';
+
+  @override
+  String get startPlaying => 'Commencer';
+
+  @override
+  String get hostRoom => 'Ouvrir une salle';
+
+  @override
+  String playerTurn(int player, int players) {
+    return 'Joueur $player sur $players';
+  }
+
+  @override
+  String playerN(int n) {
+    return 'Joueur $n';
+  }
+
+  @override
+  String get takeDevice =>
+      'Prenez l\'appareil ; les autres détournent le regard.';
+
+  @override
+  String get showMe => 'Me montrer';
+
+  @override
+  String get nextPlayer => 'Joueur suivant';
+
+  @override
+  String get finish => 'Terminer';
+
+  @override
+  String get hotseatDone => 'Tout le monde a son pool.';
+
+  @override
+  String get backToPlay => 'Retour à Jouer';
+
+  @override
   String get joinRoom => 'Rejoindre une partie';
 
   @override

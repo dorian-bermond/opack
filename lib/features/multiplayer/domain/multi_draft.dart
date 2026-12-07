@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../../catalog/domain/models.dart';
 import '../../draft/domain/draft_session.dart';
+import 'protocol.dart';
 
 /// A booster draft where any seat may be a person ([humans]) and the
 /// others are bots. Each person picks from their own pack at their own
@@ -144,4 +145,20 @@ class MultiDraft {
       return _packs[from % seats];
     });
   }
+}
+
+/// What a seat of the draft sees, as the room sends it to its player and
+/// as a hot seat shows it: the pack in hand, the pool, who is waited on.
+extension MultiDraftViews on MultiDraft {
+  SeatView seatView(int seat, {required String Function(int seat) nameOf}) => SeatView(
+        round: min(round, rounds.length),
+        rounds: rounds.length,
+        pick: pick,
+        phase: isFinished ? DraftPhase.pick : phaseFor(seat),
+        remaining: remainingFor(seat),
+        pack: packFor(seat),
+        pool: pools[seat],
+        waiting: [for (final s in waitingOn) if (s != seat) nameOf(s)],
+        finished: isFinished,
+      );
 }

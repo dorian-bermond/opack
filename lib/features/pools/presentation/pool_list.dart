@@ -122,35 +122,6 @@ class _PoolTile extends ConsumerWidget {
 
   final Pool pool;
 
-  /// Plays the pool's only format of [kind], or asks which one.
-  Future<void> _play(BuildContext context, Pool pool, FormatKind kind) async {
-    final l10n = AppLocalizations.of(context);
-    final formats = pool.playFormats.where((f) => f.kind == kind).toList();
-    final mode = kind.name;
-    if (formats.isEmpty) return;
-    String path(PlayFormat format) => '${poolModePath(pool.game, pool.id, mode)}?format=${format.id}';
-    if (formats.length == 1) return context.go(path(formats.single));
-    final chosen = await showModalBottomSheet<PlayFormat>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            ListTile(title: Text(l10n.chooseFormat, style: Theme.of(context).textTheme.titleMedium)),
-            for (final format in formats)
-              ListTile(
-                leading: Icon(kind == FormatKind.sealed ? Icons.inventory_2 : Icons.groups),
-                title: Text(format.name),
-                subtitle: Text(format.rounds.map((r) => r.booster).join(', ')),
-                onTap: () => Navigator.pop(context, format),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (chosen != null && context.mounted) context.go(path(chosen));
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
@@ -216,21 +187,6 @@ class _PoolTile extends ConsumerWidget {
                   icon: const Icon(Icons.redeem),
                   label: Text(l10n.modeOpen),
                   onPressed: pool.sources.isEmpty ? null : () => context.go(poolModePath(pool.game, pool.id, 'open')),
-                ),
-                for (final (kind, label, icon) in [
-                  (FormatKind.sealed, l10n.modeSealed, Icons.inventory_2),
-                  (FormatKind.draft, l10n.modeDraft, Icons.groups),
-                ])
-                  FilledButton.tonalIcon(
-                    icon: Icon(icon),
-                    label: Text(label),
-                    onPressed: pool.sources.isEmpty ? null : () => _play(context, pool, kind),
-                  ),
-                FilledButton.tonalIcon(
-                  key: ValueKey('playTogether-${pool.id}'),
-                  icon: const Icon(Icons.wifi_tethering),
-                  label: Text(l10n.playTogether),
-                  onPressed: pool.sources.isEmpty ? null : () => context.go(poolModePath(pool.game, pool.id, 'room')),
                 ),
                 OutlinedButton.icon(
                   icon: const Icon(Icons.info_outline),

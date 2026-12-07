@@ -52,6 +52,99 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playTogether => 'Play together';
 
   @override
+  String get play => 'Play';
+
+  @override
+  String get playWho => 'Who plays?';
+
+  @override
+  String get playSolo => 'Solo';
+
+  @override
+  String get playSoloHint => 'You alone, bots in the other seats of a draft.';
+
+  @override
+  String get playHotseat => 'Hot seat';
+
+  @override
+  String get playHotseatHint =>
+      'Several players on this device, taking it in turn.';
+
+  @override
+  String get playOnline => 'Online';
+
+  @override
+  String get playOnlineHint =>
+      'A room others join from their device or browser; you play from this one too.';
+
+  @override
+  String get playFormat => 'Format';
+
+  @override
+  String get chaosDraft => 'Chaos draft';
+
+  @override
+  String get chaosSealed => 'Chaos sealed';
+
+  @override
+  String get chaosHint =>
+      'Each booster comes from a pool drawn at random among the ones ticked.';
+
+  @override
+  String get chaosPools => 'Pools to draw from';
+
+  @override
+  String get chaosOnlineHint =>
+      'Chaos games are played on this device for now.';
+
+  @override
+  String get choosePool => 'Pool';
+
+  @override
+  String get noFormatOfKind =>
+      'This pool has no format of that kind: add one from its formats page.';
+
+  @override
+  String get boostersPerPlayer => 'Boosters per player';
+
+  @override
+  String get draftRounds => 'Boosters per seat';
+
+  @override
+  String get startPlaying => 'Start';
+
+  @override
+  String get hostRoom => 'Host a room';
+
+  @override
+  String playerTurn(int player, int players) {
+    return 'Player $player of $players';
+  }
+
+  @override
+  String playerN(int n) {
+    return 'Player $n';
+  }
+
+  @override
+  String get takeDevice => 'Take the device; the others look away.';
+
+  @override
+  String get showMe => 'Show me';
+
+  @override
+  String get nextPlayer => 'Next player';
+
+  @override
+  String get finish => 'Finish';
+
+  @override
+  String get hotseatDone => 'Everyone has their pool.';
+
+  @override
+  String get backToPlay => 'Back to Play';
+
+  @override
   String get joinRoom => 'Join a room';
 
   @override

@@ -179,6 +179,174 @@ abstract class AppLocalizations {
   /// **'Play together'**
   String get playTogether;
 
+  /// No description provided for @play.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get play;
+
+  /// No description provided for @playWho.
+  ///
+  /// In en, this message translates to:
+  /// **'Who plays?'**
+  String get playWho;
+
+  /// No description provided for @playSolo.
+  ///
+  /// In en, this message translates to:
+  /// **'Solo'**
+  String get playSolo;
+
+  /// No description provided for @playSoloHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You alone, bots in the other seats of a draft.'**
+  String get playSoloHint;
+
+  /// No description provided for @playHotseat.
+  ///
+  /// In en, this message translates to:
+  /// **'Hot seat'**
+  String get playHotseat;
+
+  /// No description provided for @playHotseatHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Several players on this device, taking it in turn.'**
+  String get playHotseatHint;
+
+  /// No description provided for @playOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'Online'**
+  String get playOnline;
+
+  /// No description provided for @playOnlineHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A room others join from their device or browser; you play from this one too.'**
+  String get playOnlineHint;
+
+  /// No description provided for @playFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Format'**
+  String get playFormat;
+
+  /// No description provided for @chaosDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Chaos draft'**
+  String get chaosDraft;
+
+  /// No description provided for @chaosSealed.
+  ///
+  /// In en, this message translates to:
+  /// **'Chaos sealed'**
+  String get chaosSealed;
+
+  /// No description provided for @chaosHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Each booster comes from a pool drawn at random among the ones ticked.'**
+  String get chaosHint;
+
+  /// No description provided for @chaosPools.
+  ///
+  /// In en, this message translates to:
+  /// **'Pools to draw from'**
+  String get chaosPools;
+
+  /// No description provided for @chaosOnlineHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Chaos games are played on this device for now.'**
+  String get chaosOnlineHint;
+
+  /// No description provided for @choosePool.
+  ///
+  /// In en, this message translates to:
+  /// **'Pool'**
+  String get choosePool;
+
+  /// No description provided for @noFormatOfKind.
+  ///
+  /// In en, this message translates to:
+  /// **'This pool has no format of that kind: add one from its formats page.'**
+  String get noFormatOfKind;
+
+  /// No description provided for @boostersPerPlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Boosters per player'**
+  String get boostersPerPlayer;
+
+  /// No description provided for @draftRounds.
+  ///
+  /// In en, this message translates to:
+  /// **'Boosters per seat'**
+  String get draftRounds;
+
+  /// No description provided for @startPlaying.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get startPlaying;
+
+  /// No description provided for @hostRoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Host a room'**
+  String get hostRoom;
+
+  /// No description provided for @playerTurn.
+  ///
+  /// In en, this message translates to:
+  /// **'Player {player} of {players}'**
+  String playerTurn(int player, int players);
+
+  /// No description provided for @playerN.
+  ///
+  /// In en, this message translates to:
+  /// **'Player {n}'**
+  String playerN(int n);
+
+  /// No description provided for @takeDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Take the device; the others look away.'**
+  String get takeDevice;
+
+  /// No description provided for @showMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Show me'**
+  String get showMe;
+
+  /// No description provided for @nextPlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Next player'**
+  String get nextPlayer;
+
+  /// No description provided for @finish.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish'**
+  String get finish;
+
+  /// No description provided for @hotseatDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone has their pool.'**
+  String get hotseatDone;
+
+  /// No description provided for @backToPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to Play'**
+  String get backToPlay;
+
   /// No description provided for @joinRoom.
   ///
   /// In en, this message translates to:

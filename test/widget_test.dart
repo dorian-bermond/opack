@@ -406,7 +406,16 @@ void main() {
     expect(find.text('Circuit Break'), findsOneWidget);
     expect(find.text('Closed ×1'), findsOneWidget);
 
+    // Played from the Play page: solo, sealed, this pool.
+    await tester.tap(find.byKey(const Key('playButton')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Sealed'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('playPool')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Circuit Break').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('playStart')));
     await settleLoading(tester);
     expect(find.text('Sealed pool'), findsOneWidget);
     // The boosters come sealed, opened one by one: the first torn by a tap,

@@ -22,21 +22,25 @@ import 'room_widgets.dart';
 /// address and code others join by, then the game, the host playing seat
 /// 0 on this device.
 class RoomScreen extends StatelessWidget {
-  const RoomScreen({super.key, required this.poolId});
+  const RoomScreen({super.key, required this.poolId, this.formatId});
 
   final String poolId;
+
+  /// The format chosen on the Play page, the pool's first without.
+  final String? formatId;
 
   @override
   Widget build(BuildContext context) => PoolLoader(
         poolId: poolId,
-        builder: (context, pool) => _Room(play: pool),
+        builder: (context, pool) => _Room(play: pool, formatId: formatId),
       );
 }
 
 class _Room extends ConsumerStatefulWidget {
-  const _Room({required this.play});
+  const _Room({required this.play, this.formatId});
 
   final PlayPool play;
+  final String? formatId;
 
   @override
   ConsumerState<_Room> createState() => _RoomState();
@@ -64,7 +68,8 @@ class _RoomState extends ConsumerState<_Room> {
   @override
   void initState() {
     super.initState();
-    _format = widget.play.pool.playFormats.firstOrNull;
+    final formats = widget.play.pool.playFormats;
+    _format = formats.where((f) => f.id == widget.formatId).firstOrNull ?? formats.firstOrNull;
     _seats = _format == null ? 2 : widget.play.seatsForFormat(_format!);
     RoomTunnel.available().then((can) {
       if (mounted && can) setState(() => _canTunnel = true);

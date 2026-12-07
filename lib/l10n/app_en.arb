@@ -14,6 +14,45 @@
   "modeSealed": "Sealed",
   "modeDraft": "Draft",
   "playTogether": "Play together",
+  "play": "Play",
+  "playWho": "Who plays?",
+  "playSolo": "Solo",
+  "playSoloHint": "You alone, bots in the other seats of a draft.",
+  "playHotseat": "Hot seat",
+  "playHotseatHint": "Several players on this device, taking it in turn.",
+  "playOnline": "Online",
+  "playOnlineHint": "A room others join from their device or browser; you play from this one too.",
+  "playFormat": "Format",
+  "chaosDraft": "Chaos draft",
+  "chaosSealed": "Chaos sealed",
+  "chaosHint": "Each booster comes from a pool drawn at random among the ones ticked.",
+  "chaosPools": "Pools to draw from",
+  "chaosOnlineHint": "Chaos games are played on this device for now.",
+  "choosePool": "Pool",
+  "noFormatOfKind": "This pool has no format of that kind: add one from its formats page.",
+  "boostersPerPlayer": "Boosters per player",
+  "draftRounds": "Boosters per seat",
+  "startPlaying": "Start",
+  "hostRoom": "Host a room",
+  "playerTurn": "Player {player} of {players}",
+  "@playerTurn": {
+    "placeholders": {
+      "player": { "type": "int" },
+      "players": { "type": "int" }
+    }
+  },
+  "playerN": "Player {n}",
+  "@playerN": {
+    "placeholders": {
+      "n": { "type": "int" }
+    }
+  },
+  "takeDevice": "Take the device; the others look away.",
+  "showMe": "Show me",
+  "nextPlayer": "Next player",
+  "finish": "Finish",
+  "hotseatDone": "Everyone has their pool.",
+  "backToPlay": "Back to Play",
   "joinRoom": "Join a room",
   "joinAgain": "Try again",
   "joinRoomHint": "Someone hosts the game from a pool and gives you an address and a code: on the same Wi-Fi, or from anywhere with Tailscale.",

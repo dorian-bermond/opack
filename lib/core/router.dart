@@ -6,6 +6,9 @@ import '../features/draft/presentation/draft_screen.dart';
 import '../features/packs/presentation/pack_opening_screen.dart';
 import '../features/multiplayer/presentation/join_screen.dart';
 import '../features/multiplayer/presentation/room_screen.dart';
+import '../features/play/presentation/play_draft_screen.dart';
+import '../features/play/presentation/play_screen.dart';
+import '../features/play/presentation/play_sealed_screen.dart';
 import '../features/pools/presentation/copies_screen.dart';
 import '../features/pools/presentation/pool_composition_screen.dart';
 import '../features/pools/presentation/pool_details_screen.dart';
@@ -37,6 +40,10 @@ String poolModePath(Game game, String poolId, String mode) =>
 /// Joining a room others host on the local network.
 const joinPath = '/join';
 
+/// `/play`: who plays, what, from which pools; `/play/sealed` and
+/// `/play/draft` run the hot-seat and chaos games it starts.
+const playPath = '/play';
+
 final router = GoRouter(
   routes: [
     GoRoute(
@@ -54,6 +61,33 @@ final router = GoRouter(
         GoRoute(
           path: 'join',
           builder: (context, state) => const JoinScreen(),
+        ),
+        GoRoute(
+          path: 'play',
+          builder: (context, state) => const PlayScreen(),
+          routes: [
+            GoRoute(
+              path: 'sealed',
+              builder: (context, state) => PlaySealedScreen(
+                poolId: state.uri.queryParameters['pool'],
+                formatId: state.uri.queryParameters['format'],
+                poolIds: _ids(state.uri.queryParameters['pools']),
+                packs: int.tryParse(state.uri.queryParameters['packs'] ?? '') ?? 6,
+                players: int.tryParse(state.uri.queryParameters['players'] ?? '') ?? 1,
+              ),
+            ),
+            GoRoute(
+              path: 'draft',
+              builder: (context, state) => PlayDraftScreen(
+                poolId: state.uri.queryParameters['pool'],
+                formatId: state.uri.queryParameters['format'],
+                poolIds: _ids(state.uri.queryParameters['pools']),
+                rounds: int.tryParse(state.uri.queryParameters['rounds'] ?? '') ?? 3,
+                seats: int.tryParse(state.uri.queryParameters['seats'] ?? '') ?? 8,
+                players: int.tryParse(state.uri.queryParameters['players'] ?? '') ?? 1,
+              ),
+            ),
+          ],
         ),
         GoRoute(
           path: 'game/:game',
@@ -100,7 +134,8 @@ final router = GoRouter(
             ),
             GoRoute(
               path: 'pool/:pool/room',
-              builder: (context, state) => RoomScreen(poolId: _pool(state)),
+              builder: (context, state) =>
+                  RoomScreen(poolId: _pool(state), formatId: state.uri.queryParameters['format']),
             ),
             GoRoute(
               path: 'pool/:pool/wheel',
@@ -132,3 +167,6 @@ final router = GoRouter(
 Game _game(GoRouterState state) => Game.values.byName(state.pathParameters['game']!);
 
 String _pool(GoRouterState state) => state.pathParameters['pool']!;
+
+/// Pool ids listed with commas in a query, none for nothing.
+List<String> _ids(String? listed) => [for (final id in (listed ?? '').split(',')) if (id.isNotEmpty) id];

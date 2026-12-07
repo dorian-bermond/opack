@@ -151,3 +151,36 @@ class PoolTooSmall extends StatelessWidget {
     );
   }
 }
+
+/// Finds the saved pools [poolIds] (in that order) and loads their sets
+/// and cubes, then builds [builder] with them ready to deal: a chaos
+/// game draws its boosters from several pools at once.
+class PoolsLoader extends ConsumerWidget {
+  const PoolsLoader({super.key, required this.poolIds, required this.builder});
+
+  final List<String> poolIds;
+  final Widget Function(BuildContext context, List<PlayPool> pools) builder;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cubes = ref.watch(cubesProvider);
+    final pools = ref.watch(poolsProvider);
+    if (!cubes.hasValue || !pools.hasValue) {
+      if (cubes.error ?? pools.error case final error?) return _Failed('$error');
+      return const _Loading();
+    }
+    final saved = [
+      for (final id in poolIds) ...pools.value!.where((p) => p.id == id),
+    ];
+    if (saved.isEmpty) return const _Failed(null);
+    final cubesById = {for (final Cube cube in cubes.value!) cube.id: cube};
+    final plays = <PlayPool>[];
+    for (final pool in saved) {
+      final sets = ref.watch(poolSetsProvider(poolSetsKey(pool)));
+      if (sets.hasError) return _Failed('${sets.error}');
+      if (!sets.hasValue) return const _Loading();
+      plays.add(PlayPool.resolve(pool, sets: sets.value!, cubes: cubesById));
+    }
+    return builder(context, plays);
+  }
+}

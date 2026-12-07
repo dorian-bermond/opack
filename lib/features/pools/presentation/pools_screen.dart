@@ -19,11 +19,12 @@ class PoolsScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(l10n.appTitle),
         actions: [
+          // Sealed, draft and rooms all start from the Play page.
           IconButton(
-            key: const Key('joinRoomButton'),
-            tooltip: l10n.joinRoom,
-            icon: const Icon(Icons.login),
-            onPressed: () => context.go(joinPath),
+            key: const Key('playButton'),
+            tooltip: l10n.play,
+            icon: const Icon(Icons.play_circle_outline),
+            onPressed: () => context.go(playPath),
           ),
           IconButton(
             tooltip: l10n.tabCubes,
