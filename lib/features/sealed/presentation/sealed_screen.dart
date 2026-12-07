@@ -133,6 +133,10 @@ class _SealedViewState extends ConsumerState<SealedView> {
   SealedPace _pace = SealedPace.slow;
   Timer? _auto;
 
+  /// The pause before the next booster comes by itself, the one in hand
+  /// all seen (see [stopAfterBoosterProvider]).
+  Timer? _advance;
+
   /// The stack opened on its spread at once.
   bool _allAtOnce = false;
 
@@ -150,6 +154,8 @@ class _SealedViewState extends ConsumerState<SealedView> {
 
   /// On to the next booster; after the last, to the whole pool, face up.
   void _nextBooster() => setState(() {
+        _advance?.cancel();
+        _advance = null;
         final next = _opening! + 1;
         _torn = false;
         if (next < _packs.length) {
@@ -178,6 +184,14 @@ class _SealedViewState extends ConsumerState<SealedView> {
     final pack = _packs[index];
     final last = index == _packs.length - 1;
     final count = l10n.boosterOf(index + 1, _packs.length);
+    // Every card seen and no stop asked: the next booster after a breath.
+    final allSeen = _torn && [for (var i = 0; i < pack.length; i++) (index, i)].every(_revealed.contains);
+    if (allSeen && !ref.watch(stopAfterBoosterProvider) && _advance == null) {
+      _advance = Timer(const Duration(milliseconds: 900), () {
+        _advance = null;
+        if (mounted && _opening == index) _nextBooster();
+      });
+    }
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
@@ -395,6 +409,7 @@ class _SealedViewState extends ConsumerState<SealedView> {
   @override
   void dispose() {
     _auto?.cancel();
+    _advance?.cancel();
     super.dispose();
   }
 

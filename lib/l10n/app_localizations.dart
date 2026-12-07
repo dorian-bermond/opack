@@ -383,6 +383,18 @@ abstract class AppLocalizations {
   /// **'In sealed and draft, each booster is torn open one by one, as a loose pack, before its cards show.'**
   String get openBoostersHint;
 
+  /// No description provided for @stopAfterBoosterSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop after each booster'**
+  String get stopAfterBoosterSetting;
+
+  /// No description provided for @stopAfterBoosterHint.
+  ///
+  /// In en, this message translates to:
+  /// **'In sealed, wait for you to call the next booster once every card of the one in hand shows; off, it comes by itself.'**
+  String get stopAfterBoosterHint;
+
   /// No description provided for @boosterOf.
   ///
   /// In en, this message translates to:

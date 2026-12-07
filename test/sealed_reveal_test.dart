@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opack/features/card_text/data/card_text_repository.dart';
 import 'package:opack/features/catalog/domain/models.dart';
 import 'package:opack/features/packs/presentation/opening_mode.dart';
+import 'package:opack/features/packs/presentation/sealed_pack.dart';
 import 'package:opack/features/sealed/presentation/sealed_screen.dart';
 import 'package:opack/l10n/app_localizations.dart';
 import 'package:opack/l10n/delegates.dart';
@@ -13,6 +14,7 @@ import 'package:opack/shared/widgets/card_tile.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  _stopAfterBooster();
   test('each pace turns a card after a while, faster and faster', () {
     expect(SealedPace.slow.every, greaterThan(SealedPace.steady.every));
     expect(SealedPace.steady.every, greaterThan(SealedPace.fast.every));
@@ -171,5 +173,70 @@ void main() {
     await tester.pumpAndSettle();
     expect(revealed(), 0);
     expect(find.byKey(const Key('sealedPlay')), findsOneWidget);
+  });
+}
+
+/// The boosters opened by hand: the next comes by itself once every card
+/// shows, unless the player asked to stop after each.
+void _stopAfterBooster() {
+  Future<void> open(WidgetTester tester, {required bool stop}) async {
+    tester.view.physicalSize = const Size(1000, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({'openBoosters': true, 'stopAfterBooster': stop});
+    final prefs = await SharedPreferences.getInstance();
+    final container = ProviderContainer(overrides: [
+      sharedPreferencesProvider.overrideWithValue(prefs),
+      cardImageCacheProvider.overrideWithValue(null),
+    ]);
+    addTearDown(container.dispose);
+    const cards = [
+      CardData(id: 'X-1', names: {'en': 'Alpha'}, rarity: Rarity.common),
+      CardData(id: 'X-2', names: {'en': 'Beta'}, rarity: Rarity.rare),
+      CardData(id: 'X-3', names: {'en': 'Gamma'}, rarity: Rarity.common),
+      CardData(id: 'X-4', names: {'en': 'Delta'}, rarity: Rarity.secretRare),
+    ];
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: SealedView(
+          title: 'Sealed',
+          subtitle: 'p',
+          game: Game.ygo,
+          deal: () => [cards.sublist(0, 2), cards.sublist(2)],
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Booster 1 of 2'), findsWidgets);
+    // Torn open: the first card seen; the second turned by a tap.
+    await tester.tap(find.byType(SealedPack));
+    await tester.pumpAndSettle();
+    expect(tester.widgetList<CardTile>(find.byType(CardTile)).where((t) => t.revealed).length, 1);
+    await tester.tap(find.byType(CardTile).last);
+    await tester.pump();
+    expect(tester.widgetList<CardTile>(find.byType(CardTile)).where((t) => t.revealed).length, 2);
+  }
+
+  testWidgets('every card of the booster seen, the next comes by itself', (tester) async {
+    await open(tester, stop: false);
+    expect(find.textContaining('Booster 1 of 2'), findsWidgets, reason: 'a breath first');
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Booster 2 of 2'), findsWidgets);
+    expect(find.byType(SealedPack), findsOneWidget);
+  });
+
+  testWidgets('asked to stop after each booster, the next waits to be called', (tester) async {
+    await open(tester, stop: true);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Booster 1 of 2'), findsWidgets);
+    await tester.tap(find.byKey(const Key('sealedNextBooster')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Booster 2 of 2'), findsWidgets);
   });
 }

@@ -236,6 +236,13 @@ class SettingsScreen extends ConsumerWidget {
                 value: ref.watch(openBoostersProvider),
                 onChanged: ref.read(openBoostersProvider.notifier).set,
               ),
+              SwitchListTile(
+                key: const Key('settingStopAfterBooster'),
+                title: Text(l10n.stopAfterBoosterSetting),
+                subtitle: Text(l10n.stopAfterBoosterHint),
+                value: ref.watch(stopAfterBoosterProvider),
+                onChanged: ref.watch(openBoostersProvider) ? ref.read(stopAfterBoosterProvider.notifier).set : null,
+              ),
             ],
           ),
           ListView(

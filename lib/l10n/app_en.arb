@@ -51,6 +51,8 @@
   "openAnother": "Open another",
   "openBoostersSetting": "Open each booster by hand",
   "openBoostersHint": "In sealed and draft, each booster is torn open one by one, as a loose pack, before its cards show.",
+  "stopAfterBoosterSetting": "Stop after each booster",
+  "stopAfterBoosterHint": "In sealed, wait for you to call the next booster once every card of the one in hand shows; off, it comes by itself.",
   "boosterOf": "Booster {n} of {total}",
   "@boosterOf": {
     "placeholders": {

@@ -48,6 +48,8 @@
   "openAnother": "Ouvrir un autre",
   "openBoostersSetting": "Ouvrir chaque booster à la main",
   "openBoostersHint": "En scellé et en draft, chaque booster est déchiré un par un, comme un booster seul, avant que ses cartes ne s'affichent.",
+  "stopAfterBoosterSetting": "S'arrêter après chaque booster",
+  "stopAfterBoosterHint": "En scellé, attendre que vous appeliez le booster suivant une fois toutes les cartes de celui en main affichées ; sinon, il vient de lui-même.",
   "boosterOf": "Booster {n} sur {total}",
   "@boosterOf": {
     "placeholders": {

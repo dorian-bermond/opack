@@ -15,6 +15,12 @@ import 'sealed_pack.dart';
 /// off, their cards show at once.
 final openBoostersProvider = NotifierProvider<SavedBool, bool>(() => SavedBool('openBoosters'));
 
+/// Whether a sealed deal opened booster by booster waits, each booster
+/// seen, for the player to call the next one; off (the default), the next
+/// comes by itself once every card of the one in hand shows.
+final stopAfterBoosterProvider =
+    NotifierProvider<SavedBool, bool>(() => SavedBool('stopAfterBooster', fallback: false));
+
 /// A sealed booster filling the room it is given, opened by a tap or by a
 /// slash started anywhere around it: the pool's own pack picture when
 /// [play] is known, else a plain pack showing [label].

@@ -168,6 +168,13 @@ class AppLocalizationsFr extends AppLocalizations {
       'En scellé et en draft, chaque booster est déchiré un par un, comme un booster seul, avant que ses cartes ne s\'affichent.';
 
   @override
+  String get stopAfterBoosterSetting => 'S\'arrêter après chaque booster';
+
+  @override
+  String get stopAfterBoosterHint =>
+      'En scellé, attendre que vous appeliez le booster suivant une fois toutes les cartes de celui en main affichées ; sinon, il vient de lui-même.';
+
+  @override
   String boosterOf(int n, int total) {
     return 'Booster $n sur $total';
   }

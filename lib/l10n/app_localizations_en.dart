@@ -165,6 +165,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'In sealed and draft, each booster is torn open one by one, as a loose pack, before its cards show.';
 
   @override
+  String get stopAfterBoosterSetting => 'Stop after each booster';
+
+  @override
+  String get stopAfterBoosterHint =>
+      'In sealed, wait for you to call the next booster once every card of the one in hand shows; off, it comes by itself.';
+
+  @override
   String boosterOf(int n, int total) {
     return 'Booster $n of $total';
   }
