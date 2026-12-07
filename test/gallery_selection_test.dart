@@ -8,6 +8,7 @@ import 'package:opack/features/catalog/domain/models.dart';
 import 'package:opack/features/pools/presentation/marquee_selection.dart';
 import 'package:opack/features/pools/presentation/pool_view.dart';
 import 'package:opack/l10n/app_localizations.dart';
+import 'package:opack/l10n/delegates.dart';
 import 'package:opack/shared/widgets/card_tile.dart';
 import 'package:opack/shared/images/card_image_cache.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -32,7 +33,7 @@ void main() {
         cardTextsProvider.overrideWith((ref) async => <String, CardTexts>{}),
       ],
       child: MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: StatefulBuilder(builder: (context, setState) {
@@ -107,7 +108,7 @@ void main() {
         cardTextsProvider.overrideWith((ref) async => <String, CardTexts>{}),
       ],
       child: MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: CustomScrollView(slivers: [
@@ -157,7 +158,7 @@ void main() {
         cardTextsProvider.overrideWith((ref) async => <String, CardTexts>{}),
       ],
       child: MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: StatefulBuilder(builder: (context, setState) {

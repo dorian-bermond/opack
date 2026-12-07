@@ -9,6 +9,7 @@ import 'package:opack/core/update/app_update.dart';
 import 'package:opack/core/update/update_installer.dart';
 import 'package:opack/features/card_text/data/card_text_repository.dart';
 import 'package:opack/l10n/app_localizations.dart';
+import 'package:opack/l10n/delegates.dart';
 import 'package:opack/shared/widgets/update_banner.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -95,7 +96,7 @@ void main() {
       container: container,
       child: MaterialApp(
         locale: const Locale('en'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: const Scaffold(body: Column(children: [UpdateBanner(), UpdateSettings()])),
       ),
@@ -161,7 +162,7 @@ void main() {
       container: container,
       child: MaterialApp(
         locale: const Locale('en'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: const Scaffold(body: Column(children: [UpdateBanner(), UpdateSettings()])),
       ),

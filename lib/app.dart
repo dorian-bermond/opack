@@ -8,6 +8,7 @@ import 'shared/widgets/card_tile.dart';
 import 'core/router.dart';
 import 'core/settings/locale_controller.dart';
 import 'l10n/app_localizations.dart';
+import 'l10n/delegates.dart';
 
 class OpackApp extends ConsumerWidget {
   const OpackApp({super.key});
@@ -19,7 +20,7 @@ class OpackApp extends ConsumerWidget {
       theme: _theme(Brightness.light),
       darkTheme: _theme(Brightness.dark),
       locale: ref.watch(localeProvider),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       routerConfig: router,
       debugShowCheckedModeBanner: false,

@@ -9,6 +9,7 @@ import 'package:opack/features/pools/domain/play_pool.dart';
 import 'package:opack/features/pools/domain/pool.dart';
 import 'package:opack/features/pools/presentation/tag_wheel_screen.dart';
 import 'package:opack/l10n/app_localizations.dart';
+import 'package:opack/l10n/delegates.dart';
 import 'package:opack/shared/images/card_image_cache.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -59,7 +60,7 @@ void main() {
       container: container,
       child: MaterialApp(
         locale: const Locale('en'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         // The view follows the pool as it is saved, as the app's loader does.
         home: Consumer(builder: (context, ref, _) {

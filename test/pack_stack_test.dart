@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opack/features/catalog/domain/models.dart';
 import 'package:opack/features/packs/presentation/pack_stack.dart';
 import 'package:opack/l10n/app_localizations.dart';
+import 'package:opack/l10n/delegates.dart';
 import 'package:opack/shared/images/card_image_cache.dart';
 import 'package:opack/features/card_text/data/card_text_repository.dart';
 import 'package:opack/shared/widgets/card_tile.dart';
@@ -27,7 +28,7 @@ Future<Widget> _app(Widget child) async {
       ],
       child: MaterialApp(
         locale: const Locale('en'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(body: child),
       ),

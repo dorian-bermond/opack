@@ -7,6 +7,7 @@ import 'package:opack/features/catalog/domain/models.dart';
 import 'package:opack/features/packs/presentation/opening_mode.dart';
 import 'package:opack/features/sealed/presentation/sealed_screen.dart';
 import 'package:opack/l10n/app_localizations.dart';
+import 'package:opack/l10n/delegates.dart';
 import 'package:opack/shared/images/card_image_cache.dart';
 import 'package:opack/shared/widgets/card_tile.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -40,7 +41,7 @@ void main() {
       container: container,
       child: MaterialApp(
         locale: const Locale('en'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: SealedView(
           title: 'Sealed',

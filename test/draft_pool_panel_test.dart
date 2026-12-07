@@ -16,6 +16,7 @@ import 'package:opack/features/packs/domain/pack_source.dart';
 import 'package:opack/features/pools/domain/play_pool.dart';
 import 'package:opack/features/pools/domain/pool.dart';
 import 'package:opack/l10n/app_localizations.dart';
+import 'package:opack/l10n/delegates.dart';
 import 'package:opack/shared/images/card_image_cache.dart';
 import 'package:opack/shared/widgets/card_tile.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -132,7 +133,7 @@ void main() {
       container: container,
       child: MaterialApp(
         locale: const Locale('en'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: const Scaffold(
           body: Stack(children: [Positioned(left: 0, right: 0, bottom: 0, child: DraftPoolPanel(cards: cards))]),
@@ -256,7 +257,7 @@ Widget _app(ProviderContainer container, Widget home) => UncontrolledProviderSco
       container: container,
       child: MaterialApp(
         locale: const Locale('en'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: home,
       ),

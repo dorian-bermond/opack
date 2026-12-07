@@ -8,13 +8,14 @@ import 'package:http/testing.dart';
 import 'package:opack/core/credits.dart';
 import 'package:opack/core/net/timeout_client.dart';
 import 'package:opack/l10n/app_localizations.dart';
+import 'package:opack/l10n/delegates.dart';
 import 'package:opack/shared/widgets/exit_button.dart';
 
 void main() {
   testWidgets('the system back asks before leaving a game, as the red exit does', (tester) async {
     await tester.pumpWidget(MaterialApp(
       locale: const Locale('en'),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Builder(
         builder: (context) => Scaffold(
