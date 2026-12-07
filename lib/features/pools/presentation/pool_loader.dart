@@ -169,18 +169,20 @@ class PoolsLoader extends ConsumerWidget {
       if (cubes.error ?? pools.error case final error?) return _Failed('$error');
       return const _Loading();
     }
-    final saved = [
-      for (final id in poolIds) ...pools.value!.where((p) => p.id == id),
-    ];
+    final saved = {
+      for (final id in poolIds)
+        for (final pool in pools.value!.where((p) => p.id == id)) id: pool,
+    };
     if (saved.isEmpty) return const _Failed(null);
     final cubesById = {for (final Cube cube in cubes.value!) cube.id: cube};
-    final plays = <PlayPool>[];
-    for (final pool in saved) {
+    final plays = <String, PlayPool>{};
+    for (final MapEntry(key: id, value: pool) in saved.entries) {
       final sets = ref.watch(poolSetsProvider(poolSetsKey(pool)));
       if (sets.hasError) return _Failed('${sets.error}');
       if (!sets.hasValue) return const _Loading();
-      plays.add(PlayPool.resolve(pool, sets: sets.value!, cubes: cubesById));
+      plays[id] = PlayPool.resolve(pool, sets: sets.value!, cubes: cubesById);
     }
-    return builder(context, plays);
+    // In the order asked, a pool as often as it is listed.
+    return builder(context, [for (final id in poolIds) ?plays[id]]);
   }
 }

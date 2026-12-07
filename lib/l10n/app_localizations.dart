@@ -233,17 +233,41 @@ abstract class AppLocalizations {
   /// **'Format'**
   String get playFormat;
 
-  /// No description provided for @chaosDraft.
+  /// No description provided for @playSource.
   ///
   /// In en, this message translates to:
-  /// **'Chaos draft'**
-  String get chaosDraft;
+  /// **'Boosters from'**
+  String get playSource;
 
-  /// No description provided for @chaosSealed.
+  /// No description provided for @sourceSingle.
   ///
   /// In en, this message translates to:
-  /// **'Chaos sealed'**
-  String get chaosSealed;
+  /// **'Single set'**
+  String get sourceSingle;
+
+  /// No description provided for @sourceSingleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'One pool, played by one of its formats.'**
+  String get sourceSingleHint;
+
+  /// No description provided for @sourceMultiple.
+  ///
+  /// In en, this message translates to:
+  /// **'Multiple sets'**
+  String get sourceMultiple;
+
+  /// No description provided for @sourceMultipleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Each booster comes from the pool you choose for it, in order.'**
+  String get sourceMultipleHint;
+
+  /// No description provided for @sourceChaos.
+  ///
+  /// In en, this message translates to:
+  /// **'Chaos'**
+  String get sourceChaos;
 
   /// No description provided for @chaosHint.
   ///
@@ -260,7 +284,7 @@ abstract class AppLocalizations {
   /// No description provided for @chaosOnlineHint.
   ///
   /// In en, this message translates to:
-  /// **'Chaos games are played on this device for now.'**
+  /// **'A room plays one pool\'s format; multiple sets and chaos are played on this device for now.'**
   String get chaosOnlineHint;
 
   /// No description provided for @choosePool.

@@ -22,15 +22,18 @@ class PlaySealedScreen extends StatelessWidget {
     this.poolId,
     this.formatId,
     this.poolIds = const [],
+    this.ordered = false,
     this.packs = 6,
     this.players = 1,
   });
 
-  /// The pool and format played, or, chaos, the pools drawn from and
-  /// how many boosters each player gets.
+  /// The pool and format played; or the pools of the boosters in order
+  /// ([ordered]); or, chaos, the pools drawn from and how many boosters
+  /// each player gets.
   final String? poolId;
   final String? formatId;
   final List<String> poolIds;
+  final bool ordered;
   final int packs;
   final int players;
 
@@ -57,6 +60,15 @@ class PlaySealedScreen extends StatelessWidget {
                     (sources[round.booster] ??= pool.boosterPlay(round.booster)!.newSource()).nextPack(),
                 ];
             subtitle = [play.name, play.pool.config.label(l10n), l10n.packsCount(format.rounds.length)].join(' · ');
+          } else if (ordered) {
+            // One source per pool, shared by the boosters it gives.
+            play = null;
+            final sources = <PlayPool, PackSource>{};
+            deal = () => [
+                  for (final p in plays)
+                    if (p.defaultBooster case final booster?) (sources[p] ??= booster.newSource()).nextPack(),
+                ];
+            subtitle = [l10n.sourceMultiple, l10n.packsCount(plays.length)].join(' · ');
           } else {
             play = null;
             final chaos = ChaosPackSource([
@@ -64,7 +76,7 @@ class PlaySealedScreen extends StatelessWidget {
                 if (p.defaultBooster case final booster?) booster.newSource(),
             ]);
             deal = () => [for (var i = 0; i < packs; i++) chaos.nextPack()];
-            subtitle = [l10n.chaosSealed, l10n.packsCount(packs)].join(' · ');
+            subtitle = [l10n.sourceChaos, l10n.packsCount(packs)].join(' · ');
           }
           if (players == 1) {
             return SealedView(game: game, play: play, title: l10n.sealedPool, subtitle: subtitle, deal: deal);

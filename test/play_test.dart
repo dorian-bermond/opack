@@ -124,7 +124,9 @@ void main() {
 
   testWidgets('a chaos sealed deals boosters from the pools ticked, solo', (tester) async {
     await start(tester);
-    await tester.tap(find.text('Chaos sealed'));
+    await tester.tap(find.text('Sealed'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Chaos'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('chaosPool-Circuit')), findsOneWidget);
     expect(find.byKey(const ValueKey('chaosPool-Second')), findsOneWidget);
@@ -136,9 +138,32 @@ void main() {
     await tester.tap(find.byKey(const Key('playStart')));
     await settleLoading(tester);
     expect(find.text('Sealed pool'), findsOneWidget);
-    expect(find.textContaining('Chaos sealed · 5 packs'), findsOneWidget);
+    expect(find.textContaining('Chaos · 5 packs'), findsOneWidget);
     expect(find.byType(SealedPack), findsNothing);
     expect(find.byType(CardTile), findsNWidgets(45));
+  });
+
+  testWidgets('multiple sets: a sealed deal takes each booster from the pool chosen for it', (tester) async {
+    await start(tester);
+    await tester.tap(find.text('Sealed'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Multiple sets'));
+    await tester.pumpAndSettle();
+    // Two boosters, the second from the other pool.
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(find.byKey(const Key('chaosCount-less')));
+      await tester.pumpAndSettle();
+    }
+    expect(find.byKey(const ValueKey('sequencePool-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('sequencePool-2')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('sequencePool-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Second').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('playStart')));
+    await settleLoading(tester);
+    expect(find.textContaining('Multiple sets · 2 packs'), findsOneWidget);
+    expect(find.byType(CardTile), findsNWidgets(18));
   });
 
   testWidgets('online, the Play page hands the pool and format to the room', (tester) async {

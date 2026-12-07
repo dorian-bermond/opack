@@ -82,10 +82,23 @@ class AppLocalizationsFr extends AppLocalizations {
   String get playFormat => 'Format';
 
   @override
-  String get chaosDraft => 'Draft chaos';
+  String get playSource => 'Boosters issus de';
 
   @override
-  String get chaosSealed => 'Scellé chaos';
+  String get sourceSingle => 'Un seul set';
+
+  @override
+  String get sourceSingleHint => 'Un pool, joué selon l\'un de ses formats.';
+
+  @override
+  String get sourceMultiple => 'Plusieurs sets';
+
+  @override
+  String get sourceMultipleHint =>
+      'Chaque booster vient du pool que vous lui choisissez, dans l\'ordre.';
+
+  @override
+  String get sourceChaos => 'Chaos';
 
   @override
   String get chaosHint =>
@@ -96,7 +109,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get chaosOnlineHint =>
-      'Les parties chaos se jouent sur cet appareil pour l\'instant.';
+      'Une salle joue le format d\'un seul pool ; plusieurs sets et chaos se jouent sur cet appareil pour l\'instant.';
 
   @override
   String get choosePool => 'Pool';

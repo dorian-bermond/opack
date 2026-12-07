@@ -14,19 +14,12 @@ import '../../pools/domain/pool.dart';
 /// room others join.
 enum PlayWho { solo, hotseat, online }
 
-/// What is played: a pool's draft or sealed format, or a chaos game whose
-/// boosters come from several pools at random.
-enum PlayChoice {
-  draft,
-  sealed,
-  chaosDraft,
-  chaosSealed;
+/// Where the boosters come from: one pool and one of its formats; several
+/// pools, one chosen for each booster in order; or chaos, each booster
+/// from a pool drawn at random among those ticked.
+enum PlaySource { single, multiple, chaos }
 
-  bool get chaos => this == chaosDraft || this == chaosSealed;
-  FormatKind get kind => this == draft || this == chaosDraft ? FormatKind.draft : FormatKind.sealed;
-}
-
-/// The Play page: who plays, then what, then from which pool or pools;
+/// The Play page: who plays, then draft or sealed, then from where;
 /// solo and hot-seat games start here, online ones go on to host a room.
 class PlayScreen extends ConsumerStatefulWidget {
   const PlayScreen({super.key});
@@ -37,36 +30,56 @@ class PlayScreen extends ConsumerStatefulWidget {
 
 class _PlayScreenState extends ConsumerState<PlayScreen> {
   PlayWho _who = PlayWho.solo;
-  PlayChoice _choice = PlayChoice.draft;
+  FormatKind _kind = FormatKind.draft;
+  PlaySource _source = PlaySource.single;
   String? _poolId;
   String? _formatId;
   Game _game = Game.mtg;
 
   /// Chaos: the pools drawn from, by game; all of them until unticked.
   final Map<Game, Set<String>> _chaosPools = {};
+
+  /// Several pools: the pool of each booster, in order, by game.
+  final Map<Game, List<String>> _sequence = {};
   int _players = 2;
   int _seats = 8;
   int _packs = 6;
   int _rounds = 3;
 
+  bool get _draft => _kind == FormatKind.draft;
+  int get _count => _draft ? _rounds : _packs;
+
   List<Pool> _playable(List<Pool> all) => [for (final p in all) if (p.sources.isNotEmpty) p];
 
-  Set<String> _chosenChaos(List<Pool> ofGame) =>
-      _chaosPools[_game] ?? {for (final p in ofGame) p.id};
+  Set<String> _chosenChaos(List<Pool> ofGame) => _chaosPools[_game] ?? {for (final p in ofGame) p.id};
+
+  /// The pool of each booster, the list grown or cut to [_count], the
+  /// last one chosen (or the game's first pool) filling in.
+  List<String> _chosenSequence(List<Pool> ofGame) {
+    final chosen = [...?_sequence[_game]];
+    chosen.removeWhere((id) => !ofGame.any((p) => p.id == id));
+    while (chosen.length < _count) {
+      chosen.add(chosen.isEmpty ? ofGame.first.id : chosen.last);
+    }
+    return chosen.sublist(0, _count);
+  }
 
   void _start(BuildContext context, List<Pool> pools) {
     final players = _who == PlayWho.hotseat ? _players : 1;
-    if (_choice.chaos) {
+    if (_source != PlaySource.single) {
       final ofGame = [for (final p in pools) if (p.game == _game) p];
-      final ids = [for (final p in ofGame) if (_chosenChaos(ofGame).contains(p.id)) p.id];
+      final ids = _source == PlaySource.chaos
+          ? [for (final p in ofGame) if (_chosenChaos(ofGame).contains(p.id)) p.id]
+          : _chosenSequence(ofGame);
       final query = {'game': _game.name, 'pools': ids.join(','), 'players': '$players'};
-      if (_choice == PlayChoice.chaosSealed) {
-        query['packs'] = '$_packs';
-      } else {
+      if (_source == PlaySource.multiple) query['ordered'] = '1';
+      if (_draft) {
         query['rounds'] = '$_rounds';
         query['seats'] = '$_seats';
+      } else {
+        query['packs'] = '$_packs';
       }
-      return context.go(Uri(path: '$playPath/${_choice.kind.name}', queryParameters: query).toString());
+      return context.go(Uri(path: '$playPath/${_kind.name}', queryParameters: query).toString());
     }
     final pool = pools.firstWhere((p) => p.id == _poolId);
     final format = _formatId!;
@@ -74,11 +87,11 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
       case PlayWho.online:
         context.go('${poolModePath(pool.game, pool.id, 'room')}?format=$format');
       case PlayWho.solo:
-        context.go('${poolModePath(pool.game, pool.id, _choice.kind.name)}?format=$format');
+        context.go('${poolModePath(pool.game, pool.id, _kind.name)}?format=$format');
       case PlayWho.hotseat:
         final query = {'pool': pool.id, 'format': format, 'players': '$players'};
-        if (_choice.kind == FormatKind.draft) query['seats'] = '$_seats';
-        context.go(Uri(path: '$playPath/${_choice.kind.name}', queryParameters: query).toString());
+        if (_draft) query['seats'] = '$_seats';
+        context.go(Uri(path: '$playPath/${_kind.name}', queryParameters: query).toString());
     }
   }
 
@@ -112,8 +125,8 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
                     selected: {_who},
                     onSelectionChanged: (s) => setState(() {
                       _who = s.single;
-                      // A room plays one pool's format: no chaos online yet.
-                      if (_who == PlayWho.online && _choice.chaos) _choice = _choice.kind == FormatKind.draft ? PlayChoice.draft : PlayChoice.sealed;
+                      // A room plays one pool's format: nothing else online yet.
+                      if (_who == PlayWho.online) _source = PlaySource.single;
                     }),
                   ),
                   const SizedBox(height: 4),
@@ -136,47 +149,67 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
                       ),
                     ),
                   const SizedBox(height: 20),
-                  // 2. The format.
+                  // 2. Draft or sealed.
                   Text(l10n.playFormat, style: theme.textTheme.titleMedium),
                   const SizedBox(height: 8),
-                  SegmentedButton<PlayChoice>(
-                    key: const Key('playChoice'),
+                  SegmentedButton<FormatKind>(
+                    key: const Key('playKind'),
                     showSelectedIcon: false,
                     segments: [
-                      ButtonSegment(value: PlayChoice.draft, icon: const Icon(Icons.groups), label: Text(l10n.modeDraft)),
+                      ButtonSegment(value: FormatKind.draft, icon: const Icon(Icons.groups), label: Text(l10n.modeDraft)),
                       ButtonSegment(
-                          value: PlayChoice.sealed, icon: const Icon(Icons.inventory_2), label: Text(l10n.modeSealed)),
-                      ButtonSegment(
-                        value: PlayChoice.chaosDraft,
-                        icon: const Icon(Icons.shuffle),
-                        label: Text(l10n.chaosDraft),
-                        enabled: _who != PlayWho.online,
-                      ),
-                      ButtonSegment(
-                        value: PlayChoice.chaosSealed,
-                        icon: const Icon(Icons.shuffle),
-                        label: Text(l10n.chaosSealed),
-                        enabled: _who != PlayWho.online,
-                      ),
+                          value: FormatKind.sealed, icon: const Icon(Icons.inventory_2), label: Text(l10n.modeSealed)),
                     ],
-                    selected: {_choice},
+                    selected: {_kind},
                     onSelectionChanged: (s) => setState(() {
-                      _choice = s.single;
+                      _kind = s.single;
                       _formatId = null;
                     }),
                   ),
-                  if (_who == PlayWho.online) ...[
-                    const SizedBox(height: 4),
-                    Text(l10n.chaosOnlineHint, style: theme.textTheme.bodySmall),
-                  ],
                   const SizedBox(height: 20),
-                  // 3. What it is played from.
+                  // 3. Where the boosters come from.
+                  Text(l10n.playSource, style: theme.textTheme.titleMedium),
+                  const SizedBox(height: 8),
+                  SegmentedButton<PlaySource>(
+                    key: const Key('playSource'),
+                    showSelectedIcon: false,
+                    segments: [
+                      ButtonSegment(
+                          value: PlaySource.single, icon: const Icon(Icons.style), label: Text(l10n.sourceSingle)),
+                      ButtonSegment(
+                        value: PlaySource.multiple,
+                        icon: const Icon(Icons.view_carousel),
+                        label: Text(l10n.sourceMultiple),
+                        enabled: _who != PlayWho.online,
+                      ),
+                      ButtonSegment(
+                        value: PlaySource.chaos,
+                        icon: const Icon(Icons.shuffle),
+                        label: Text(l10n.sourceChaos),
+                        enabled: _who != PlayWho.online,
+                      ),
+                    ],
+                    selected: {_source},
+                    onSelectionChanged: (s) => setState(() => _source = s.single),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _who == PlayWho.online
+                        ? l10n.chaosOnlineHint
+                        : switch (_source) {
+                            PlaySource.single => l10n.sourceSingleHint,
+                            PlaySource.multiple => l10n.sourceMultipleHint,
+                            PlaySource.chaos => l10n.chaosHint,
+                          },
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 12),
                   if (pools.isEmpty)
                     Text(l10n.noPools)
-                  else if (_choice.chaos)
-                    ..._chaosOptions(l10n, theme, pools)
+                  else if (_source == PlaySource.single)
+                    ..._poolOptions(l10n, theme, pools)
                   else
-                    ..._poolOptions(l10n, theme, pools),
+                    ..._gameOptions(l10n, theme, pools),
                   const SizedBox(height: 24),
                   FilledButton.icon(
                     key: const Key('playStart'),
@@ -193,17 +226,16 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
 
   bool _canStart(List<Pool> pools) {
     if (pools.isEmpty) return false;
-    if (_choice.chaos) {
-      final ofGame = [for (final p in pools) if (p.game == _game) p];
-      return ofGame.any((p) => _chosenChaos(ofGame).contains(p.id));
-    }
-    return _poolId != null && _formatId != null;
+    if (_source == PlaySource.single) return _poolId != null && _formatId != null;
+    final ofGame = [for (final p in pools) if (p.game == _game) p];
+    if (ofGame.isEmpty) return false;
+    return _source == PlaySource.multiple || ofGame.any((p) => _chosenChaos(ofGame).contains(p.id));
   }
 
   /// A pool, then one of its formats of the kind chosen.
   List<Widget> _poolOptions(AppLocalizations l10n, ThemeData theme, List<Pool> pools) {
     final pool = pools.where((p) => p.id == _poolId).firstOrNull;
-    final formats = pool == null ? const <PlayFormat>[] : pool.playFormats.where((f) => f.kind == _choice.kind).toList();
+    final formats = pool == null ? const <PlayFormat>[] : pool.playFormats.where((f) => f.kind == _kind).toList();
     if (pool != null && _formatId != null && !formats.any((f) => f.id == _formatId)) _formatId = null;
     _formatId ??= formats.firstOrNull?.id;
     return [
@@ -212,20 +244,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
         initialValue: _poolId,
         isExpanded: true,
         decoration: InputDecoration(labelText: l10n.choosePool, border: const OutlineInputBorder()),
-        items: [
-          for (final p in pools)
-            DropdownMenuItem(
-              value: p.id,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  GameIcon(p.game, size: 18),
-                  const SizedBox(width: 8),
-                  Flexible(child: Text(p.name, overflow: TextOverflow.ellipsis)),
-                ],
-              ),
-            ),
-        ],
+        items: [for (final p in pools) _poolItem(p)],
         onChanged: (id) => setState(() {
           _poolId = id;
           _formatId = null;
@@ -236,7 +255,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
         formats.isEmpty
             ? Text(l10n.noFormatOfKind, style: TextStyle(color: theme.colorScheme.error))
             : DropdownButtonFormField<String>(
-                key: ValueKey('playFormat-${pool.id}-${_choice.kind.name}'),
+                key: ValueKey('playFormat-${pool.id}-${_kind.name}'),
                 initialValue: _formatId,
                 decoration: InputDecoration(labelText: l10n.playFormat, border: const OutlineInputBorder()),
                 items: [
@@ -245,17 +264,28 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
                 ],
                 onChanged: (id) => setState(() => _formatId = id),
               ),
-      if (_who == PlayWho.hotseat) ..._playersOptions(l10n, theme, draft: _choice.kind == FormatKind.draft),
+      if (_who == PlayWho.hotseat) ..._playersOptions(l10n, theme),
     ];
   }
 
-  /// Chaos: the game, the pools drawn from, how many boosters.
-  List<Widget> _chaosOptions(AppLocalizations l10n, ThemeData theme, List<Pool> pools) {
+  DropdownMenuItem<String> _poolItem(Pool p) => DropdownMenuItem(
+        value: p.id,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            GameIcon(p.game, size: 18),
+            const SizedBox(width: 8),
+            Flexible(child: Text(p.name, overflow: TextOverflow.ellipsis)),
+          ],
+        ),
+      );
+
+  /// Several pools or chaos: the game, how many boosters, then the pool
+  /// of each booster in order, or the pools drawn from.
+  List<Widget> _gameOptions(AppLocalizations l10n, ThemeData theme, List<Pool> pools) {
     final games = {for (final p in pools) p.game};
     if (!games.contains(_game)) _game = games.first;
     final ofGame = [for (final p in pools) if (p.game == _game) p];
-    final chosen = _chosenChaos(ofGame);
-    final draft = _choice.kind == FormatKind.draft;
     return [
       SegmentedButton<Game>(
         key: const Key('playGame'),
@@ -268,42 +298,60 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
         onSelectionChanged: (s) => setState(() => _game = s.single),
       ),
       const SizedBox(height: 12),
-      Text(l10n.chaosPools, style: theme.textTheme.labelLarge),
-      Text(l10n.chaosHint, style: theme.textTheme.bodySmall),
-      const SizedBox(height: 8),
-      Wrap(
-        spacing: 8,
-        runSpacing: 4,
-        children: [
-          for (final p in ofGame)
-            FilterChip(
-              key: ValueKey('chaosPool-${p.id}'),
-              label: Text(p.name),
-              selected: chosen.contains(p.id),
-              onSelected: (on) => setState(() {
-                final next = {...chosen};
-                on ? next.add(p.id) : next.remove(p.id);
-                _chaosPools[_game] = next;
-              }),
-            ),
-        ],
-      ),
-      const SizedBox(height: 12),
       _counter(
         name: 'chaosCount',
-        label: draft ? l10n.draftRounds : l10n.boostersPerPlayer,
-        value: draft ? _rounds : _packs,
+        label: _draft ? l10n.draftRounds : l10n.boostersPerPlayer,
+        value: _count,
         min: 1,
         max: 12,
-        onChanged: (v) => setState(() => draft ? _rounds = v : _packs = v),
+        onChanged: (v) => setState(() => _draft ? _rounds = v : _packs = v),
       ),
-      if (_who == PlayWho.hotseat || draft) ..._playersOptions(l10n, theme, draft: draft),
+      const SizedBox(height: 8),
+      if (_source == PlaySource.multiple) ...[
+        for (final (i, id) in _chosenSequence(ofGame).indexed)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: DropdownButtonFormField<String>(
+              key: ValueKey('sequencePool-$i'),
+              initialValue: id,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: l10n.boosterOf(i + 1, _count), border: const OutlineInputBorder()),
+              items: [for (final p in ofGame) _poolItem(p)],
+              onChanged: (chosen) => setState(() {
+                final next = _chosenSequence(ofGame);
+                next[i] = chosen ?? id;
+                _sequence[_game] = next;
+              }),
+            ),
+          ),
+      ] else ...[
+        Text(l10n.chaosPools, style: theme.textTheme.labelLarge),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (final p in ofGame)
+              FilterChip(
+                key: ValueKey('chaosPool-${p.id}'),
+                label: Text(p.name),
+                selected: _chosenChaos(ofGame).contains(p.id),
+                onSelected: (on) => setState(() {
+                  final next = {..._chosenChaos(ofGame)};
+                  on ? next.add(p.id) : next.remove(p.id);
+                  _chaosPools[_game] = next;
+                }),
+              ),
+          ],
+        ),
+      ],
+      if (_who == PlayWho.hotseat || _draft) ..._playersOptions(l10n, theme),
     ];
   }
 
   /// Hot seat: how many people share the device; a draft also seats
   /// bots up to its table.
-  List<Widget> _playersOptions(AppLocalizations l10n, ThemeData theme, {required bool draft}) => [
+  List<Widget> _playersOptions(AppLocalizations l10n, ThemeData theme) => [
         const SizedBox(height: 12),
         if (_who == PlayWho.hotseat)
           _counter(
@@ -317,7 +365,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
               if (_seats < v) _seats = v;
             }),
           ),
-        if (draft) ...[
+        if (_draft) ...[
           _counter(
             name: 'playSeats',
             label: l10n.seats,

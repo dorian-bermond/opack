@@ -81,10 +81,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playFormat => 'Format';
 
   @override
-  String get chaosDraft => 'Chaos draft';
+  String get playSource => 'Boosters from';
 
   @override
-  String get chaosSealed => 'Chaos sealed';
+  String get sourceSingle => 'Single set';
+
+  @override
+  String get sourceSingleHint => 'One pool, played by one of its formats.';
+
+  @override
+  String get sourceMultiple => 'Multiple sets';
+
+  @override
+  String get sourceMultipleHint =>
+      'Each booster comes from the pool you choose for it, in order.';
+
+  @override
+  String get sourceChaos => 'Chaos';
 
   @override
   String get chaosHint =>
@@ -95,7 +108,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chaosOnlineHint =>
-      'Chaos games are played on this device for now.';
+      'A room plays one pool\'s format; multiple sets and chaos are played on this device for now.';
 
   @override
   String get choosePool => 'Pool';

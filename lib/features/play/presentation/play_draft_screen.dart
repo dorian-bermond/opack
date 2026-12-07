@@ -26,6 +26,7 @@ class PlayDraftScreen extends StatelessWidget {
     this.poolId,
     this.formatId,
     this.poolIds = const [],
+    this.ordered = false,
     this.rounds = 3,
     this.seats = 8,
     this.players = 1,
@@ -34,6 +35,10 @@ class PlayDraftScreen extends StatelessWidget {
   final String? poolId;
   final String? formatId;
   final List<String> poolIds;
+
+  /// Whether [poolIds] gives the pool of each booster in order; else
+  /// chaos draws among them.
+  final bool ordered;
 
   /// Chaos: how many boosters each seat opens.
   final int rounds;
@@ -71,6 +76,17 @@ class PlayDraftScreen extends StatelessWidget {
               ];
             };
             label = play.name;
+          } else if (ordered) {
+            play = null;
+            tableSeats = max(seats, players).clamp(2, 8);
+            newRounds = () {
+              final sources = <PlayPool, PackSource>{};
+              return [
+                for (final p in plays)
+                  if (p.defaultBooster case final booster?) DraftRound(sources[p] ??= booster.newSource()),
+              ];
+            };
+            label = l10n.sourceMultiple;
           } else {
             play = null;
             tableSeats = max(seats, players).clamp(2, 8);
@@ -81,7 +97,7 @@ class PlayDraftScreen extends StatelessWidget {
               ]);
               return [for (var i = 0; i < rounds; i++) DraftRound(chaos)];
             };
-            label = l10n.chaosDraft;
+            label = l10n.sourceChaos;
           }
           if (players == 1) {
             return DraftView(
