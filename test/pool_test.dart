@@ -128,6 +128,12 @@ void main() {
   test('slots pull from tags, with weighted options', () {
     final deck = cube([...cards(60), ...cards(10, prefix: 'r', rarity: Rarity.rare)]);
     final base = Pool.ofCube(deck).prefilled(prefillRandom(deck.cards, packSize: 5));
+    // Prefilled again for another booster: that one takes the slots, the
+    // first keeps its own; a booster never seen is made.
+    final two = base.withBooster(const BoosterDef('YEP', [])).prefilled(prefillRandom(deck.cards, packSize: 1), booster: 'YEP');
+    expect(two.booster('YEP')!.slots.single.count, 1);
+    expect(two.boosters.first.slots.single.count, 5, reason: 'the first booster untouched');
+    expect(base.prefilled(prefillRandom(deck.cards, packSize: 2), booster: 'New').booster('New')!.slots.single.count, 2);
     expect(base.slots.single, PackSlot.single(allCardsTag, 5));
     final tagged = base.withTag('fixing', ['r0', 'r1', 'r2', 'r3', 'r4']);
     expect(tagged.tagsOf('r0'), containsAll(['all', 'rarity:rare', 'fixing']));

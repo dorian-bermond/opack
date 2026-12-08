@@ -95,7 +95,8 @@ class _BoosterSettingsState extends ConsumerState<BoosterSettings> {
       ),
     );
     if (confirmed == true) {
-      await ref.read(poolsProvider.notifier).save(pool.prefilled(prefill, layout: layout));
+      // The booster shown takes the slots, not the first one.
+      await ref.read(poolsProvider.notifier).save(pool.prefilled(prefill, layout: layout, booster: _booster.name));
     }
   }
 

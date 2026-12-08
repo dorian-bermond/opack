@@ -1029,16 +1029,21 @@ class Pool {
     );
   }
 
-  /// Replaces the tags and the default booster's slots with [prefill],
-  /// remembering [layout]; other boosters stay.
-  Pool prefilled(Prefill prefill, {PackLayout? layout}) => copyWith(
-        tags: prefill.tags,
-        boosters: [
-          BoosterDef(boosters.firstOrNull?.name ?? BoosterDef.defaultName, prefill.slots),
-          ...boosters.skip(1),
-        ],
-        layout: layout,
-      );
+  /// Replaces the tags and the slots of the booster called [booster]
+  /// (the first one without, made if missing) with [prefill], remembering
+  /// [layout]; the other boosters keep their slots.
+  Pool prefilled(Prefill prefill, {PackLayout? layout, String? booster}) {
+    final name = booster ?? boosters.firstOrNull?.name ?? BoosterDef.defaultName;
+    return copyWith(
+      tags: prefill.tags,
+      boosters: [
+        for (final b in boosters)
+          if (b.name == name) BoosterDef(name, prefill.slots) else b,
+        if (!boosters.any((b) => b.name == name)) BoosterDef(name, prefill.slots),
+      ],
+      layout: layout,
+    );
+  }
 
   Iterable<String> get setCodes => {
         for (final source in sources)
