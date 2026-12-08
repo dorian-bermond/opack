@@ -353,6 +353,12 @@ abstract class AppLocalizations {
   /// **'Pick a color'**
   String get pickColor;
 
+  /// No description provided for @theList.
+  ///
+  /// In en, this message translates to:
+  /// **'The List'**
+  String get theList;
+
   /// No description provided for @passDirection.
   ///
   /// In en, this message translates to:

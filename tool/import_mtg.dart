@@ -113,7 +113,7 @@ Future<bool> _importSet(String code) async {
     }
     final setCode = card['setCode'] as String;
     final number = card['number'] as String;
-    final french = (await _french(setCode))[number];
+    final french = (await _french(setCode))[number] ?? await _frenchOfOriginal(number);
     cards.add({
       'id': '$setCode-$number',
       'names': {'en': card['name'], 'fr': ?french},
@@ -183,6 +183,16 @@ Future<Map<String, dynamic>?> _setFile(String code) async {
   final body = await _http.get(Uri.parse('$_mtgjson/${assetFileName(code)}.json.gz'));
   return _setFiles[code] =
       body == null ? null : (jsonDecode(body) as Map<String, dynamic>)['data'] as Map<String, dynamic>;
+}
+
+/// The List (PLST) and the Mystery Booster sheets reprint cards under
+/// their original set's number (`WAR-28`), with no French print of their
+/// own: their French name is the original printing's, held under that
+/// set on Scryfall.
+Future<String?> _frenchOfOriginal(String number) async {
+  final match = RegExp(r'^([A-Z0-9]{2,5})-(.+)$').firstMatch(number);
+  if (match == null) return null;
+  return (await _french(match.group(1)!))[match.group(2)!];
 }
 
 /// French printed names of a set, keyed by collector number.

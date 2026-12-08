@@ -152,6 +152,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get pickColor => 'Choisir une couleur';
 
   @override
+  String get theList => 'The List';
+
+  @override
   String get passDirection =>
       'Les boosters tournent dans ce sens au premier tour';
 

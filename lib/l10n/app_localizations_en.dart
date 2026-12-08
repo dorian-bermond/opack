@@ -149,6 +149,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pickColor => 'Pick a color';
 
   @override
+  String get theList => 'The List';
+
+  @override
   String get passDirection => 'The packs go this way on the first round';
 
   @override

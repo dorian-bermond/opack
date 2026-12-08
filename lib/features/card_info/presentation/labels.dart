@@ -165,6 +165,8 @@ String valueLabel(AppLocalizations l10n, String value, {Game? game}) {
     'R' => l10n.colorRed,
     'G' => l10n.colorGreen,
     'C' || 'colorless' => l10n.colorless,
+    // The List: reprints slipped into Set and Play Boosters, a set of its own.
+    'PLST' || 'plst' => l10n.theList,
     'mono' => l10n.monoColored,
     'multi' => l10n.multiColored,
     'monster' => l10n.kindMonster,
