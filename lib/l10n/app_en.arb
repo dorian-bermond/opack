@@ -734,7 +734,6 @@
   },
   "picksPerPass": "Picks per pass",
   "burnPerPass": "Burn per pass",
-  "seats": "Players",
   "boosterKinds": "Boosters",
   "newBooster": "New booster",
   "boosterName": "Booster name",

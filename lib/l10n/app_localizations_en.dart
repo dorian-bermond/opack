@@ -205,7 +205,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get disconnected => 'disconnected';
 
   @override
-  String get seats => 'Players';
+  String get seats => 'Seats';
 
   @override
   String seatsCount(int count) {

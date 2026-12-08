@@ -208,7 +208,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get disconnected => 'déconnecté';
 
   @override
-  String get seats => 'Joueurs';
+  String get seats => 'Sièges';
 
   @override
   String seatsCount(int count) {

@@ -464,7 +464,7 @@ abstract class AppLocalizations {
   /// No description provided for @seats.
   ///
   /// In en, this message translates to:
-  /// **'Players'**
+  /// **'Seats'**
   String get seats;
 
   /// No description provided for @seatsCount.
