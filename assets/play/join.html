@@ -57,6 +57,7 @@
   ul.players { list-style: none; padding: 0; margin: 0; }
   ul.players li { padding: 6px 0; border-bottom: 1px solid var(--line); }
   ul.players .me { color: var(--accent); }
+  ul.players .dot { display: inline-block; width: 12px; height: 12px; border-radius: 6px; margin-right: 6px; vertical-align: middle; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--card, 118px), 1fr)); gap: 8px; }
   .card { position: relative; border-radius: 7px; overflow: hidden; background: var(--panel);
     border: 1px solid var(--line); cursor: pointer; padding: 0; display: block; width: 100%; }
@@ -97,7 +98,7 @@
   var T = french ? {
     name: 'Votre nom', code: 'Code du salon', join: 'Rejoindre', joining: 'Connexion…',
     lobby: 'En attente de l’hôte', lobbyReady: 'La partie commence quand tout le monde est prêt',
-    players: 'Joueurs', bot: 'bot', away: 'déconnecté',
+    players: 'Joueurs', bot: 'bot', away: 'déconnecté', color: 'Ma couleur',
     badCode: 'Ce code n’est pas celui du salon.', started: 'La partie a déjà commencé.',
     lost: 'Connexion au salon perdue.', retry: 'Réessayer',
     pack: 'Booster', revealAll: 'Tout révéler', revealed: 'révélées', tapToTurn: 'Touchez une carte pour la retourner.',
@@ -118,7 +119,7 @@
     pileHint: 'Glissez à droite (ou touchez) pour garder la carte, à gauche pour la mettre de côté. Les flèches du clavier aussi.'
   } : {
     name: 'Your name', code: 'Room code', join: 'Join', joining: 'Connecting…',
-    lobby: 'Waiting for the host', lobbyReady: 'The game starts once everyone is ready', players: 'Players', bot: 'bot', away: 'disconnected',
+    lobby: 'Waiting for the host', lobbyReady: 'The game starts once everyone is ready', players: 'Players', bot: 'bot', away: 'disconnected', color: 'My color',
     badCode: 'That is not the room’s code.', started: 'The game has already started.',
     lost: 'The connection to the room was lost.', retry: 'Try again',
     pack: 'Pack', revealAll: 'Reveal all', revealed: 'revealed', tapToTurn: 'Tap a card to turn it over.',
@@ -361,11 +362,27 @@
     (state.name ? code : name).focus();
   }
 
+  // A seat's color as the host sends it (an ARGB number) in CSS.
+  function colorOf(p) {
+    var rgb = (p.color || 0) & 0xFFFFFF;
+    return '#' + ('000000' + rgb.toString(16)).slice(-6);
+  }
+
+  // One's own color, picked from the palette: the host keeps it if free.
+  function colorInput() {
+    var me = state.players.filter(function (p) { return p.seat === state.seat; })[0];
+    return el('input', { type: 'color', id: 'myColor', value: me ? colorOf(me) : '#e57373', title: T.color,
+      onchange: function (event) {
+        send({ type: 'color', color: (0xFF000000 | parseInt(event.target.value.slice(1), 16)) >>> 0 });
+      } });
+  }
+
   function playersList() {
     return el('ul', { class: 'players', id: 'players' }, state.players.map(function (p) {
       var tags = [p.bot ? T.bot : null, p.connected === false ? T.away : null,
         !p.bot && !p.ready ? T.notReady : null].filter(Boolean);
       return el('li', { class: p.seat === state.seat ? 'me' : '' }, [
+        el('span', { class: 'dot', style: 'background:' + colorOf(p) }),
         !p.bot && p.ready ? el('span', { class: 'ok', text: '✓ ' }) : null,
         el('span', { text: p.name + (tags.length ? ' (' + tags.join(', ') + ')' : '') })
       ]);
@@ -379,7 +396,8 @@
     main.appendChild(el('div', { class: 'row' }, [
       el('button', { class: 'ready' + (ready ? ' on' : ''), type: 'button', id: 'ready',
         text: ready ? '✓ ' + T.ready : T.readyAsk,
-        onclick: function () { readyNote = false; setReady(!ready); render(); } })
+        onclick: function () { readyNote = false; setReady(!ready); render(); } }),
+      colorInput()
     ]));
     if (readyNote) main.appendChild(el('p', { class: 'dim', id: 'readyNote', text: T.readyOff }));
     main.appendChild(el('h2', { text: T.players }));

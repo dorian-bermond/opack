@@ -139,6 +139,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get takeDevice => 'Take the device; the others look away.';
 
   @override
+  String get seatTableHint =>
+      'Tap a seat, then another, to swap them; hold a seat to pick its color.';
+
+  @override
+  String get seatColorHint => 'Hold your seat to pick your color.';
+
+  @override
+  String get pickColor => 'Pick a color';
+
+  @override
+  String get passDirection => 'The packs go this way on the first round';
+
+  @override
   String get showMe => 'Show me';
 
   @override

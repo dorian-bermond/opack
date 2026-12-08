@@ -141,6 +141,21 @@ class AppLocalizationsFr extends AppLocalizations {
       'Prenez l\'appareil ; les autres détournent le regard.';
 
   @override
+  String get seatTableHint =>
+      'Touchez une place, puis une autre, pour les échanger ; appuyez longuement sur une place pour choisir sa couleur.';
+
+  @override
+  String get seatColorHint =>
+      'Appuyez longuement sur votre place pour choisir votre couleur.';
+
+  @override
+  String get pickColor => 'Choisir une couleur';
+
+  @override
+  String get passDirection =>
+      'Les boosters tournent dans ce sens au premier tour';
+
+  @override
   String get showMe => 'Me montrer';
 
   @override

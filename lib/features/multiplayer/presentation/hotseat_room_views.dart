@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -122,10 +120,11 @@ class _HotseatRoomDraftState extends State<HotseatRoomDraft> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final host = widget.host;
-    final players = host.localSeats;
+    final locals = host.localSeatList;
+    final players = locals.length;
     if (host.draftFinished) return _done(context, l10n, host);
     final waiting = host.waitingLocal;
-    final view0 = host.seatView(0);
+    final view0 = host.seatView(host.hostSeat);
     final header = l10n.draftHeader(view0.round, view0.rounds, view0.pick);
     if (waiting.isEmpty) {
       // Everyone here is done for the pass: the others are waited on.
@@ -134,10 +133,11 @@ class _HotseatRoomDraftState extends State<HotseatRoomDraft> {
         body: Center(child: Text(l10n.waitingFor(view0.waiting.join(', ')), key: const Key('hotseatWaiting'))),
       );
     }
-    final next = waiting.reduce(min);
+    // The device goes round the local seats in their order.
+    final next = locals.firstWhere(waiting.contains);
     if (_shown != next) {
       return HotseatCover(
-        player: next + 1,
+        player: locals.indexOf(next) + 1,
         players: players,
         detail: header,
         exitMessage: l10n.exitDraft,
@@ -167,7 +167,7 @@ class _HotseatRoomDraftState extends State<HotseatRoomDraft> {
         ),
         body: ListView(
           children: [
-            for (var seat = 0; seat < host.localSeats; seat++)
+            for (final seat in host.localSeatList)
               ListTile(
                 key: ValueKey('hotseatPool-$seat'),
                 leading: const Icon(Icons.person),

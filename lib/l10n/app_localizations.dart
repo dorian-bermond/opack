@@ -335,6 +335,30 @@ abstract class AppLocalizations {
   /// **'Take the device; the others look away.'**
   String get takeDevice;
 
+  /// No description provided for @seatTableHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a seat, then another, to swap them; hold a seat to pick its color.'**
+  String get seatTableHint;
+
+  /// No description provided for @seatColorHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold your seat to pick your color.'**
+  String get seatColorHint;
+
+  /// No description provided for @pickColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a color'**
+  String get pickColor;
+
+  /// No description provided for @passDirection.
+  ///
+  /// In en, this message translates to:
+  /// **'The packs go this way on the first round'**
+  String get passDirection;
+
   /// No description provided for @showMe.
   ///
   /// In en, this message translates to:

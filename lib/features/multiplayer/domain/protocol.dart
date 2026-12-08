@@ -16,10 +16,23 @@ const protocolVersion = 1;
 /// One seat of the room: a person by name, a bot, whether the person is
 /// connected, and whether they said they are ready for the host to start
 /// (the host and the bots always are).
-typedef RoomPlayer = ({int seat, String name, bool bot, bool connected, bool ready});
+typedef RoomPlayer = ({int seat, String name, bool bot, bool connected, bool ready, int color});
+
+/// The colors a seat may take, each one seat's at a time: eight, for
+/// the eight seats of a table.
+const seatPalette = [
+  0xFFE57373,
+  0xFF64B5F6,
+  0xFF81C784,
+  0xFFFFD54F,
+  0xFFBA68C8,
+  0xFFFF8A65,
+  0xFF4DD0E1,
+  0xFFA1887F,
+];
 
 Map<String, Object?> playerToJson(RoomPlayer p) =>
-    {'seat': p.seat, 'name': p.name, 'bot': p.bot, 'connected': p.connected, 'ready': p.ready};
+    {'seat': p.seat, 'name': p.name, 'bot': p.bot, 'connected': p.connected, 'ready': p.ready, 'color': p.color};
 
 RoomPlayer playerFromJson(Map<String, dynamic> json) => (
       seat: json['seat'] as int,
@@ -27,6 +40,7 @@ RoomPlayer playerFromJson(Map<String, dynamic> json) => (
       bot: json['bot'] as bool? ?? false,
       connected: json['connected'] as bool? ?? true,
       ready: json['ready'] as bool? ?? false,
+      color: json['color'] as int? ?? seatPalette.first,
     );
 
 /// What a seat sees of a draft: the pack in hand, the pool so far, where

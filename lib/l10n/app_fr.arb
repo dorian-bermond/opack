@@ -51,6 +51,10 @@
     }
   },
   "takeDevice": "Prenez l'appareil ; les autres détournent le regard.",
+  "seatTableHint": "Touchez une place, puis une autre, pour les échanger ; appuyez longuement sur une place pour choisir sa couleur.",
+  "seatColorHint": "Appuyez longuement sur votre place pour choisir votre couleur.",
+  "pickColor": "Choisir une couleur",
+  "passDirection": "Les boosters tournent dans ce sens au premier tour",
   "showMe": "Me montrer",
   "nextPlayer": "Joueur suivant",
   "finish": "Terminer",

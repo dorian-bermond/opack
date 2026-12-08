@@ -81,12 +81,88 @@ class RoomHost {
   final String name;
   final String hostName;
 
-  /// The people sharing this device after the host, in seat order: the
-  /// host sits at 0, they sit at 1 and on; others join after them.
+  /// The people sharing this device after the host: they sit right
+  /// after the host to begin with; others join after them.
   final List<String> localNames;
+
+  /// The host's seat: 0 until seats are swapped.
+  int hostSeat = 0;
+
+  /// The local players' seats, by name.
+  late final Map<int, String> _locals = {for (final (i, name) in localNames.indexed) i + 1: name};
 
   /// How many seats this device holds: the host and [localNames].
   int get localSeats => 1 + localNames.length;
+
+  /// The seats at this device, the host's first, then in seat order.
+  List<int> get localSeatList => [hostSeat, ...(_locals.keys.toList()..sort())];
+
+  /// How many seats the table is planned for before a draft starts: the
+  /// bots' seats show from then on. Nothing before.
+  int _plannedSeats = 0;
+  set plannedSeats(int seats) {
+    _plannedSeats = seats;
+    _publishPlayers();
+  }
+
+  /// The colors held: the host's, the locals' and the bots' by seat;
+  /// the joiners carry their own.
+  int _hostColor = seatPalette.first;
+  final _localColors = <int, int>{};
+  final _botColors = <int, int>{};
+
+  /// The colors held so far, by whoever holds them.
+  Set<int> get _colorsHeld =>
+      {_hostColor, ..._localColors.values, ..._botColors.values, for (final c in _clients.values) c.color};
+
+  /// The first color of the palette no seat holds (the first, failing that).
+  int freeColor() {
+    final taken = _colorsHeld;
+    return seatPalette.where((c) => !taken.contains(c)).firstOrNull ?? seatPalette.first;
+  }
+
+  int _colorOfLocal(int seat) => _localColors[seat] ??= freeColor();
+  int _colorOfBot(int seat) => _botColors[seat] ??= freeColor();
+
+  /// Gives [seat] a [color]: the host's own, a local player's or a bot's
+  /// (a joiner picks their own). Nothing for a color another seat holds.
+  void setColor(int seat, int color) {
+    if (players.any((p) => p.seat != seat && p.color == color)) return;
+    if (seat == hostSeat) {
+      _hostColor = color;
+    } else if (_locals.containsKey(seat)) {
+      _localColors[seat] = color;
+    } else if (_clients[seat] case final c?) {
+      c.color = color;
+    } else {
+      _botColors[seat] = color;
+    }
+    _publishPlayers();
+  }
+
+  /// Swaps whoever sits at [a] and [b] (a bot, nobody yet, counts), in
+  /// the lobby only: the packs pass in seat order once the game is on.
+  void swapSeats(int a, int b) {
+    if (a == b || state.value.phase != RoomPhase.lobby) return;
+    void swapIn<T>(Map<int, T> map) {
+      final (va, vb) = (map.remove(a), map.remove(b));
+      if (va != null) map[b] = va;
+      if (vb != null) map[a] = vb;
+    }
+    if (hostSeat == a) {
+      hostSeat = b;
+    } else if (hostSeat == b) {
+      hostSeat = a;
+    }
+    swapIn(_locals);
+    swapIn(_localColors);
+    swapIn(_botColors);
+    swapIn(_clients);
+    for (final MapEntry(key: seat, value: client) in _clients.entries) {
+      client.seat = seat;
+    }
+    _publishPlayers();
+  }
 
   /// The name of a seat: the host's, a local player's, a joiner's, a bot's.
   String nameOf(int seat) => players.where((p) => p.seat == seat).firstOrNull?.name ?? 'Player $seat';
@@ -237,7 +313,7 @@ class RoomHost {
             return;
           }
           final seat = _freeSeat();
-          client = _Client(seat, '${message['name'] ?? 'Player $seat'}', socket);
+          client = _Client(seat, '${message['name'] ?? 'Player $seat'}', socket, color: freeColor());
           _clients[seat] = client!;
           socket.add(encodeMessage('welcome', {
             'version': protocolVersion,
@@ -255,6 +331,9 @@ class RoomHost {
           }
         case 'pick':
           if (client case final c?) pick(c.seat, '${message['card']}');
+        case 'color':
+          // A joiner picks their own color, from what is free.
+          if (client case final c? when message['color'] is int) setColor(c.seat, message['color'] as int);
       }
     }, onDone: () {
       if (client case final c?) {
@@ -272,25 +351,33 @@ class RoomHost {
     }, onError: (_) {});
   }
 
+  /// The seats held by people: the host's, the locals', the joiners'.
+  Set<int> get _humanSeats => {hostSeat, ..._locals.keys, ..._clients.keys};
+
   int _freeSeat() {
-    var seat = localSeats;
-    while (_clients.containsKey(seat)) {
+    var seat = 0;
+    while (_humanSeats.contains(seat)) {
       seat++;
     }
     return seat;
   }
 
-  /// Everyone seated: the host, then the people, then the bots of a draft.
-  List<RoomPlayer> get players => [
-        (seat: 0, name: hostName, bot: false, connected: true, ready: true),
-        for (final (i, local) in localNames.indexed)
-          (seat: i + 1, name: local, bot: false, connected: true, ready: true),
-        for (final c in _clients.values)
-          (seat: c.seat, name: c.name, bot: false, connected: c.connected, ready: c.ready),
-        if (_draft case final draft?)
-          for (var seat = 0; seat < draft.seats; seat++)
-            if (!draft.humans.contains(seat)) (seat: seat, name: 'Bot $seat', bot: true, connected: true, ready: true),
-      ]..sort((a, b) => a.seat - b.seat);
+  /// Everyone seated: the host, the people at this device, the joiners,
+  /// then the bots of a draft (or of the table planned), in seat order.
+  List<RoomPlayer> get players {
+    final humans = _humanSeats;
+    final seats = _draft?.seats ?? max(_plannedSeats, humans.isEmpty ? 0 : humans.reduce(max) + 1);
+    return [
+      (seat: hostSeat, name: hostName, bot: false, connected: true, ready: true, color: _hostColor),
+      for (final MapEntry(key: seat, value: name) in _locals.entries)
+        (seat: seat, name: name, bot: false, connected: true, ready: true, color: _colorOfLocal(seat)),
+      for (final c in _clients.values)
+        (seat: c.seat, name: c.name, bot: false, connected: c.connected, ready: c.ready, color: c.color),
+      for (var seat = 0; seat < seats; seat++)
+        if (!humans.contains(seat))
+          (seat: seat, name: 'Bot $seat', bot: true, connected: true, ready: true, color: _colorOfBot(seat)),
+    ]..sort((a, b) => a.seat - b.seat);
+  }
 
   /// Whether everyone seated said they are ready: the game starts only
   /// then. The host is, and so is a room with nobody else in it.
@@ -317,7 +404,8 @@ class RoomHost {
   /// Deals everyone seated their packs by [deal] (one player's boosters a
   /// call) and sends each theirs; [format] names the game when one does.
   void startSealed(List<List<CardData>> Function() deal, {PlayFormat? format}) {
-    final seats = [for (var s = 0; s < localSeats; s++) s, ..._clients.keys];
+    final locals = localSeatList;
+    final seats = [...locals, ..._clients.keys];
     final dealt = <List<List<CardData>>>[];
     for (final _ in seats) {
       final packs = deal();
@@ -328,7 +416,7 @@ class RoomHost {
     }
     _sealed = dealt;
     for (final (i, seat) in seats.indexed) {
-      if (seat < localSeats) continue;
+      if (i < locals.length) continue;
       _clients[seat]?.send(encodeMessage('sealed', {
         'packs': [for (final pack in dealt[i]) cardsToJson(pack)],
       }));
@@ -339,8 +427,8 @@ class RoomHost {
   /// Starts a draft of [rounds] with [seats] seats: the people, bots for
   /// the rest; [format] names the game when one does.
   void startDraft(List<DraftRound> rounds, {required int seats, PlayFormat? format}) {
-    final humans = {for (var s = 0; s < localSeats; s++) s, ..._clients.keys};
-    final total = max(seats, humans.length);
+    final humans = _humanSeats;
+    final total = [seats, humans.length, humans.reduce(max) + 1, _plannedSeats].reduce(max);
     _draft = MultiDraft(
       [
         for (final round in rounds)
@@ -382,7 +470,7 @@ class RoomHost {
     for (final c in _clients.values) {
       c.send(encodeMessage('draft', seatView(c.seat).toJson()));
     }
-    _set(hostSeat: seatView(0));
+    _set(hostSeat: seatView(hostSeat));
   }
 
   void _broadcast(String message) {
@@ -409,11 +497,15 @@ class RoomHost {
   @visibleForTesting
   List<List<List<CardData>>>? get sealedDeals => _sealed;
 
-  /// The packs of the seats at this device, in seat order, once dealt.
+  /// The packs of the seats at this device, the host's first then in seat
+  /// order (as [localSeatList]), once dealt.
   List<List<List<CardData>>>? get localPacks => _sealed?.sublist(0, localSeats);
 
   /// The local seats the draft waits on: the ones still to pick.
-  Set<int> get waitingLocal => {for (final s in _draft?.waitingOn ?? const <int>{}) if (s < localSeats) s};
+  Set<int> get waitingLocal {
+    final locals = localSeatList.toSet();
+    return {for (final s in _draft?.waitingOn ?? const <int>{}) if (locals.contains(s)) s};
+  }
 
   bool get draftFinished => _draft?.isFinished ?? false;
 }
@@ -434,11 +526,13 @@ class _Noted implements PackSource {
 }
 
 class _Client {
-  _Client(this.seat, this.name, this.socket);
+  _Client(this.seat, this.name, this.socket, {required this.color});
 
-  final int seat;
+  /// Changes when the host swaps seats in the lobby.
+  int seat;
   final String name;
   final WebSocket socket;
+  int color;
   bool connected = true;
 
   /// Whether the player said they are ready for the game to start.

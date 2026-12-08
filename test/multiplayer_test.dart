@@ -79,8 +79,9 @@ void main() {
     expect(decodeMessage('not json'), isNull);
     expect(decodeMessage('{"x":1}'), isNull, reason: 'no type');
     expect(newRoomCode((n) => 0), 'AAAA');
-    final player = playerFromJson(playerToJson((seat: 2, name: 'Bob', bot: false, connected: true, ready: true)));
+    final player = playerFromJson(playerToJson((seat: 2, name: 'Bob', bot: false, connected: true, ready: true, color: 0xFF64B5F6)));
     expect(player.name, 'Bob');
+    expect(player.color, 0xFF64B5F6);
     expect(player.ready, isTrue);
     expect(playerFromJson(const {'seat': 1, 'name': 'Old'}).ready, isFalse, reason: 'not said: not ready');
   });

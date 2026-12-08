@@ -70,6 +70,24 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
               children: [
                 Text(l10n.waitingForHost, key: const Key('waitingForHost')),
                 const SizedBox(height: 12),
+                Center(
+                  child: SeatTable(
+                    players: state.players,
+                    self: state.seat,
+                    onSeatHold: (seat) async {
+                      // One's own color only.
+                      if (seat != state.seat) return;
+                      final color = await pickSeatColor(
+                        context,
+                        taken: {for (final p in state.players) if (p.seat != seat) p.color},
+                        current: state.players.where((p) => p.seat == seat).firstOrNull?.color,
+                      );
+                      if (color != null) client.setColor(color);
+                    },
+                  ),
+                ),
+                Text(l10n.seatColorHint, style: Theme.of(context).textTheme.bodySmall, textAlign: TextAlign.center),
+                const SizedBox(height: 8),
                 PlayersList(players: state.players, self: state.seat),
                 const SizedBox(height: 16),
                 // Tells the host one is set: the game starts once everyone is.

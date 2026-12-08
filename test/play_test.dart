@@ -12,6 +12,7 @@ import 'package:opack/features/pools/data/pool_repository.dart';
 import 'package:opack/features/pools/domain/pool.dart';
 import 'package:opack/features/pools/domain/pool_config.dart';
 import 'package:opack/features/multiplayer/data/room_host.dart';
+import 'package:opack/features/multiplayer/domain/protocol.dart';
 import 'package:opack/shared/widgets/card_tile.dart';
 
 import 'widget_test.dart' show startApp, settleLoading, settleUntil;
@@ -113,7 +114,20 @@ void main() {
       await tester.pumpAndSettle();
     }
     expect(tester.widget<Text>(find.byKey(const Key('playSeats-value'))).data, '4');
-    await play(tester);
+    await tester.tap(find.byKey(const Key('playStart')));
+    await settleUntil(tester, find.byKey(const Key('hostStart')));
+    // The table: two people, two bots; the host swaps with the last bot.
+    expect(find.byKey(const Key('seatTable')), findsOneWidget);
+    expect(find.byKey(const ValueKey('seatIcon-0-person')), findsOneWidget);
+    expect(find.byKey(const ValueKey('seatIcon-3-bot')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('seat-0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('seat-3')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('seatIcon-0-bot')), findsOneWidget);
+    expect(find.byKey(const ValueKey('seatIcon-3-person')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('hostStart')));
+    await settleLoading(tester);
     expect(find.text('Player 1 of 2'), findsWidgets);
     await tester.tap(find.byKey(const Key('hotseatShow')));
     await settleLoading(tester);
@@ -187,10 +201,27 @@ void main() {
     expect(host.localSeats, 3);
     expect(host.players.map((p) => p.name), ['Me', 'Player 2', 'Player 3']);
     expect(host.nameOf(2), 'Player 3');
+    // Each seat its own color; the host picks for the bots and the locals.
+    host.plannedSeats = 5;
+    expect(host.players.map((p) => p.bot), [false, false, false, true, true]);
+    expect(host.players.map((p) => p.color).toSet().length, 5, reason: 'all different');
+    host.setColor(4, seatPalette[7]);
+    expect(host.players[4].color, seatPalette[7]);
+    host.setColor(3, seatPalette[7]);
+    expect(host.players[3].color, isNot(seatPalette[7]), reason: 'held by another seat');
+    // Seats swapped: the host to 4, a bot to 0; the packs then deal to
+    // the host's seat.
+    host.swapSeats(0, 4);
+    expect(host.hostSeat, 4);
+    expect(host.players.map((p) => p.name), ['Bot 0', 'Player 2', 'Player 3', 'Bot 3', 'Me']);
+    expect(host.players[0].color, seatPalette[7], reason: 'the bot keeps its color');
+    expect(host.localSeatList, [4, 1, 2]);
     host.startSealed(() => [cards.sublist(seat++ * 4, seat * 4)]);
     expect(host.localPacks!.length, 3);
     expect(host.localPacks![2].single.first.id, 'C8');
-    expect(host.state.value.hostPacks!.single.first.id, 'C0');
+    expect(host.state.value.hostPacks!.single.first.id, 'C0', reason: 'the host is dealt first wherever seated');
+    host.swapSeats(4, 0);
+    expect(host.hostSeat, 4, reason: 'no swap once the game is on');
   });
 
   testWidgets('online, a chaos game goes to the room with its pools, no format to pick', (tester) async {

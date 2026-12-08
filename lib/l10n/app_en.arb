@@ -51,6 +51,10 @@
     }
   },
   "takeDevice": "Take the device; the others look away.",
+  "seatTableHint": "Tap a seat, then another, to swap them; hold a seat to pick its color.",
+  "seatColorHint": "Hold your seat to pick your color.",
+  "pickColor": "Pick a color",
+  "passDirection": "The packs go this way on the first round",
   "showMe": "Show me",
   "nextPlayer": "Next player",
   "finish": "Finish",

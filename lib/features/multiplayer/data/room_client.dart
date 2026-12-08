@@ -135,6 +135,9 @@ class RoomClient {
   /// any more.
   void setReady(bool ready) => _socket?.add(encodeMessage('ready', {'ready': ready}));
 
+  /// Asks the host for [color], from the palette, if no one holds it.
+  void setColor(int color) => _socket?.add(encodeMessage('color', {'color': color}));
+
   /// Picks (or burns) [cardId] from the pack in hand.
   void pick(String cardId) => _socket?.add(encodeMessage('pick', {'card': cardId}));
 

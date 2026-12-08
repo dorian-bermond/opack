@@ -63,6 +63,33 @@ class _RoomState extends ConsumerState<_Room> {
 
   /// Whether this device can open the room to the internet (see [RoomTunnel]).
   bool _canTunnel = false;
+
+  /// The seat tapped first for a swap; the next tap swaps them.
+  int? _selectedSeat;
+
+  void _tapSeat(RoomHost host, int seat) => setState(() {
+        if (_selectedSeat case final first?) {
+          host.swapSeats(first, seat);
+          _selectedSeat = null;
+        } else {
+          _selectedSeat = seat;
+        }
+      });
+
+  /// The host picks a color for their own seat, a local player's or a
+  /// bot's; the joiners pick their own.
+  Future<void> _holdSeat(RoomHost host, int seat) async {
+    final player = host.players.where((p) => p.seat == seat).firstOrNull;
+    if (player == null) return;
+    final joiner = !player.bot && player.seat != host.hostSeat && !host.localSeatList.contains(seat);
+    if (joiner) return;
+    final color = await pickSeatColor(
+      context,
+      taken: {for (final p in host.players) if (p.seat != seat) p.color},
+      current: player.color,
+    );
+    if (color != null) host.setColor(seat, color);
+  }
   RoomTunnel? _tunnel;
 
   /// The room's public address once opened to the internet.
@@ -203,6 +230,8 @@ class _RoomState extends ConsumerState<_Room> {
     );
     try {
       await host.start();
+      // A draft's table: the bots' seats show, to be swapped around too.
+      if (_kind == FormatKind.draft) host.plannedSeats = _seats;
       final addresses = await host.addresses();
       setState(() {
         _host = host;
@@ -246,7 +275,7 @@ class _RoomState extends ConsumerState<_Room> {
               )
             : SealedView(
                 title: l10n.sealedPool,
-                subtitle: '${widget.setup.label(l10n, widget.plays)} · ${l10n.packsCount(state.hostPacks!.length)}',
+                subtitle: widget.setup.subtitle(l10n, widget.plays, format: _format),
                 deal: () => state.hostPacks!,
                 canRedeal: false,
                 game: widget.plays.first.pool.game,
@@ -260,7 +289,7 @@ class _RoomState extends ConsumerState<_Room> {
               )
             : DraftTableView(
                 seat: state.hostSeat,
-                onPick: (id) => host.pick(0, id),
+                onPick: (id) => host.pick(host.hostSeat, id),
                 play: widget.setup.single ? widget.plays.single : null,
                 label: widget.setup.label(l10n, widget.plays),
               ),
@@ -445,7 +474,18 @@ class _RoomState extends ConsumerState<_Room> {
           Text(l10n.roomCode, style: theme.textTheme.labelLarge),
           SelectableText(host.code, key: const Key('roomCode'), style: theme.textTheme.headlineMedium),
           const SizedBox(height: 16),
-          PlayersList(players: state.players, self: 0),
+          Center(
+            child: SeatTable(
+              players: state.players,
+              self: host.hostSeat,
+              selected: _selectedSeat,
+              onSeatTap: (seat) => _tapSeat(host, seat),
+              onSeatHold: (seat) => _holdSeat(host, seat),
+            ),
+          ),
+          Text(l10n.seatTableHint, style: theme.textTheme.bodySmall, textAlign: TextAlign.center),
+          const SizedBox(height: 8),
+          PlayersList(players: state.players, self: host.hostSeat),
           // Who is set: the game starts once everyone is.
           if (people > 1)
             Padding(
