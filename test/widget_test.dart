@@ -25,6 +25,7 @@ import 'package:opack/features/catalog/data/catalog_repository.dart';
 import 'package:opack/features/catalog/domain/models.dart';
 import 'package:opack/features/cube/data/cube_repository.dart';
 import 'package:opack/features/cube/domain/cube.dart';
+import 'package:opack/features/multiplayer/presentation/room_screen.dart';
 import 'package:opack/features/pools/data/pool_repository.dart';
 import 'package:opack/features/pools/domain/pool.dart';
 import 'package:opack/shared/widgets/card_tile.dart';
@@ -58,6 +59,9 @@ Future<ProviderContainer> startApp(WidgetTester tester, {Locale? locale, CardSea
       cardSearchProvider.overrideWithValue(cardSearch),
       artworkSearchProvider.overrideWithValue(null),
       updateCheckerProvider.overrideWithValue(null),
+      // Rooms open no server: nothing to wait on across the network.
+      roomBindProvider.overrideWithValue((_) async => null),
+      roomPageProvider.overrideWith((_) async => null),
     ],
   );
   addTearDown(container.dispose);
@@ -70,6 +74,15 @@ Future<ProviderContainer> startApp(WidgetTester tester, {Locale? locale, CardSea
   ));
   await tester.pumpAndSettle();
   return container;
+}
+
+/// Lets real I/O run (a room's server binding, a file read) until
+/// [finder] finds something, a few seconds at most.
+Future<void> settleUntil(WidgetTester tester, Finder finder) async {
+  for (var i = 0; i < 100 && finder.evaluate().isEmpty; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pumpAndSettle();
+  }
 }
 
 /// Lets sets, cubes and pools finish loading (asset reads are real I/O).
@@ -416,6 +429,12 @@ void main() {
     await tester.tap(find.text('Circuit Break').last);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('playStart')));
+    await settleLoading(tester);
+    // A room, even alone: named, opened, started.
+    await tester.enterText(find.byKey(const Key('hostName')), 'Me');
+    await tester.tap(find.byKey(const Key('hostOpen')));
+    await settleUntil(tester, find.byKey(const Key('hostStart')));
+    await tester.tap(find.byKey(const Key('hostStart')));
     await settleLoading(tester);
     expect(find.text('Sealed pool'), findsOneWidget);
     // The boosters come sealed, opened one by one: the first torn by a tap,

@@ -17,7 +17,15 @@ import '../../sealed/presentation/sealed_screen.dart';
 import '../data/room_host.dart';
 import '../data/room_tunnel.dart';
 import 'draft_table_view.dart';
+import 'hotseat_room_views.dart';
 import 'room_widgets.dart';
+
+/// How a room opens its server: the real thing, or nothing at all in
+/// tests, which have no network to wait on.
+final roomBindProvider = Provider<Future<HttpServer?> Function(int port)>((_) => RoomHost.realBind);
+
+/// The page a room serves to browsers; none in tests.
+final roomPageProvider = FutureProvider<String?>((_) => rootBundle.loadString('assets/play/join.html'));
 
 /// Hosts a room on the local network for [poolId]: the lobby with the
 /// address and code others join by, then the game, the host playing seat
@@ -68,6 +76,12 @@ class _RoomState extends ConsumerState<_Room> {
   @override
   void initState() {
     super.initState();
+    // A name already given: the room opens by itself.
+    if (_name.text.trim().isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _host == null) _open();
+      });
+    }
     if (widget.setup.single) {
       final formats = widget.plays.single.pool.playFormats;
       _format = formats.where((f) => f.id == widget.setup.formatId).firstOrNull ?? formats.firstOrNull;
@@ -157,7 +171,9 @@ class _RoomState extends ConsumerState<_Room> {
     if (name.isEmpty) return;
     // Read before anything is awaited: the pictures' language for the browsers.
     final language = ref.read(cardLanguagesProvider).picture ?? Localizations.localeOf(context).languageCode;
-    final label = widget.setup.label(AppLocalizations.of(context), widget.plays);
+    final l10n = AppLocalizations.of(context);
+    final label = widget.setup.label(l10n, widget.plays);
+    final locals = [for (var p = 2; p <= widget.setup.players; p++) l10n.playerN(p)];
     await ref.read(sharedPreferencesProvider).setString(_nameKey, name);
     // Players may join from a browser: the host hands them the page and
     // the pictures it has or downloads.
@@ -165,7 +181,10 @@ class _RoomState extends ConsumerState<_Room> {
       game: widget.plays.first.pool.game,
       name: label,
       hostName: name,
-      page: await rootBundle.loadString('assets/play/join.html'),
+      // The others sharing this device sit right after the host.
+      localNames: locals,
+      bind: ref.read(roomBindProvider),
+      page: await ref.read(roomPageProvider.future),
       imageOf: (card) async {
         final source = cardImageSource(card, language: language);
         return source == null ? null : ref.read(cardImageProvider(source).future);
@@ -218,20 +237,33 @@ class _RoomState extends ConsumerState<_Room> {
       valueListenable: host.state,
       builder: (context, state, _) => switch (state.phase) {
         RoomPhase.lobby => _lobby(context, l10n, host, state),
-        RoomPhase.sealed => SealedView(
-            title: widget.setup.label(l10n, widget.plays),
-            subtitle: l10n.packsCount(state.hostPacks!.length),
-            deal: () => state.hostPacks!,
-            canRedeal: false,
-            game: widget.plays.first.pool.game,
-            play: widget.setup.single ? widget.plays.single : null,
-          ),
-        RoomPhase.draft => DraftTableView(
-            seat: state.hostSeat,
-            onPick: (id) => host.pick(0, id),
-            play: widget.setup.single ? widget.plays.single : null,
-            label: widget.setup.label(l10n, widget.plays),
-          ),
+        RoomPhase.sealed => host.localSeats > 1
+            ? HotseatRoomSealed(
+                host: host,
+                game: widget.plays.first.pool.game,
+                play: widget.setup.single ? widget.plays.single : null,
+                title: widget.setup.label(l10n, widget.plays),
+              )
+            : SealedView(
+                title: l10n.sealedPool,
+                subtitle: '${widget.setup.label(l10n, widget.plays)} · ${l10n.packsCount(state.hostPacks!.length)}',
+                deal: () => state.hostPacks!,
+                canRedeal: false,
+                game: widget.plays.first.pool.game,
+                play: widget.setup.single ? widget.plays.single : null,
+              ),
+        RoomPhase.draft => host.localSeats > 1
+            ? HotseatRoomDraft(
+                host: host,
+                play: widget.setup.single ? widget.plays.single : null,
+                label: widget.setup.label(l10n, widget.plays),
+              )
+            : DraftTableView(
+                seat: state.hostSeat,
+                onPick: (id) => host.pick(0, id),
+                play: widget.setup.single ? widget.plays.single : null,
+                label: widget.setup.label(l10n, widget.plays),
+              ),
       },
     );
   }

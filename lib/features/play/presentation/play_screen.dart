@@ -20,8 +20,8 @@ enum PlayWho { solo, hotseat, online }
 /// from a pool drawn at random among those ticked.
 enum PlaySource { single, multiple, chaos }
 
-/// The Play page: who plays, then draft or sealed, then from where;
-/// solo and hot-seat games start here, online ones go on to host a room.
+/// The Play page: who plays, then draft or sealed, then from where; every
+/// game goes on to a room, which others may join whoever plays here.
 class PlayScreen extends ConsumerStatefulWidget {
   const PlayScreen({super.key});
 
@@ -82,14 +82,9 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
       seats: _seats,
       players: players,
     );
-    if (_who == PlayWho.online) {
-      return context.go(Uri(path: '$playPath/room', queryParameters: setup.toQuery()).toString());
-    }
-    if (setup.single && _who == PlayWho.solo) {
-      final pool = pools.firstWhere((p) => p.id == _poolId);
-      return context.go('${poolModePath(pool.game, pool.id, _kind.name)}?format=$_formatId');
-    }
-    context.go(Uri(path: '$playPath/${_kind.name}', queryParameters: setup.toQuery()).toString());
+    // Whoever plays, a room opens: others may still join a solo or a
+    // hot-seat game from their device.
+    context.go(Uri(path: '$playPath/room', queryParameters: setup.toQuery()).toString());
   }
 
   @override

@@ -58,19 +58,38 @@ class RoomHost {
     required this.game,
     required this.name,
     required this.hostName,
+    this.localNames = const [],
     this.page,
     this.imageOf,
     this.linkOf,
+    this.bind = realBind,
     Random? random,
   }) : _random = random ?? Random() {
     code = newRoomCode(_random.nextInt);
   }
+
+  /// Opens the server at [port] (`0` for any free one); null opens none,
+  /// the room then playing on this device alone (tests).
+  final Future<HttpServer?> Function(int port) bind;
+
+  /// The real thing: a server on every IPv4 address of this device.
+  static Future<HttpServer?> realBind(int port) => HttpServer.bind(InternetAddress.anyIPv4, port);
 
   /// The game played and what the room plays (a pool's name, or how its
   /// boosters come), told to those who join.
   final Game game;
   final String name;
   final String hostName;
+
+  /// The people sharing this device after the host, in seat order: the
+  /// host sits at 0, they sit at 1 and on; others join after them.
+  final List<String> localNames;
+
+  /// How many seats this device holds: the host and [localNames].
+  int get localSeats => 1 + localNames.length;
+
+  /// The name of a seat: the host's, a local player's, a joiner's, a bot's.
+  String nameOf(int seat) => players.where((p) => p.seat == seat).firstOrNull?.name ?? 'Player $seat';
   final Random _random;
   late final String code;
 
@@ -120,15 +139,16 @@ class RoomHost {
 
   /// Listens on [port] (`0` for any free one).
   Future<void> start({int port = 0}) async {
-    final server = await HttpServer.bind(InternetAddress.anyIPv4, port);
+    final server = await bind(port);
     _server = server;
-    server.listen(_serve, onError: (_) {});
+    server?.listen(_serve, onError: (_) {});
     _publishPlayers();
   }
 
   /// The addresses others may reach this device at, IPv4 on the local
   /// network, as `address:port`.
   Future<List<String>> addresses() async {
+    if (_server == null) return const [];
     final interfaces = await NetworkInterface.list(type: InternetAddressType.IPv4, includeLoopback: false);
     return [for (final i in interfaces) for (final a in i.addresses) '${a.address}:$port'];
   }
@@ -253,7 +273,7 @@ class RoomHost {
   }
 
   int _freeSeat() {
-    var seat = 1;
+    var seat = localSeats;
     while (_clients.containsKey(seat)) {
       seat++;
     }
@@ -263,6 +283,8 @@ class RoomHost {
   /// Everyone seated: the host, then the people, then the bots of a draft.
   List<RoomPlayer> get players => [
         (seat: 0, name: hostName, bot: false, connected: true, ready: true),
+        for (final (i, local) in localNames.indexed)
+          (seat: i + 1, name: local, bot: false, connected: true, ready: true),
         for (final c in _clients.values)
           (seat: c.seat, name: c.name, bot: false, connected: c.connected, ready: c.ready),
         if (_draft case final draft?)
@@ -295,7 +317,7 @@ class RoomHost {
   /// Deals everyone seated their packs by [deal] (one player's boosters a
   /// call) and sends each theirs; [format] names the game when one does.
   void startSealed(List<List<CardData>> Function() deal, {PlayFormat? format}) {
-    final seats = [0, ..._clients.keys];
+    final seats = [for (var s = 0; s < localSeats; s++) s, ..._clients.keys];
     final dealt = <List<List<CardData>>>[];
     for (final _ in seats) {
       final packs = deal();
@@ -306,7 +328,7 @@ class RoomHost {
     }
     _sealed = dealt;
     for (final (i, seat) in seats.indexed) {
-      if (seat == 0) continue;
+      if (seat < localSeats) continue;
       _clients[seat]?.send(encodeMessage('sealed', {
         'packs': [for (final pack in dealt[i]) cardsToJson(pack)],
       }));
@@ -317,7 +339,7 @@ class RoomHost {
   /// Starts a draft of [rounds] with [seats] seats: the people, bots for
   /// the rest; [format] names the game when one does.
   void startDraft(List<DraftRound> rounds, {required int seats, PlayFormat? format}) {
-    final humans = {0, ..._clients.keys};
+    final humans = {for (var s = 0; s < localSeats; s++) s, ..._clients.keys};
     final total = max(seats, humans.length);
     _draft = MultiDraft(
       [
@@ -386,6 +408,14 @@ class RoomHost {
   /// The sealed packs dealt to everyone, by seat order (tests).
   @visibleForTesting
   List<List<List<CardData>>>? get sealedDeals => _sealed;
+
+  /// The packs of the seats at this device, in seat order, once dealt.
+  List<List<List<CardData>>>? get localPacks => _sealed?.sublist(0, localSeats);
+
+  /// The local seats the draft waits on: the ones still to pick.
+  Set<int> get waitingLocal => {for (final s in _draft?.waitingOn ?? const <int>{}) if (s < localSeats) s};
+
+  bool get draftFinished => _draft?.isFinished ?? false;
 }
 
 /// A source whose packs are told to [note] as they are dealt.

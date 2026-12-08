@@ -8,9 +8,7 @@ import '../features/multiplayer/presentation/join_screen.dart';
 import '../features/multiplayer/presentation/room_screen.dart';
 import '../features/play/domain/play_setup.dart';
 import '../features/pools/domain/pool.dart';
-import '../features/play/presentation/play_draft_screen.dart';
 import '../features/play/presentation/play_screen.dart';
-import '../features/play/presentation/play_sealed_screen.dart';
 import '../features/pools/presentation/copies_screen.dart';
 import '../features/pools/presentation/pool_composition_screen.dart';
 import '../features/pools/presentation/pool_details_screen.dart';
@@ -42,8 +40,8 @@ String poolModePath(Game game, String poolId, String mode) =>
 /// Joining a room others host on the local network.
 const joinPath = '/join';
 
-/// `/play`: who plays, what, from which pools; `/play/sealed` and
-/// `/play/draft` run the hot-seat and chaos games it starts.
+/// `/play`: who plays, what, from which pools; `/play/room` hosts the
+/// game it starts.
 const playPath = '/play';
 
 final router = GoRouter(
@@ -68,16 +66,6 @@ final router = GoRouter(
           path: 'play',
           builder: (context, state) => const PlayScreen(),
           routes: [
-            GoRoute(
-              path: 'sealed',
-              builder: (context, state) =>
-                  PlaySealedScreen(setup: PlaySetup.fromQuery(state.uri.queryParameters, kind: FormatKind.sealed)),
-            ),
-            GoRoute(
-              path: 'draft',
-              builder: (context, state) =>
-                  PlayDraftScreen(setup: PlaySetup.fromQuery(state.uri.queryParameters, kind: FormatKind.draft)),
-            ),
             GoRoute(
               path: 'room',
               builder: (context, state) => RoomScreen(setup: PlaySetup.fromQuery(state.uri.queryParameters)),
