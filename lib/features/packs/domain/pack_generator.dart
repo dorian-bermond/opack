@@ -82,7 +82,9 @@ int? weightedIndex(BoosterSheet sheet, Random random, bool Function(int index) a
     if (allowed(i)) total += sheet.weights[i];
   }
   if (total == 0) return null;
-  var roll = random.nextInt(total);
+  // A share of the total rather than an integer roll: some sheets weigh
+  // past what nextInt takes (2^32), the odds being the same either way.
+  var roll = random.nextDouble() * total;
   for (var i = 0; i < sheet.cards.length; i++) {
     if (!allowed(i)) continue;
     if (roll < sheet.weights[i]) return i;
