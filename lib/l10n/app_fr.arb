@@ -31,7 +31,6 @@
   "sourceChaos": "Chaos",
   "chaosHint": "Chaque booster vient d'un pool tiré au sort parmi ceux cochés.",
   "chaosPools": "Pools où piocher",
-  "chaosOnlineHint": "Une salle joue le format d'un seul pool ; plusieurs sets et chaos se jouent sur cet appareil pour l'instant.",
   "choosePool": "Pool",
   "noFormatOfKind": "Ce pool n'a pas de format de ce type : ajoutez-en un depuis sa page des formats.",
   "boostersPerPlayer": "Boosters par joueur",

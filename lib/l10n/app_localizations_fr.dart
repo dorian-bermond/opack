@@ -108,10 +108,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get chaosPools => 'Pools où piocher';
 
   @override
-  String get chaosOnlineHint =>
-      'Une salle joue le format d\'un seul pool ; plusieurs sets et chaos se jouent sur cet appareil pour l\'instant.';
-
-  @override
   String get choosePool => 'Pool';
 
   @override

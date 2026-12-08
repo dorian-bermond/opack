@@ -31,7 +31,6 @@
   "sourceChaos": "Chaos",
   "chaosHint": "Each booster comes from a pool drawn at random among the ones ticked.",
   "chaosPools": "Pools to draw from",
-  "chaosOnlineHint": "A room plays one pool's format; multiple sets and chaos are played on this device for now.",
   "choosePool": "Pool",
   "noFormatOfKind": "This pool has no format of that kind: add one from its formats page.",
   "boostersPerPlayer": "Boosters per player",

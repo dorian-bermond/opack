@@ -11,6 +11,7 @@ import '../../../shared/images/card_image_cache.dart';
 import '../../card_text/data/card_text_repository.dart';
 import '../../pools/domain/play_pool.dart';
 import '../../pools/domain/pool.dart';
+import '../../play/domain/play_setup.dart';
 import '../../pools/presentation/pool_loader.dart';
 import '../../sealed/presentation/sealed_screen.dart';
 import '../data/room_host.dart';
@@ -22,25 +23,24 @@ import 'room_widgets.dart';
 /// address and code others join by, then the game, the host playing seat
 /// 0 on this device.
 class RoomScreen extends StatelessWidget {
-  const RoomScreen({super.key, required this.poolId, this.formatId});
+  const RoomScreen({super.key, required this.setup});
 
-  final String poolId;
-
-  /// The format chosen on the Play page, the pool's first without.
-  final String? formatId;
+  /// What the room plays: a pool and one of its formats (the host may
+  /// still pick another), or boosters from several pools.
+  final PlaySetup setup;
 
   @override
-  Widget build(BuildContext context) => PoolLoader(
-        poolId: poolId,
-        builder: (context, pool) => _Room(play: pool, formatId: formatId),
+  Widget build(BuildContext context) => PoolsLoader(
+        poolIds: setup.loadIds,
+        builder: (context, plays) => _Room(setup: setup, plays: plays),
       );
 }
 
 class _Room extends ConsumerStatefulWidget {
-  const _Room({required this.play, this.formatId});
+  const _Room({required this.setup, required this.plays});
 
-  final PlayPool play;
-  final String? formatId;
+  final PlaySetup setup;
+  final List<PlayPool> plays;
 
   @override
   ConsumerState<_Room> createState() => _RoomState();
@@ -68,9 +68,13 @@ class _RoomState extends ConsumerState<_Room> {
   @override
   void initState() {
     super.initState();
-    final formats = widget.play.pool.playFormats;
-    _format = formats.where((f) => f.id == widget.formatId).firstOrNull ?? formats.firstOrNull;
-    _seats = _format == null ? 2 : widget.play.seatsForFormat(_format!);
+    if (widget.setup.single) {
+      final formats = widget.plays.single.pool.playFormats;
+      _format = formats.where((f) => f.id == widget.setup.formatId).firstOrNull ?? formats.firstOrNull;
+      _seats = _format == null ? 2 : widget.plays.single.seatsForFormat(_format!);
+    } else {
+      _seats = widget.setup.seats;
+    }
     RoomTunnel.available().then((can) {
       if (mounted && can) setState(() => _canTunnel = true);
     });
@@ -153,11 +157,13 @@ class _RoomState extends ConsumerState<_Room> {
     if (name.isEmpty) return;
     // Read before anything is awaited: the pictures' language for the browsers.
     final language = ref.read(cardLanguagesProvider).picture ?? Localizations.localeOf(context).languageCode;
+    final label = widget.setup.label(AppLocalizations.of(context), widget.plays);
     await ref.read(sharedPreferencesProvider).setString(_nameKey, name);
     // Players may join from a browser: the host hands them the page and
     // the pictures it has or downloads.
     final host = RoomHost(
-      play: widget.play,
+      game: widget.plays.first.pool.game,
+      name: label,
       hostName: name,
       page: await rootBundle.loadString('assets/play/join.html'),
       imageOf: (card) async {
@@ -188,15 +194,18 @@ class _RoomState extends ConsumerState<_Room> {
     }
   }
 
+  /// Draft or sealed: the format's kind for one pool, the setup's else.
+  FormatKind get _kind => _format?.kind ?? widget.setup.kind;
+
   void _start() {
     final host = _host;
-    final format = _format;
-    if (host == null || format == null) return;
-    switch (format.kind) {
+    final setup = widget.setup;
+    if (host == null || (setup.single && _format == null)) return;
+    switch (_kind) {
       case FormatKind.sealed:
-        host.startSealed(format);
+        host.startSealed(setup.sealedDeal(widget.plays, format: _format), format: _format);
       case FormatKind.draft:
-        host.startDraft(format, seats: _seats);
+        host.startDraft(setup.draftRounds(widget.plays, format: _format)(), seats: _seats, format: _format);
     }
   }
 
@@ -210,22 +219,30 @@ class _RoomState extends ConsumerState<_Room> {
       builder: (context, state, _) => switch (state.phase) {
         RoomPhase.lobby => _lobby(context, l10n, host, state),
         RoomPhase.sealed => SealedView(
-            title: widget.play.pool.name,
+            title: widget.setup.label(l10n, widget.plays),
             subtitle: l10n.packsCount(state.hostPacks!.length),
             deal: () => state.hostPacks!,
             canRedeal: false,
-            game: widget.play.pool.game,
-            play: widget.play,
+            game: widget.plays.first.pool.game,
+            play: widget.setup.single ? widget.plays.single : null,
           ),
-        RoomPhase.draft => DraftTableView(seat: state.hostSeat, onPick: (id) => host.pick(0, id), play: widget.play),
+        RoomPhase.draft => DraftTableView(
+            seat: state.hostSeat,
+            onPick: (id) => host.pick(0, id),
+            play: widget.setup.single ? widget.plays.single : null,
+            label: widget.setup.label(l10n, widget.plays),
+          ),
       },
     );
   }
 
   Widget _setup(BuildContext context, AppLocalizations l10n) {
-    final play = widget.play;
-    final formats = play.pool.playFormats;
+    final setup = widget.setup;
+    final play = setup.single ? widget.plays.single : null;
+    final formats = play?.pool.playFormats ?? const <PlayFormat>[];
     final people = 1;
+    // A draft of several pools seats up to eight.
+    int maxSeats() => (play == null ? 8 : play.seatsForFormat(_format!)).clamp(2, 8);
     return Scaffold(
       appBar: AppBar(title: Text(l10n.playTogether)),
       body: ListView(
@@ -240,24 +257,28 @@ class _RoomState extends ConsumerState<_Room> {
           ),
           const SizedBox(height: 12),
           // Formats are compared by id: the pool builds its defaults anew each time.
-          DropdownButtonFormField<String>(
-            key: const Key('hostFormat'),
-            initialValue: _format?.id,
-            decoration: InputDecoration(labelText: l10n.formats, border: const OutlineInputBorder()),
-            items: [
-              for (final f in formats)
-                DropdownMenuItem(
-                  value: f.id,
-                  child: Text('${f.name} · ${f.kind == FormatKind.sealed ? l10n.modeSealed : l10n.modeDraft}'),
-                ),
-            ],
-            onChanged: (id) => setState(() {
-              final f = formats.where((f) => f.id == id).firstOrNull;
-              _format = f;
-              if (f != null) _seats = play.seatsForFormat(f).clamp(people, 8);
-            }),
-          ),
-          if (_format?.kind == FormatKind.draft) ...[
+          if (play != null)
+            DropdownButtonFormField<String>(
+              key: const Key('hostFormat'),
+              initialValue: _format?.id,
+              decoration: InputDecoration(labelText: l10n.formats, border: const OutlineInputBorder()),
+              items: [
+                for (final f in formats)
+                  DropdownMenuItem(
+                    value: f.id,
+                    child: Text('${f.name} · ${f.kind == FormatKind.sealed ? l10n.modeSealed : l10n.modeDraft}'),
+                  ),
+              ],
+              onChanged: (id) => setState(() {
+                final f = formats.where((f) => f.id == id).firstOrNull;
+                _format = f;
+                if (f != null) _seats = play.seatsForFormat(f).clamp(people, 8);
+              }),
+            )
+          else
+            // Several pools: what was set on the Play page.
+            Text(_summary(l10n), key: const Key('hostSummary')),
+          if (_kind == FormatKind.draft) ...[
             const SizedBox(height: 12),
             Row(
               children: [
@@ -266,9 +287,9 @@ class _RoomState extends ConsumerState<_Room> {
                   child: Slider(
                     key: const Key('hostSeats'),
                     min: 2,
-                    max: play.seatsForFormat(_format!).clamp(2, 8).toDouble(),
-                    divisions: (play.seatsForFormat(_format!).clamp(2, 8) - 2).clamp(1, 6),
-                    value: _seats.clamp(2, play.seatsForFormat(_format!).clamp(2, 8)).toDouble(),
+                    max: maxSeats().toDouble(),
+                    divisions: (maxSeats() - 2).clamp(1, 6),
+                    value: _seats.clamp(2, maxSeats()).toDouble(),
                     label: '$_seats',
                     onChanged: (v) => setState(() => _seats = v.round()),
                   ),
@@ -287,21 +308,31 @@ class _RoomState extends ConsumerState<_Room> {
             key: const Key('hostOpen'),
             icon: const Icon(Icons.wifi_tethering),
             label: Text(l10n.openRoom),
-            onPressed: _format == null ? null : _open,
+            onPressed: setup.single && _format == null ? null : _open,
           ),
         ],
       ),
     );
   }
 
+  /// What is played, in a line: the format or the pools' way, the kind,
+  /// the seats of a draft.
+  String _summary(AppLocalizations l10n) => [
+        _format?.name ?? widget.setup.label(l10n, widget.plays),
+        _kind == FormatKind.sealed ? l10n.modeSealed : l10n.modeDraft,
+        if (!widget.setup.single) l10n.packsCount(widget.setup.countFor(widget.plays)),
+        if (_kind == FormatKind.draft) l10n.seatsCount(_seats),
+      ].join(' · ');
+
   Widget _lobby(BuildContext context, AppLocalizations l10n, RoomHost host, RoomState state) {
     final theme = Theme.of(context);
-    final format = _format!;
     final people = state.players.where((p) => !p.bot).length;
     // A draft seats everyone who joined, also past the seats asked for.
-    final canStart = format.kind == FormatKind.sealed
-        ? widget.play.canPlay(format, players: people)
-        : widget.play.canPlay(format, players: _seats > people ? _seats : people);
+    final canStart = widget.setup.canPlay(
+      widget.plays,
+      format: _format,
+      players: _kind == FormatKind.sealed ? people : (_seats > people ? _seats : people),
+    );
     return Scaffold(
       appBar: AppBar(title: Text(l10n.playTogether)),
       body: ListView(
@@ -394,10 +425,7 @@ class _RoomState extends ConsumerState<_Room> {
               ),
             ),
           const SizedBox(height: 16),
-          Text(
-            '${format.name} · ${format.kind == FormatKind.sealed ? l10n.modeSealed : l10n.modeDraft}'
-            '${format.kind == FormatKind.draft ? ' · ${l10n.seatsCount(_seats)}' : ''}',
-          ),
+          Text(_summary(l10n)),
           if (!canStart)
             Padding(
               padding: const EdgeInsets.only(top: 4),

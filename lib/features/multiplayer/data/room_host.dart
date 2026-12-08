@@ -7,7 +7,6 @@ import 'package:flutter/foundation.dart';
 import '../../catalog/domain/models.dart';
 import '../../draft/domain/draft_session.dart';
 import '../../packs/domain/pack_source.dart';
-import '../../pools/domain/play_pool.dart';
 import '../../pools/domain/pool.dart';
 import '../domain/multi_draft.dart';
 import '../domain/protocol.dart';
@@ -55,12 +54,22 @@ class RoomState {
 /// host serves it at its address, a light player's side that needs no
 /// install, and the cards' pictures with it ([imageOf]).
 class RoomHost {
-  RoomHost({required this.play, required this.hostName, this.page, this.imageOf, this.linkOf, Random? random})
-      : _random = random ?? Random() {
+  RoomHost({
+    required this.game,
+    required this.name,
+    required this.hostName,
+    this.page,
+    this.imageOf,
+    this.linkOf,
+    Random? random,
+  }) : _random = random ?? Random() {
     code = newRoomCode(_random.nextInt);
   }
 
-  final PlayPool play;
+  /// The game played and what the room plays (a pool's name, or how its
+  /// boosters come), told to those who join.
+  final Game game;
+  final String name;
   final String hostName;
   final Random _random;
   late final String code;
@@ -78,8 +87,16 @@ class RoomHost {
   /// place has none or there is no such place.
   final Future<Uri?> Function(CardData card, int attempt)? linkOf;
 
-  /// The pool's cards by id, to answer for a picture.
-  late final _cards = {for (final entry in play.entries) entry.card.id: entry.card};
+  /// The cards dealt so far, by id, to answer for a picture: only those
+  /// of the boosters opened in the room, from whichever pools.
+  final _cards = <String, CardData>{};
+
+  /// Tells the room of [cards] (dealt, or about to be), for pictures.
+  void know(Iterable<CardData> cards) {
+    for (final card in cards) {
+      _cards[card.id] = card;
+    }
+  }
 
   /// The link that opens the room's page in a browser at [address]
   /// (`host:port`), the code filled in.
@@ -205,8 +222,8 @@ class RoomHost {
           socket.add(encodeMessage('welcome', {
             'version': protocolVersion,
             'seat': seat,
-            'game': play.pool.game.name,
-            'pool': play.pool.name,
+            'game': game.name,
+            'pool': name,
             'players': [for (final p in players) playerToJson(p)],
           }));
           _publishPlayers();
@@ -275,16 +292,17 @@ class RoomHost {
     );
   }
 
-  /// Deals [format] to everyone seated and sends each their packs.
-  void startSealed(PlayFormat format) {
+  /// Deals everyone seated their packs by [deal] (one player's boosters a
+  /// call) and sends each theirs; [format] names the game when one does.
+  void startSealed(List<List<CardData>> Function() deal, {PlayFormat? format}) {
     final seats = [0, ..._clients.keys];
-    final sources = <String, PackSource>{};
     final dealt = <List<List<CardData>>>[];
     for (final _ in seats) {
-      dealt.add([
-        for (final round in format.rounds)
-          (sources[round.booster] ??= play.boosterPlay(round.booster)!.newSource()).nextPack(),
-      ]);
+      final packs = deal();
+      for (final pack in packs) {
+        know(pack);
+      }
+      dealt.add(packs);
     }
     _sealed = dealt;
     for (final (i, seat) in seats.indexed) {
@@ -296,20 +314,15 @@ class RoomHost {
     _set(phase: RoomPhase.sealed, format: format, hostPacks: dealt.first);
   }
 
-  /// Starts a draft of [format] with [seats] seats: the people, bots for
-  /// the rest.
-  void startDraft(PlayFormat format, {required int seats}) {
+  /// Starts a draft of [rounds] with [seats] seats: the people, bots for
+  /// the rest; [format] names the game when one does.
+  void startDraft(List<DraftRound> rounds, {required int seats, PlayFormat? format}) {
     final humans = {0, ..._clients.keys};
     final total = max(seats, humans.length);
-    final sources = <String, PackSource>{};
     _draft = MultiDraft(
       [
-        for (final round in format.rounds)
-          DraftRound(
-            sources[round.booster] ??= play.boosterPlay(round.booster)!.newSource(),
-            picks: round.picks,
-            burn: round.burn,
-          ),
+        for (final round in rounds)
+          DraftRound(_Noted(round.source, know), picks: round.picks, burn: round.burn),
       ],
       seats: total,
       humans: humans,
@@ -373,6 +386,21 @@ class RoomHost {
   /// The sealed packs dealt to everyone, by seat order (tests).
   @visibleForTesting
   List<List<List<CardData>>>? get sealedDeals => _sealed;
+}
+
+/// A source whose packs are told to [note] as they are dealt.
+class _Noted implements PackSource {
+  const _Noted(this.source, this.note);
+
+  final PackSource source;
+  final void Function(Iterable<CardData> cards) note;
+
+  @override
+  List<CardData> nextPack() {
+    final pack = source.nextPack();
+    note(pack);
+    return pack;
+  }
 }
 
 class _Client {

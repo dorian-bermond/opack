@@ -166,6 +166,21 @@ void main() {
     expect(find.byType(CardTile), findsNWidgets(18));
   });
 
+  testWidgets('online, a chaos game goes to the room with its pools, no format to pick', (tester) async {
+    await start(tester);
+    await tester.tap(find.text('Online'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sealed'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Chaos'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('playStart')));
+    await settleLoading(tester);
+    expect(find.text('Play together'), findsOneWidget);
+    expect(find.byKey(const Key('hostFormat')), findsNothing);
+    expect(find.text('Chaos · Sealed · 6 packs'), findsOneWidget);
+  });
+
   testWidgets('online, the Play page hands the pool and format to the room', (tester) async {
     await start(tester);
     await tester.tap(find.text('Online'));

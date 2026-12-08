@@ -281,12 +281,6 @@ abstract class AppLocalizations {
   /// **'Pools to draw from'**
   String get chaosPools;
 
-  /// No description provided for @chaosOnlineHint.
-  ///
-  /// In en, this message translates to:
-  /// **'A room plays one pool\'s format; multiple sets and chaos are played on this device for now.'**
-  String get chaosOnlineHint;
-
   /// No description provided for @choosePool.
   ///
   /// In en, this message translates to:

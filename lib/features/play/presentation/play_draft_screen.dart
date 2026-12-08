@@ -10,106 +10,38 @@ import '../../draft/domain/draft_session.dart';
 import '../../draft/presentation/draft_screen.dart';
 import '../../multiplayer/domain/multi_draft.dart';
 import '../../multiplayer/presentation/draft_table_view.dart';
-import '../../packs/domain/pack_source.dart';
 import '../../pools/domain/play_pool.dart';
-import '../../pools/domain/pool.dart';
 import '../../pools/presentation/pool_loader.dart';
-import '../domain/chaos_pack_source.dart';
+import '../domain/play_setup.dart';
 import 'hotseat_cover.dart';
 
-/// A draft from the Play page: a pool's format, or a chaos draft whose
-/// boosters come from several pools at random; alone against bots, or
-/// several players sharing the device in turn, bots in the seats left.
+/// A draft from the Play page, as [setup] says: one pool's format, or
+/// boosters from several pools; alone against bots, or several players
+/// sharing the device in turn, bots in the seats left.
 class PlayDraftScreen extends StatelessWidget {
-  const PlayDraftScreen({
-    super.key,
-    this.poolId,
-    this.formatId,
-    this.poolIds = const [],
-    this.ordered = false,
-    this.rounds = 3,
-    this.seats = 8,
-    this.players = 1,
-  });
+  const PlayDraftScreen({super.key, required this.setup});
 
-  final String? poolId;
-  final String? formatId;
-  final List<String> poolIds;
-
-  /// Whether [poolIds] gives the pool of each booster in order; else
-  /// chaos draws among them.
-  final bool ordered;
-
-  /// Chaos: how many boosters each seat opens.
-  final int rounds;
-  final int seats;
-  final int players;
+  final PlaySetup setup;
 
   @override
   Widget build(BuildContext context) => PoolsLoader(
-        poolIds: poolId != null ? [poolId!] : poolIds,
+        poolIds: setup.loadIds,
         builder: (context, plays) {
           final l10n = AppLocalizations.of(context);
-          final List<DraftRound> Function() newRounds;
-          final int tableSeats;
-          final PlayPool? play;
-          final String label;
-          if (poolId != null) {
-            play = plays.single;
-            final formats = play.pool.playFormats.where((f) => f.kind == FormatKind.draft);
-            final format = formats.where((f) => f.id == formatId).firstOrNull ?? formats.firstOrNull;
-            if (format == null) return PoolTooSmall(pool: play, neededPacks: 2 * play.pool.game.draftRounds);
-            final pool = play;
-            tableSeats = max(seats, players).clamp(2, pool.seatsForFormat(format));
-            if (tableSeats < 2 || tableSeats < players) {
-              return PoolTooSmall(pool: play, neededPacks: players * format.rounds.length);
-            }
-            newRounds = () {
-              final sources = <String, PackSource>{};
-              return [
-                for (final round in format.rounds)
-                  DraftRound(
-                    sources[round.booster] ??= pool.boosterPlay(round.booster)!.newSource(),
-                    picks: round.picks,
-                    burn: round.burn,
-                  ),
-              ];
-            };
-            label = play.name;
-          } else if (ordered) {
-            play = null;
-            tableSeats = max(seats, players).clamp(2, 8);
-            newRounds = () {
-              final sources = <PlayPool, PackSource>{};
-              return [
-                for (final p in plays)
-                  if (p.defaultBooster case final booster?) DraftRound(sources[p] ??= booster.newSource()),
-              ];
-            };
-            label = l10n.sourceMultiple;
-          } else {
-            play = null;
-            tableSeats = max(seats, players).clamp(2, 8);
-            newRounds = () {
-              final chaos = ChaosPackSource([
-                for (final p in plays)
-                  if (p.defaultBooster case final booster?) booster.newSource(),
-              ]);
-              return [for (var i = 0; i < rounds; i++) DraftRound(chaos)];
-            };
-            label = l10n.sourceChaos;
+          final play = setup.single ? plays.single : null;
+          final seats = setup.tableSeats(plays);
+          if (!setup.canPlay(plays) || seats < 2 || seats < setup.players) {
+            return PoolTooSmall(pool: plays.first, neededPacks: max(2, setup.players) * setup.countFor(plays));
           }
-          if (players == 1) {
-            return DraftView(
-              play: play,
-              newSession: () => DraftSession.rounds(newRounds(), seats: tableSeats),
-            );
+          final rounds = setup.draftRounds(plays);
+          if (setup.players == 1) {
+            return DraftView(play: play, newSession: () => DraftSession.rounds(rounds(), seats: seats));
           }
           return _HotseatDraft(
             play: play,
-            label: label,
-            draft: MultiDraft(newRounds(), seats: tableSeats, humans: {for (var s = 0; s < players; s++) s}),
-            players: players,
+            label: setup.label(l10n, plays),
+            draft: MultiDraft(rounds(), seats: seats, humans: {for (var s = 0; s < setup.players; s++) s}),
+            players: setup.players,
           );
         },
       );

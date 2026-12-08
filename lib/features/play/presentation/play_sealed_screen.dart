@@ -4,84 +4,36 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/router.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../catalog/domain/models.dart';
-import '../../packs/domain/pack_source.dart';
 import '../../pools/domain/play_pool.dart';
-import '../../pools/domain/pool.dart';
 import '../../pools/presentation/pool_loader.dart';
-import '../../pools/presentation/pool_widgets.dart';
 import '../../sealed/presentation/sealed_screen.dart';
-import '../domain/chaos_pack_source.dart';
+import '../domain/play_setup.dart';
 import 'hotseat_cover.dart';
 
-/// A sealed game from the Play page: a pool's format, or a chaos deal
-/// whose boosters come from several pools at random; for one player, or
-/// for several sharing the device in turn.
+/// A sealed game from the Play page, as [setup] says: one pool's format,
+/// or boosters from several pools; for one player, or for several
+/// sharing the device in turn.
 class PlaySealedScreen extends StatelessWidget {
-  const PlaySealedScreen({
-    super.key,
-    this.poolId,
-    this.formatId,
-    this.poolIds = const [],
-    this.ordered = false,
-    this.packs = 6,
-    this.players = 1,
-  });
+  const PlaySealedScreen({super.key, required this.setup});
 
-  /// The pool and format played; or the pools of the boosters in order
-  /// ([ordered]); or, chaos, the pools drawn from and how many boosters
-  /// each player gets.
-  final String? poolId;
-  final String? formatId;
-  final List<String> poolIds;
-  final bool ordered;
-  final int packs;
-  final int players;
+  final PlaySetup setup;
 
   @override
   Widget build(BuildContext context) => PoolsLoader(
-        poolIds: poolId != null ? [poolId!] : poolIds,
+        poolIds: setup.loadIds,
         builder: (context, plays) {
           final l10n = AppLocalizations.of(context);
-          final List<List<CardData>> Function() deal;
-          final String subtitle;
-          final Game game = plays.first.pool.game;
-          final PlayPool? play;
-          if (poolId != null) {
-            play = plays.single;
-            final formats = play.pool.playFormats.where((f) => f.kind == FormatKind.sealed);
-            final format = formats.where((f) => f.id == formatId).firstOrNull ?? formats.firstOrNull;
-            if (format == null || !play.canPlay(format, players: players)) {
-              return PoolTooSmall(pool: play, neededPacks: (format?.rounds.length ?? game.sealedPackCount) * players);
-            }
-            final sources = <String, PackSource>{};
-            final pool = play;
-            deal = () => [
-                  for (final round in format.rounds)
-                    (sources[round.booster] ??= pool.boosterPlay(round.booster)!.newSource()).nextPack(),
-                ];
-            subtitle = [play.name, play.pool.config.label(l10n), l10n.packsCount(format.rounds.length)].join(' · ');
-          } else if (ordered) {
-            // One source per pool, shared by the boosters it gives.
-            play = null;
-            final sources = <PlayPool, PackSource>{};
-            deal = () => [
-                  for (final p in plays)
-                    if (p.defaultBooster case final booster?) (sources[p] ??= booster.newSource()).nextPack(),
-                ];
-            subtitle = [l10n.sourceMultiple, l10n.packsCount(plays.length)].join(' · ');
-          } else {
-            play = null;
-            final chaos = ChaosPackSource([
-              for (final p in plays)
-                if (p.defaultBooster case final booster?) booster.newSource(),
-            ]);
-            deal = () => [for (var i = 0; i < packs; i++) chaos.nextPack()];
-            subtitle = [l10n.sourceChaos, l10n.packsCount(packs)].join(' · ');
+          final game = plays.first.pool.game;
+          final play = setup.single ? plays.single : null;
+          if (!setup.canPlay(plays, players: setup.players)) {
+            return PoolTooSmall(pool: plays.first, neededPacks: setup.countFor(plays) * setup.players);
           }
-          if (players == 1) {
+          final deal = setup.sealedDeal(plays);
+          final subtitle = setup.subtitle(l10n, plays);
+          if (setup.players == 1) {
             return SealedView(game: game, play: play, title: l10n.sealedPool, subtitle: subtitle, deal: deal);
           }
-          return _HotseatSealed(game: game, play: play, subtitle: subtitle, deal: deal, players: players);
+          return _HotseatSealed(game: game, play: play, subtitle: subtitle, deal: deal, players: setup.players);
         },
       );
 }

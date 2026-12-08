@@ -9,6 +9,7 @@ import '../../catalog/domain/models.dart';
 import '../../catalog/presentation/home_screen.dart';
 import '../../pools/data/pool_repository.dart';
 import '../../pools/domain/pool.dart';
+import '../domain/play_setup.dart';
 
 /// Who plays: alone against bots, several at this device in turn, or a
 /// room others join.
@@ -66,33 +67,29 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
 
   void _start(BuildContext context, List<Pool> pools) {
     final players = _who == PlayWho.hotseat ? _players : 1;
-    if (_source != PlaySource.single) {
-      final ofGame = [for (final p in pools) if (p.game == _game) p];
-      final ids = _source == PlaySource.chaos
-          ? [for (final p in ofGame) if (_chosenChaos(ofGame).contains(p.id)) p.id]
-          : _chosenSequence(ofGame);
-      final query = {'game': _game.name, 'pools': ids.join(','), 'players': '$players'};
-      if (_source == PlaySource.multiple) query['ordered'] = '1';
-      if (_draft) {
-        query['rounds'] = '$_rounds';
-        query['seats'] = '$_seats';
-      } else {
-        query['packs'] = '$_packs';
-      }
-      return context.go(Uri(path: '$playPath/${_kind.name}', queryParameters: query).toString());
+    final ofGame = [for (final p in pools) if (p.game == _game) p];
+    final setup = PlaySetup(
+      kind: _kind,
+      poolId: _source == PlaySource.single ? _poolId : null,
+      formatId: _source == PlaySource.single ? _formatId : null,
+      poolIds: switch (_source) {
+        PlaySource.single => const [],
+        PlaySource.multiple => _chosenSequence(ofGame),
+        PlaySource.chaos => [for (final p in ofGame) if (_chosenChaos(ofGame).contains(p.id)) p.id],
+      },
+      ordered: _source == PlaySource.multiple,
+      count: _count,
+      seats: _seats,
+      players: players,
+    );
+    if (_who == PlayWho.online) {
+      return context.go(Uri(path: '$playPath/room', queryParameters: setup.toQuery()).toString());
     }
-    final pool = pools.firstWhere((p) => p.id == _poolId);
-    final format = _formatId!;
-    switch (_who) {
-      case PlayWho.online:
-        context.go('${poolModePath(pool.game, pool.id, 'room')}?format=$format');
-      case PlayWho.solo:
-        context.go('${poolModePath(pool.game, pool.id, _kind.name)}?format=$format');
-      case PlayWho.hotseat:
-        final query = {'pool': pool.id, 'format': format, 'players': '$players'};
-        if (_draft) query['seats'] = '$_seats';
-        context.go(Uri(path: '$playPath/${_kind.name}', queryParameters: query).toString());
+    if (setup.single && _who == PlayWho.solo) {
+      final pool = pools.firstWhere((p) => p.id == _poolId);
+      return context.go('${poolModePath(pool.game, pool.id, _kind.name)}?format=$_formatId');
     }
+    context.go(Uri(path: '$playPath/${_kind.name}', queryParameters: setup.toQuery()).toString());
   }
 
   @override
@@ -123,11 +120,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
                           value: PlayWho.online, icon: const Icon(Icons.wifi_tethering), label: Text(l10n.playOnline)),
                     ],
                     selected: {_who},
-                    onSelectionChanged: (s) => setState(() {
-                      _who = s.single;
-                      // A room plays one pool's format: nothing else online yet.
-                      if (_who == PlayWho.online) _source = PlaySource.single;
-                    }),
+                    onSelectionChanged: (s) => setState(() => _who = s.single),
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -177,30 +170,19 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
                       ButtonSegment(
                           value: PlaySource.single, icon: const Icon(Icons.style), label: Text(l10n.sourceSingle)),
                       ButtonSegment(
-                        value: PlaySource.multiple,
-                        icon: const Icon(Icons.view_carousel),
-                        label: Text(l10n.sourceMultiple),
-                        enabled: _who != PlayWho.online,
-                      ),
-                      ButtonSegment(
-                        value: PlaySource.chaos,
-                        icon: const Icon(Icons.shuffle),
-                        label: Text(l10n.sourceChaos),
-                        enabled: _who != PlayWho.online,
-                      ),
+                          value: PlaySource.multiple, icon: const Icon(Icons.view_carousel), label: Text(l10n.sourceMultiple)),
+                      ButtonSegment(value: PlaySource.chaos, icon: const Icon(Icons.shuffle), label: Text(l10n.sourceChaos)),
                     ],
                     selected: {_source},
                     onSelectionChanged: (s) => setState(() => _source = s.single),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    _who == PlayWho.online
-                        ? l10n.chaosOnlineHint
-                        : switch (_source) {
-                            PlaySource.single => l10n.sourceSingleHint,
-                            PlaySource.multiple => l10n.sourceMultipleHint,
-                            PlaySource.chaos => l10n.chaosHint,
-                          },
+                    switch (_source) {
+                      PlaySource.single => l10n.sourceSingleHint,
+                      PlaySource.multiple => l10n.sourceMultipleHint,
+                      PlaySource.chaos => l10n.chaosHint,
+                    },
                     style: theme.textTheme.bodySmall,
                   ),
                   const SizedBox(height: 12),

@@ -6,6 +6,7 @@ import 'package:opack/features/catalog/domain/models.dart';
 import 'package:opack/features/draft/domain/draft_session.dart';
 import 'package:opack/features/multiplayer/data/room_client.dart';
 import 'package:opack/features/multiplayer/data/room_host.dart';
+import 'package:opack/features/play/domain/play_setup.dart';
 import 'package:opack/features/multiplayer/domain/multi_draft.dart';
 import 'package:opack/features/multiplayer/domain/protocol.dart';
 import 'package:opack/features/packs/domain/pack_source.dart';
@@ -92,7 +93,7 @@ void main() {
     final sealed = PlayFormat(id: 's', name: 'Sealed', kind: FormatKind.sealed, rounds: const [FormatRound('Booster'), FormatRound('Booster')]);
     final draft = PlayFormat(id: 'd', name: 'Draft', kind: FormatKind.draft, rounds: const [FormatRound('Booster')], seats: 4);
 
-    final host = RoomHost(play: play, hostName: 'Host', random: Random(3));
+    final host = RoomHost(game: play.pool.game, name: play.name, hostName: 'Host', random: Random(3));
     await host.start();
     expect(host.port, greaterThan(0));
     final client = RoomClient();
@@ -126,7 +127,7 @@ void main() {
     await intruder.close();
 
     // Sealed: everyone gets their own packs.
-    host.startSealed(sealed);
+    host.startSealed(PlaySetup.dealOf(play, sealed), format: sealed);
     await until(() => client.state.value.status == ClientStatus.sealed);
     expect(client.state.value.packs!.length, 2);
     expect(client.state.value.packs!.first.length, 3);
@@ -136,7 +137,7 @@ void main() {
     expect(hostIds.intersection(bobIds), isEmpty, reason: 'different cards for each');
 
     // A draft with two bots: picks go through the host.
-    host.startDraft(draft, seats: 4);
+    host.startDraft(PlaySetup.roundsOf(play, draft)(), seats: 4, format: draft);
     await until(() => client.state.value.status == ClientStatus.draft);
     expect(host.state.value.players.where((p) => p.bot).length, 2);
     final bob = client.state.value.draft!;
@@ -196,7 +197,8 @@ void browserTests() {
     const bare = CardData(id: 'X 2/b', names: {'en': 'Beta'}, rarity: Rarity.common);
     final pool = Pool.empty(Game.ygo, name: 'p').withSource(const CardsSource([known, bare]), cards: [known, bare]);
     final host = RoomHost(
-      play: PlayPool.resolve(pool, sets: const {}, cubes: const {}),
+      game: pool.game,
+      name: pool.name,
       hostName: 'Host',
       page: '<html>the page</html>',
       imageOf: (card) async => card.id == 'X-1' ? picture : null,
@@ -205,6 +207,8 @@ void browserTests() {
           card.id == 'X-1' && attempt == 1 ? Uri.parse('https://images.example.com/cards/1.jpg?a=b') : null,
       random: Random(3),
     );
+    // The room answers for the cards it was told of: those dealt.
+    host.know(const [known, bare]);
     await host.start();
     addTearDown(host.stop);
     final http = HttpClient();
@@ -242,13 +246,13 @@ void browserTests() {
     expect((await get('/card/X-1')).$1, 403, reason: 'no code');
     expect((await get('/card/X-1?code=ZZZZ')).$1, 403);
     expect((await get('/card/${Uri.encodeComponent('X 2/b')}?code=${host.code}')).$1, 404, reason: 'no picture');
-    expect((await get('/card/nope?code=${host.code}')).$1, 404, reason: 'not a card of the pool');
+    expect((await get('/card/nope?code=${host.code}')).$1, 404, reason: 'not a card dealt');
     expect((await get('/card/..%2F..%2Fsecret?code=${host.code}')).$1, 404);
     expect((await get('/anything')).$1, 404);
     expect((await get('/', method: 'POST')).$1, 405);
 
     // Without a page the address answers nothing to a browser.
-    final plain = RoomHost(play: host.play, hostName: 'Host', random: Random(3));
+    final plain = RoomHost(game: pool.game, name: pool.name, hostName: 'Host', random: Random(3));
     await plain.start();
     addTearDown(plain.stop);
     final request = await http.getUrl(Uri.parse('http://127.0.0.1:${plain.port}/'));
