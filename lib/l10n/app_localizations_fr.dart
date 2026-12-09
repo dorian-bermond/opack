@@ -97,6 +97,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get customFormat => 'Personnalisé';
 
   @override
+  String get chooseGameFirst => 'Choisissez quoi jouer pour commencer.';
+
+  @override
   String get customFormatHint =>
       'Chaque booster est celui que vous lui choisissez, dans l\'ordre : n\'importe quel booster de n\'importe quel pool du jeu.';
 

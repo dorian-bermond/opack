@@ -316,6 +316,9 @@
       case 'players':
         state.players = message.players || [];
         break;
+      case 'game':
+        state.pool = message.pool || '';
+        break;
       case 'sealed':
         state.phase = 'sealed';
         state.packs = message.packs || [];

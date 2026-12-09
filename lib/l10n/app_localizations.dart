@@ -263,6 +263,12 @@ abstract class AppLocalizations {
   /// **'Custom'**
   String get customFormat;
 
+  /// No description provided for @chooseGameFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose what to play to start.'**
+  String get chooseGameFirst;
+
   /// No description provided for @customFormatHint.
   ///
   /// In en, this message translates to:

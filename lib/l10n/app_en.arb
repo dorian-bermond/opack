@@ -28,6 +28,7 @@
   "sourceSingleHint": "One pool, played by one of its formats.",
   "sourceMultiple": "Multiple sets",
   "customFormat": "Custom",
+  "chooseGameFirst": "Choose what to play to start.",
   "customFormatHint": "Each booster is the one you choose for it, in order: any kind of booster of any pool of the game.",
   "sourceChaos": "Chaos",
   "chaosHint": "Each booster comes from a pool drawn at random among the ones ticked.",

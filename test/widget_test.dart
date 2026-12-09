@@ -433,16 +433,18 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('playStart')));
     await settleLoading(tester);
+    // No name yet: asked first; the room then opens, the game set inside.
+    await tester.enterText(find.byKey(const Key('hostName')), 'Me');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('hostOpen')));
+    await settleUntil(tester, find.byKey(const Key('hostStart')));
     await tester.tap(find.text('Sealed'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('playPool')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Circuit Break').last);
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('hostName')), 'Me');
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('hostOpen')));
-    await settleUntil(tester, find.byKey(const Key('hostStart')));
+    await settleUntil(tester, find.byKey(const Key('hostSummary')));
     await tester.tap(find.byKey(const Key('hostStart')));
     await settleLoading(tester);
     expect(find.text('Sealed pool'), findsOneWidget);

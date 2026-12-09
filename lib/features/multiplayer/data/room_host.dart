@@ -76,10 +76,19 @@ class RoomHost {
   static Future<HttpServer?> realBind(int port) => HttpServer.bind(InternetAddress.anyIPv4, port);
 
   /// The game played and what the room plays (a pool's name, or how its
-  /// boosters come), told to those who join.
-  final Game game;
-  final String name;
+  /// boosters come), told to those who join; set as the host chooses, in
+  /// the lobby (see [describe]).
+  Game game;
+  String name;
   final String hostName;
+
+  /// Tells everyone what is played now: [game] and [name] as chosen.
+  void describe({required Game game, required String name}) {
+    if (this.game == game && this.name == name) return;
+    this.game = game;
+    this.name = name;
+    _broadcast(encodeMessage('game', {'game': game.name, 'pool': name}));
+  }
 
   /// The people sharing this device after the host: they sit right
   /// after the host to begin with; others join after them.

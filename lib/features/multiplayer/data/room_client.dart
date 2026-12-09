@@ -116,6 +116,8 @@ class RoomClient {
         ));
       case 'players':
         _update(s.copyWith(players: _players(message)));
+      case 'game':
+        _update(s.copyWith(game: Game.values.asNameMap()[message['game']], poolName: message['pool'] as String?));
       case 'sealed':
         _update(s.copyWith(
           status: ClientStatus.sealed,

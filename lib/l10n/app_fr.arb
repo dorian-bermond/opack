@@ -28,6 +28,7 @@
   "sourceSingleHint": "Un pool, joué selon l'un de ses formats.",
   "sourceMultiple": "Plusieurs sets",
   "customFormat": "Personnalisé",
+  "chooseGameFirst": "Choisissez quoi jouer pour commencer.",
   "customFormatHint": "Chaque booster est celui que vous lui choisissez, dans l'ordre : n'importe quel booster de n'importe quel pool du jeu.",
   "sourceChaos": "Chaos",
   "chaosHint": "Chaque booster vient d'un pool tiré au sort parmi ceux cochés.",

@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/game_icon.dart';
-import '../../card_text/data/card_text_repository.dart';
 import '../../catalog/domain/models.dart';
 import '../../catalog/presentation/home_screen.dart';
 import '../../pools/data/pool_repository.dart';
@@ -15,27 +14,28 @@ import '../domain/play_setup.dart';
 /// from a pool drawn at random among those ticked.
 enum PlaySource { single, custom, chaos }
 
-/// The room's setup: the host's name, draft or sealed, then where the
-/// boosters come from; [onOpen] gets the game set once the host opens
-/// the room. [initial] brings who plays from the Play page.
-class PlaySetupForm extends ConsumerStatefulWidget {
-  const PlaySetupForm({super.key, required this.initial, required this.onOpen});
+/// The game's setup, in the room's lobby: draft or sealed, then where
+/// the boosters come from; [onChanged] gets the game as set at every
+/// change, chosen or not yet. [initial] is what the host arrived with.
+class PlaySetupFields extends ConsumerStatefulWidget {
+  const PlaySetupFields({super.key, required this.initial, required this.onChanged});
 
   final PlaySetup initial;
-  final void Function(PlaySetup setup) onOpen;
+  final void Function(PlaySetup setup) onChanged;
 
   @override
-  ConsumerState<PlaySetupForm> createState() => _PlaySetupFormState();
+  ConsumerState<PlaySetupFields> createState() => _PlaySetupFieldsState();
 }
 
-class _PlaySetupFormState extends ConsumerState<PlaySetupForm> {
-  static const _nameKey = 'playerName';
-
-  late final _name = TextEditingController(text: ref.read(sharedPreferencesProvider).getString(_nameKey) ?? '');
+class _PlaySetupFieldsState extends ConsumerState<PlaySetupFields> {
   late FormatKind _kind = widget.initial.kind;
-  PlaySource _source = PlaySource.single;
-  String? _poolId;
-  String? _formatId;
+  late PlaySource _source = widget.initial.ordered
+      ? PlaySource.custom
+      : widget.initial.chaosPools.isNotEmpty
+          ? PlaySource.chaos
+          : PlaySource.single;
+  late String? _poolId = widget.initial.poolId;
+  late String? _formatId = widget.initial.formatId;
   Game _game = Game.mtg;
 
   /// Chaos: the pools drawn from, by game; all of them until unticked.
@@ -44,20 +44,8 @@ class _PlaySetupFormState extends ConsumerState<PlaySetupForm> {
   /// Custom: the booster of each pack, in order, by game.
   final Map<Game, List<PlayBooster>> _sequence = {};
   late int _seats = widget.initial.seats;
-  int _packs = 6;
-  int _rounds = 3;
-
-  @override
-  void initState() {
-    super.initState();
-    _name.addListener(() => setState(() {}));
-  }
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
+  late int _packs = widget.initial.ordered ? widget.initial.boosters.length : 6;
+  late int _rounds = widget.initial.ordered ? widget.initial.boosters.length : 3;
 
   bool get _draft => _kind == FormatKind.draft;
   int get _count => _draft ? _rounds : _packs;
@@ -88,11 +76,23 @@ class _PlaySetupFormState extends ConsumerState<PlaySetupForm> {
     return chosen.sublist(0, _count);
   }
 
+  /// The game of the pools: as picked, or the first with pools when
+  /// none of the game picked exist.
+  Game _gameOf(List<Pool> pools) {
+    final games = {for (final p in pools) p.game};
+    if (games.isNotEmpty && !games.contains(_game)) _game = games.first;
+    return _game;
+  }
+
+  /// The game as set, nothing chosen yet when the pool or the game is
+  /// still to pick.
   PlaySetup _setup(List<Pool> pools) {
-    final ofGame = [for (final p in pools) if (p.game == _game) p];
-    return widget.initial.copyWith(
+    final game = _gameOf(pools);
+    final ofGame = [for (final p in pools) if (p.game == game) p];
+    final pool = pools.where((p) => p.id == _poolId).firstOrNull;
+    return PlaySetup(
       kind: _kind,
-      poolId: _source == PlaySource.single ? _poolId : null,
+      poolId: _source == PlaySource.single && pool != null && _formatId != null ? _poolId : null,
       formatId: _source == PlaySource.single ? _formatId : null,
       boosters: _source == PlaySource.custom ? _chosenSequence(ofGame) : const [],
       chaosPools: _source == PlaySource.chaos
@@ -100,108 +100,82 @@ class _PlaySetupFormState extends ConsumerState<PlaySetupForm> {
           : const [],
       count: _count,
       seats: _seats,
+      players: widget.initial.players,
     );
   }
 
-  bool _canOpen(List<Pool> pools) {
-    if (_name.text.trim().isEmpty || pools.isEmpty) return false;
-    if (_source == PlaySource.single) return _poolId != null && _formatId != null;
-    final ofGame = [for (final p in pools) if (p.game == _game) p];
-    if (ofGame.isEmpty) return false;
-    return _source == PlaySource.custom
-        ? _offered(ofGame).isNotEmpty
-        : ofGame.any((p) => _chosenChaos(ofGame).contains(p.id));
-  }
-
-  Future<void> _open(List<Pool> pools) async {
-    await ref.read(sharedPreferencesProvider).setString(_nameKey, _name.text.trim());
-    widget.onOpen(_setup(pools));
+  /// Applies [change] and tells of the game as set then.
+  void _change(List<Pool> pools, void Function() change) {
+    setState(change);
+    widget.onChanged(_setup(pools));
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.playTogether)),
-      body: ref.watch(poolsProvider).when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => Center(child: Text('$e')),
-            data: (all) {
-              final pools = _playable(all);
-              return ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  Text(l10n.hostRoomHint),
-                  const SizedBox(height: 16),
-                  TextField(
-                    key: const Key('hostName'),
-                    controller: _name,
-                    decoration: InputDecoration(labelText: l10n.yourName, border: const OutlineInputBorder()),
-                  ),
-                  const SizedBox(height: 20),
-                  // Draft or sealed.
-                  Text(l10n.playFormat, style: theme.textTheme.titleMedium),
-                  const SizedBox(height: 8),
-                  SegmentedButton<FormatKind>(
-                    key: const Key('playKind'),
-                    showSelectedIcon: false,
-                    segments: [
-                      ButtonSegment(value: FormatKind.draft, icon: const Icon(Icons.groups), label: Text(l10n.modeDraft)),
-                      ButtonSegment(
-                          value: FormatKind.sealed, icon: const Icon(Icons.inventory_2), label: Text(l10n.modeSealed)),
-                    ],
-                    selected: {_kind},
-                    onSelectionChanged: (s) => setState(() {
-                      _kind = s.single;
-                      _formatId = null;
-                    }),
-                  ),
-                  const SizedBox(height: 20),
-                  // Where the boosters come from.
-                  Text(l10n.playSource, style: theme.textTheme.titleMedium),
-                  const SizedBox(height: 8),
-                  SegmentedButton<PlaySource>(
-                    key: const Key('playSource'),
-                    showSelectedIcon: false,
-                    segments: [
-                      ButtonSegment(
-                          value: PlaySource.single, icon: const Icon(Icons.style), label: Text(l10n.sourceSingle)),
-                      ButtonSegment(
-                          value: PlaySource.custom, icon: const Icon(Icons.view_carousel), label: Text(l10n.customFormat)),
-                      ButtonSegment(value: PlaySource.chaos, icon: const Icon(Icons.shuffle), label: Text(l10n.sourceChaos)),
-                    ],
-                    selected: {_source},
-                    onSelectionChanged: (s) => setState(() => _source = s.single),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    switch (_source) {
-                      PlaySource.single => l10n.sourceSingleHint,
-                      PlaySource.custom => l10n.customFormatHint,
-                      PlaySource.chaos => l10n.chaosHint,
-                    },
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 12),
-                  if (pools.isEmpty)
-                    Text(l10n.noPools)
-                  else if (_source == PlaySource.single)
-                    ..._poolOptions(l10n, theme, pools)
-                  else
-                    ..._gameOptions(l10n, theme, pools),
-                  const SizedBox(height: 24),
-                  FilledButton.icon(
-                    key: const Key('hostOpen'),
-                    icon: const Icon(Icons.wifi_tethering),
-                    label: Text(l10n.openRoom),
-                    onPressed: _canOpen(pools) ? () => _open(pools) : null,
-                  ),
-                ],
-              );
-            },
-          ),
-    );
+    return ref.watch(poolsProvider).when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, _) => Text('$e'),
+          data: (all) {
+            final pools = _playable(all);
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Draft or sealed.
+                Text(l10n.playFormat, style: theme.textTheme.titleMedium),
+                const SizedBox(height: 8),
+                SegmentedButton<FormatKind>(
+                  key: const Key('playKind'),
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(value: FormatKind.draft, icon: const Icon(Icons.groups), label: Text(l10n.modeDraft)),
+                    ButtonSegment(
+                        value: FormatKind.sealed, icon: const Icon(Icons.inventory_2), label: Text(l10n.modeSealed)),
+                  ],
+                  selected: {_kind},
+                  onSelectionChanged: (s) => _change(pools, () {
+                    _kind = s.single;
+                    _formatId = null;
+                  }),
+                ),
+                const SizedBox(height: 20),
+                // Where the boosters come from.
+                Text(l10n.playSource, style: theme.textTheme.titleMedium),
+                const SizedBox(height: 8),
+                SegmentedButton<PlaySource>(
+                  key: const Key('playSource'),
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(
+                        value: PlaySource.single, icon: const Icon(Icons.style), label: Text(l10n.sourceSingle)),
+                    ButtonSegment(
+                        value: PlaySource.custom, icon: const Icon(Icons.view_carousel), label: Text(l10n.customFormat)),
+                    ButtonSegment(value: PlaySource.chaos, icon: const Icon(Icons.shuffle), label: Text(l10n.sourceChaos)),
+                  ],
+                  selected: {_source},
+                  onSelectionChanged: (s) => _change(pools, () => _source = s.single),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  switch (_source) {
+                    PlaySource.single => l10n.sourceSingleHint,
+                    PlaySource.custom => l10n.customFormatHint,
+                    PlaySource.chaos => l10n.chaosHint,
+                  },
+                  style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: 12),
+                if (pools.isEmpty)
+                  Text(l10n.noPools)
+                else if (_source == PlaySource.single)
+                  ..._poolOptions(l10n, theme, pools)
+                else
+                  ..._gameOptions(l10n, theme, pools),
+              ],
+            );
+          },
+        );
   }
 
   /// A pool, then one of its formats of the kind chosen.
@@ -217,9 +191,10 @@ class _PlaySetupFormState extends ConsumerState<PlaySetupForm> {
         isExpanded: true,
         decoration: InputDecoration(labelText: l10n.choosePool, border: const OutlineInputBorder()),
         items: [for (final p in pools) _poolItem(p)],
-        onChanged: (id) => setState(() {
+        onChanged: (id) => _change(pools, () {
           _poolId = id;
-          _formatId = null;
+          final chosen = pools.where((p) => p.id == id).firstOrNull;
+          _formatId = chosen?.playFormats.where((f) => f.kind == _kind).firstOrNull?.id;
         }),
       ),
       const SizedBox(height: 12),
@@ -234,9 +209,9 @@ class _PlaySetupFormState extends ConsumerState<PlaySetupForm> {
                   for (final f in formats)
                     DropdownMenuItem(value: f.id, child: Text('${f.name} · ${f.rounds.map((r) => r.booster).join(', ')}')),
                 ],
-                onChanged: (id) => setState(() => _formatId = id),
+                onChanged: (id) => _change(pools, () => _formatId = id),
               ),
-      if (_draft) ..._seatsOptions(l10n, theme),
+      if (_draft) ..._seatsOptions(l10n, theme, pools),
     ];
   }
 
@@ -256,8 +231,8 @@ class _PlaySetupFormState extends ConsumerState<PlaySetupForm> {
   /// each pack in order, or the pools drawn from.
   List<Widget> _gameOptions(AppLocalizations l10n, ThemeData theme, List<Pool> pools) {
     final games = {for (final p in pools) p.game};
-    if (!games.contains(_game)) _game = games.first;
-    final ofGame = [for (final p in pools) if (p.game == _game) p];
+    final game = _gameOf(pools);
+    final ofGame = [for (final p in pools) if (p.game == game) p];
     final offered = _offered(ofGame);
     String nameOf(PlayBooster b) => '${ofGame.firstWhere((p) => p.id == b.poolId).name} · ${b.booster}';
     return [
@@ -269,7 +244,7 @@ class _PlaySetupFormState extends ConsumerState<PlaySetupForm> {
             ButtonSegment(value: g, icon: GameIcon(g, size: 18), label: Text(g.shortLabel), enabled: games.contains(g)),
         ],
         selected: {_game},
-        onSelectionChanged: (s) => setState(() => _game = s.single),
+        onSelectionChanged: (s) => _change(pools, () => _game = s.single),
       ),
       const SizedBox(height: 12),
       _counter(
@@ -278,7 +253,7 @@ class _PlaySetupFormState extends ConsumerState<PlaySetupForm> {
         value: _count,
         min: 1,
         max: 12,
-        onChanged: (v) => setState(() => _draft ? _rounds = v : _packs = v),
+        onChanged: (v) => _change(pools, () => _draft ? _rounds = v : _packs = v),
       ),
       const SizedBox(height: 8),
       if (_source == PlaySource.custom) ...[
@@ -293,7 +268,7 @@ class _PlaySetupFormState extends ConsumerState<PlaySetupForm> {
               items: [
                 for (final b in offered) DropdownMenuItem(value: b, child: Text(nameOf(b), overflow: TextOverflow.ellipsis)),
               ],
-              onChanged: (picked) => setState(() {
+              onChanged: (picked) => _change(pools, () {
                 final next = _chosenSequence(ofGame);
                 next[i] = picked ?? chosen;
                 _sequence[_game] = next;
@@ -312,7 +287,7 @@ class _PlaySetupFormState extends ConsumerState<PlaySetupForm> {
                 key: ValueKey('chaosPool-${p.id}'),
                 label: Text(p.name),
                 selected: _chosenChaos(ofGame).contains(p.id),
-                onSelected: (on) => setState(() {
+                onSelected: (on) => _change(pools, () {
                   final next = {..._chosenChaos(ofGame)};
                   on ? next.add(p.id) : next.remove(p.id);
                   _chaosPools[_game] = next;
@@ -321,12 +296,12 @@ class _PlaySetupFormState extends ConsumerState<PlaySetupForm> {
           ],
         ),
       ],
-      if (_draft) ..._seatsOptions(l10n, theme),
+      if (_draft) ..._seatsOptions(l10n, theme, pools),
     ];
   }
 
   /// A draft's table: bots in the seats nobody takes.
-  List<Widget> _seatsOptions(AppLocalizations l10n, ThemeData theme) => [
+  List<Widget> _seatsOptions(AppLocalizations l10n, ThemeData theme, List<Pool> pools) => [
         const SizedBox(height: 12),
         _counter(
           name: 'playSeats',
@@ -334,7 +309,7 @@ class _PlaySetupFormState extends ConsumerState<PlaySetupForm> {
           value: _seats,
           min: widget.initial.players.clamp(2, 8),
           max: 8,
-          onChanged: (v) => setState(() => _seats = v),
+          onChanged: (v) => _change(pools, () => _seats = v),
         ),
         Text(l10n.seatsHint, style: theme.textTheme.bodySmall),
       ];
