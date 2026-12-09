@@ -9,18 +9,23 @@ import '../../pools/domain/pool.dart';
 import '../../pools/presentation/pool_widgets.dart';
 import 'chaos_pack_source.dart';
 
-/// A game as the Play page set it up: draft or sealed; from one pool and
-/// one of its formats ([poolId], [formatId]), or from several pools, one
-/// per booster in order ([ordered]) or drawn at random among them
-/// (chaos); how many boosters each player gets then ([count]), how many
-/// seats a draft has, how many people share the device.
+/// One booster of a custom game: a pool's, of one of its kinds (the
+/// pool's first without).
+typedef PlayBooster = ({String poolId, String? booster});
+
+/// A game as the Play page and the room set it up: draft or sealed; from
+/// one pool and one of its formats ([poolId], [formatId]); or booster by
+/// booster, each a pool's and a kind's ([boosters]); or chaos, each
+/// booster from a pool drawn at random among [chaosPools]; how many
+/// boosters each player gets then ([count]), how many seats a draft has,
+/// how many people share the device.
 class PlaySetup {
   const PlaySetup({
     required this.kind,
     this.poolId,
     this.formatId,
-    this.poolIds = const [],
-    this.ordered = false,
+    this.boosters = const [],
+    this.chaosPools = const [],
     this.count = 6,
     this.seats = 8,
     this.players = 1,
@@ -31,8 +36,14 @@ class PlaySetup {
         kind: kind ?? FormatKind.values.asNameMap()[query['kind']] ?? FormatKind.sealed,
         poolId: query['pool'],
         formatId: query['format'],
-        poolIds: [for (final id in (query['pools'] ?? '').split(',')) if (id.isNotEmpty) id],
-        ordered: query['ordered'] == '1',
+        boosters: [
+          for (final part in (query['boosters'] ?? '').split(',').where((p) => p.isNotEmpty))
+            () {
+              final [pool, ...rest] = part.split('|');
+              return (poolId: Uri.decodeComponent(pool), booster: rest.isEmpty ? null : Uri.decodeComponent(rest.join('|')));
+            }(),
+        ],
+        chaosPools: [for (final id in (query['pools'] ?? '').split(',')) if (id.isNotEmpty) Uri.decodeComponent(id)],
         count: int.tryParse(query['count'] ?? '') ?? 6,
         seats: int.tryParse(query['seats'] ?? '') ?? 8,
         players: int.tryParse(query['players'] ?? '') ?? 1,
@@ -41,8 +52,8 @@ class PlaySetup {
   final FormatKind kind;
   final String? poolId;
   final String? formatId;
-  final List<String> poolIds;
-  final bool ordered;
+  final List<PlayBooster> boosters;
+  final List<String> chaosPools;
   final int count;
   final int seats;
   final int players;
@@ -50,15 +61,50 @@ class PlaySetup {
   /// One pool, one of its formats.
   bool get single => poolId != null;
 
-  /// The pools to load: the one, or the ones listed.
-  List<String> get loadIds => poolId != null ? [poolId!] : poolIds;
+  /// Booster by booster, as listed.
+  bool get ordered => boosters.isNotEmpty;
+
+  /// Whether the game is set: a pool, boosters or chaos pools chosen.
+  bool get chosen => single || ordered || chaosPools.isNotEmpty;
+
+  /// The pools to load: the one, the boosters' (each once), or chaos's.
+  List<String> get loadIds => single
+      ? [poolId!]
+      : ordered
+          ? {for (final b in boosters) b.poolId}.toList()
+          : chaosPools;
+
+  PlaySetup copyWith({
+    FormatKind? kind,
+    String? poolId,
+    String? formatId,
+    List<PlayBooster>? boosters,
+    List<String>? chaosPools,
+    int? count,
+    int? seats,
+    int? players,
+  }) =>
+      PlaySetup(
+        kind: kind ?? this.kind,
+        poolId: poolId ?? this.poolId,
+        formatId: formatId ?? this.formatId,
+        boosters: boosters ?? this.boosters,
+        chaosPools: chaosPools ?? this.chaosPools,
+        count: count ?? this.count,
+        seats: seats ?? this.seats,
+        players: players ?? this.players,
+      );
 
   Map<String, String> toQuery() => {
         'kind': kind.name,
         'pool': ?poolId,
         'format': ?formatId,
-        if (poolIds.isNotEmpty) 'pools': poolIds.join(','),
-        if (ordered) 'ordered': '1',
+        if (boosters.isNotEmpty)
+          'boosters': [
+            for (final b in boosters)
+              [Uri.encodeComponent(b.poolId), if (b.booster case final name?) Uri.encodeComponent(name)].join('|'),
+          ].join(','),
+        if (chaosPools.isNotEmpty) 'pools': chaosPools.map(Uri.encodeComponent).join(','),
         'count': '$count',
         'seats': '$seats',
         'players': '$players',
@@ -71,9 +117,16 @@ class PlaySetup {
     return formats.where((f) => f.id == formatId).firstOrNull ?? formats.firstOrNull;
   }
 
+  /// The pool the game is of, when it is of one: the single pool, or the
+  /// one every booster comes from.
+  PlayPool? mainPlay(List<PlayPool> plays) => plays.length == 1 ? plays.single : null;
+
+  PlayPool _playOf(List<PlayPool> plays, String id) => plays.firstWhere((p) => p.pool.id == id);
+
   /// Whether [plays] can give [players] people their boosters: a single
   /// pool must hold enough for its format; several pools deal on and on.
   bool canPlay(List<PlayPool> plays, {int players = 1, PlayFormat? format}) {
+    if (ordered) return boosters.every((b) => _playOf(plays, b.poolId).boosterPlay(b.booster ?? '') != null);
     if (!single) return plays.any((p) => p.defaultBooster != null);
     final play = plays.single;
     final f = format ?? formatOf(play);
@@ -81,18 +134,27 @@ class PlaySetup {
   }
 
   /// How many boosters each player gets.
-  int countFor(List<PlayPool> plays, {PlayFormat? format}) =>
-      single ? (format ?? formatOf(plays.single))?.rounds.length ?? 0 : (ordered ? plays.length : count);
+  int countFor(List<PlayPool> plays, {PlayFormat? format}) => single
+      ? (format ?? formatOf(plays.single))?.rounds.length ?? 0
+      : ordered
+          ? boosters.length
+          : count;
+
+  /// The sources of the boosters listed, one per pool and kind, shared.
+  List<PackSource> _orderedSources(List<PlayPool> plays) {
+    final sources = <PlayBooster, PackSource>{};
+    return [
+      for (final b in boosters)
+        sources[b] ??= _playOf(plays, b.poolId).boosterPlay(b.booster ?? '')!.newSource(),
+    ];
+  }
 
   /// A sealed deal: one player's boosters, fresh each call.
   List<List<CardData>> Function() sealedDeal(List<PlayPool> plays, {PlayFormat? format}) {
     if (single) return dealOf(plays.single, format ?? formatOf(plays.single)!);
-    final sources = <PlayPool, PackSource>{};
     if (ordered) {
-      return () => [
-            for (final p in plays)
-              if (p.defaultBooster case final booster?) (sources[p] ??= booster.newSource()).nextPack(),
-          ];
+      final sources = _orderedSources(plays);
+      return () => [for (final source in sources) source.nextPack()];
     }
     final chaos = ChaosPackSource([
       for (final p in plays)
@@ -104,15 +166,7 @@ class PlaySetup {
   /// A draft's rounds, their sources fresh each call.
   List<DraftRound> Function() draftRounds(List<PlayPool> plays, {PlayFormat? format}) {
     if (single) return roundsOf(plays.single, format ?? formatOf(plays.single)!);
-    if (ordered) {
-      return () {
-        final sources = <PlayPool, PackSource>{};
-        return [
-          for (final p in plays)
-            if (p.defaultBooster case final booster?) DraftRound(sources[p] ??= booster.newSource()),
-        ];
-      };
-    }
+    if (ordered) return () => [for (final source in _orderedSources(plays)) DraftRound(source)];
     return () {
       final chaos = ChaosPackSource([
         for (final p in plays)
@@ -131,9 +185,16 @@ class PlaySetup {
     return f == null ? 0 : asked.clamp(0, plays.single.seatsForFormat(f));
   }
 
-  /// What the game is called: the pool's name, or how its boosters come.
-  String label(AppLocalizations l10n, List<PlayPool> plays) =>
-      single ? plays.single.name : (ordered ? l10n.sourceMultiple : l10n.sourceChaos);
+  /// What the game is called: the pool's name (a custom pick of its
+  /// boosters told so), or how its boosters come.
+  String label(AppLocalizations l10n, List<PlayPool> plays) {
+    if (single) return plays.single.name;
+    if (ordered) {
+      final main = mainPlay(plays);
+      return main == null ? l10n.sourceMultiple : '${main.name} · ${l10n.customFormat}';
+    }
+    return l10n.sourceChaos;
+  }
 
   /// The line under a sealed deal's title.
   String subtitle(AppLocalizations l10n, List<PlayPool> plays, {PlayFormat? format}) => [

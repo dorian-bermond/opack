@@ -55,9 +55,16 @@ void main() {
     expect(find.text('Who plays?'), findsOneWidget);
   }
 
-  /// Starts the game set up: the room opens by itself, the host starts it.
-  Future<void> play(WidgetTester tester) async {
+  /// From the Play page to the room's setup form.
+  Future<void> toRoom(WidgetTester tester) async {
     await tester.tap(find.byKey(const Key('playStart')));
+    await settleLoading(tester);
+    expect(find.byKey(const Key('hostOpen')), findsOneWidget);
+  }
+
+  /// Opens the room as set up (it then opens by itself) and starts the game.
+  Future<void> play(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('hostOpen')));
     await settleUntil(tester, find.byKey(const Key('hostStart')));
     expect(find.text('Play together'), findsOneWidget);
     await tester.tap(find.byKey(const Key('hostStart')));
@@ -75,11 +82,12 @@ void main() {
     await start(tester);
     await tester.tap(find.text('Hot seat'));
     await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(const Key('playPlayers-value'))).data, '2');
+    await toRoom(tester);
     await tester.tap(find.text('Sealed'));
     await tester.pumpAndSettle();
-    expect(tester.widget<FilledButton>(find.byKey(const Key('playStart'))).onPressed, isNull, reason: 'no pool yet');
+    expect(tester.widget<FilledButton>(find.byKey(const Key('hostOpen'))).onPressed, isNull, reason: 'no pool yet');
     await choosePool(tester, 'Circuit');
-    expect(tester.widget<Text>(find.byKey(const Key('playPlayers-value'))).data, '2');
     await play(tester);
     // Player 1 takes the device, sees a deal, hands it on.
     expect(find.text('Player 1 of 2'), findsWidgets);
@@ -107,6 +115,7 @@ void main() {
     await start(tester);
     await tester.tap(find.text('Hot seat'));
     await tester.pumpAndSettle();
+    await toRoom(tester);
     await choosePool(tester, 'Circuit');
     // Two people, four seats: two bots.
     for (var i = 0; i < 4; i++) {
@@ -114,7 +123,7 @@ void main() {
       await tester.pumpAndSettle();
     }
     expect(tester.widget<Text>(find.byKey(const Key('playSeats-value'))).data, '4');
-    await tester.tap(find.byKey(const Key('playStart')));
+    await tester.tap(find.byKey(const Key('hostOpen')));
     await settleUntil(tester, find.byKey(const Key('hostStart')));
     // The table: two people, two bots; the host swaps with the last bot.
     expect(find.byKey(const Key('seatTable')), findsOneWidget);
@@ -148,6 +157,7 @@ void main() {
 
   testWidgets('a chaos sealed deals boosters from the pools ticked, solo', (tester) async {
     await start(tester);
+    await toRoom(tester);
     await tester.tap(find.text('Sealed'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Chaos'));
@@ -166,11 +176,12 @@ void main() {
     expect(find.byType(CardTile), findsNWidgets(45));
   });
 
-  testWidgets('multiple sets: a sealed deal takes each booster from the pool chosen for it', (tester) async {
+  testWidgets('custom: a sealed deal takes each booster as chosen, any pool, any kind', (tester) async {
     await start(tester);
+    await toRoom(tester);
     await tester.tap(find.text('Sealed'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Multiple sets'));
+    await tester.tap(find.text('Custom'));
     await tester.pumpAndSettle();
     // Two boosters, the second from the other pool.
     for (var i = 0; i < 4; i++) {
@@ -181,7 +192,8 @@ void main() {
     expect(find.byKey(const ValueKey('sequencePool-2')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('sequencePool-1')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Second').last);
+    // The pools list the latest first: both boosters start on Second.
+    await tester.tap(find.text('Circuit · Booster').last);
     await tester.pumpAndSettle();
     await play(tester);
     expect(find.textContaining('Multiple sets · 2 packs'), findsOneWidget);
@@ -224,20 +236,20 @@ void main() {
     expect(host.hostSeat, 4, reason: 'no swap once the game is on');
   });
 
-  testWidgets('online, a chaos game goes to the room with its pools, no format to pick', (tester) async {
+  testWidgets('online, a chaos game opens a room with its pools, no format to pick', (tester) async {
     await start(tester);
     await tester.tap(find.text('Online'));
     await tester.pumpAndSettle();
+    await toRoom(tester);
     await tester.tap(find.text('Sealed'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Chaos'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('playStart')));
-    await settleLoading(tester);
+    await tester.tap(find.byKey(const Key('hostOpen')));
+    await settleUntil(tester, find.byKey(const Key('hostStart')));
     expect(find.text('Play together'), findsOneWidget);
     expect(find.byKey(const Key('hostFormat')), findsNothing);
     expect(find.text('Chaos · Sealed · 6 packs'), findsOneWidget);
-    await settleUntil(tester, find.byKey(const Key('hostStart')));
     expect(find.byKey(const Key('hostStart')), findsOneWidget, reason: 'the room opened by itself');
   });
 
@@ -246,8 +258,9 @@ void main() {
     await tester.tap(find.text('Online'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('playJoin')), findsOneWidget);
+    await toRoom(tester);
     await choosePool(tester, 'Circuit');
-    await tester.tap(find.byKey(const Key('playStart')));
+    await tester.tap(find.byKey(const Key('hostOpen')));
     await settleUntil(tester, find.byKey(const Key('hostStart')));
     expect(find.text('Play together'), findsOneWidget);
     expect(find.text('Draft · Draft · 8 seats'), findsOneWidget, reason: 'the pool\'s format, as chosen');

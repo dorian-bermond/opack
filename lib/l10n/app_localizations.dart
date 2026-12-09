@@ -257,11 +257,17 @@ abstract class AppLocalizations {
   /// **'Multiple sets'**
   String get sourceMultiple;
 
-  /// No description provided for @sourceMultipleHint.
+  /// No description provided for @customFormat.
   ///
   /// In en, this message translates to:
-  /// **'Each booster comes from the pool you choose for it, in order.'**
-  String get sourceMultipleHint;
+  /// **'Custom'**
+  String get customFormat;
+
+  /// No description provided for @customFormatHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Each booster is the one you choose for it, in order: any kind of booster of any pool of the game.'**
+  String get customFormatHint;
 
   /// No description provided for @sourceChaos.
   ///

@@ -93,8 +93,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sourceMultiple => 'Multiple sets';
 
   @override
-  String get sourceMultipleHint =>
-      'Each booster comes from the pool you choose for it, in order.';
+  String get customFormat => 'Custom';
+
+  @override
+  String get customFormatHint =>
+      'Each booster is the one you choose for it, in order: any kind of booster of any pool of the game.';
 
   @override
   String get sourceChaos => 'Chaos';

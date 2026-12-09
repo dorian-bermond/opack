@@ -12,6 +12,7 @@ import '../../card_text/data/card_text_repository.dart';
 import '../../pools/domain/play_pool.dart';
 import '../../pools/domain/pool.dart';
 import '../../play/domain/play_setup.dart';
+import '../../play/presentation/play_setup_form.dart';
 import '../../pools/presentation/pool_loader.dart';
 import '../../sealed/presentation/sealed_screen.dart';
 import '../data/room_host.dart';
@@ -30,18 +31,31 @@ final roomPageProvider = FutureProvider<String?>((_) => rootBundle.loadString('a
 /// Hosts a room on the local network for [poolId]: the lobby with the
 /// address and code others join by, then the game, the host playing seat
 /// 0 on this device.
-class RoomScreen extends StatelessWidget {
+class RoomScreen extends StatefulWidget {
   const RoomScreen({super.key, required this.setup});
 
-  /// What the room plays: a pool and one of its formats (the host may
-  /// still pick another), or boosters from several pools.
+  /// What the room plays: a pool and one of its formats, boosters picked
+  /// one by one, or chaos among pools; when nothing is chosen yet (from
+  /// the Play page), the host sets it here first.
   final PlaySetup setup;
 
   @override
-  Widget build(BuildContext context) => PoolsLoader(
-        poolIds: setup.loadIds,
-        builder: (context, plays) => _Room(setup: setup, plays: plays),
-      );
+  State<RoomScreen> createState() => _RoomScreenState();
+}
+
+class _RoomScreenState extends State<RoomScreen> {
+  late PlaySetup _setup = widget.setup;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_setup.chosen) {
+      return PlaySetupForm(initial: _setup, onOpen: (setup) => setState(() => _setup = setup));
+    }
+    return PoolsLoader(
+      poolIds: _setup.loadIds,
+      builder: (context, plays) => _Room(setup: _setup, plays: plays),
+    );
+  }
 }
 
 class _Room extends ConsumerStatefulWidget {
@@ -270,7 +284,7 @@ class _RoomState extends ConsumerState<_Room> {
             ? HotseatRoomSealed(
                 host: host,
                 game: widget.plays.first.pool.game,
-                play: widget.setup.single ? widget.plays.single : null,
+                play: widget.setup.mainPlay(widget.plays),
                 title: widget.setup.label(l10n, widget.plays),
               )
             : SealedView(
@@ -279,18 +293,18 @@ class _RoomState extends ConsumerState<_Room> {
                 deal: () => state.hostPacks!,
                 canRedeal: false,
                 game: widget.plays.first.pool.game,
-                play: widget.setup.single ? widget.plays.single : null,
+                play: widget.setup.mainPlay(widget.plays),
               ),
         RoomPhase.draft => host.localSeats > 1
             ? HotseatRoomDraft(
                 host: host,
-                play: widget.setup.single ? widget.plays.single : null,
+                play: widget.setup.mainPlay(widget.plays),
                 label: widget.setup.label(l10n, widget.plays),
               )
             : DraftTableView(
                 seat: state.hostSeat,
                 onPick: (id) => host.pick(host.hostSeat, id),
-                play: widget.setup.single ? widget.plays.single : null,
+                play: widget.setup.mainPlay(widget.plays),
                 label: widget.setup.label(l10n, widget.plays),
               ),
       },

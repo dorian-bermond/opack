@@ -427,19 +427,20 @@ void main() {
     expect(find.text('Circuit Break'), findsOneWidget);
     expect(find.text('Closed ×1'), findsOneWidget);
 
-    // Played from the Play page: solo, sealed, this pool.
+    // Played from the Play page: solo, then the room is set up on the
+    // spot: sealed, this pool, a name; opened, started.
     await tester.tap(find.byKey(const Key('playButton')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('playStart')));
+    await settleLoading(tester);
     await tester.tap(find.text('Sealed'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('playPool')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Circuit Break').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('playStart')));
-    await settleLoading(tester);
-    // A room, even alone: named, opened, started.
     await tester.enterText(find.byKey(const Key('hostName')), 'Me');
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('hostOpen')));
     await settleUntil(tester, find.byKey(const Key('hostStart')));
     await tester.tap(find.byKey(const Key('hostStart')));
