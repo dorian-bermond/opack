@@ -10,7 +10,9 @@ import '../../../shared/widgets/set_icon.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/card_tile.dart';
+import '../../../core/settings/card_languages.dart';
 import '../../card_info/presentation/labels.dart';
+import '../../card_text/presentation/card_details_sheet.dart';
 import '../data/pool_repository.dart';
 import '../domain/play_pool.dart';
 import '../domain/pool.dart';
@@ -28,24 +30,27 @@ class PoolCompositionScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PoolLoader(
-        poolId: poolId,
-        builder: (context, pool) => Scaffold(
-          appBar: AppBar(title: Text(AppLocalizations.of(context).boosterComposition)),
-          body: BoosterSettings(play: pool),
-        ),
-      );
+    poolId: poolId,
+    builder: (context, pool) => Scaffold(
+      appBar: AppBar(
+        title: Text(AppLocalizations.of(context).boosterComposition),
+      ),
+      body: BoosterSettings(play: pool),
+    ),
+  );
 }
 
 /// `X 1/4 · Y 3/4`, the options of a slot with their chances.
 /// A slot as the user reads it: its name when it has one, else its options.
-String slotLabel(AppLocalizations l10n, PackSlot slot) => slot.name ?? slotOptionsLabel(l10n, slot);
+String slotLabel(AppLocalizations l10n, PackSlot slot) =>
+    slot.name ?? slotOptionsLabel(l10n, slot);
 
 String slotOptionsLabel(AppLocalizations l10n, PackSlot slot) => [
-      for (final option in slot.options)
-        slot.options.length == 1
-            ? tagLabel(l10n, option.tag)
-            : '${tagLabel(l10n, option.tag)} ${option.weight}/${slot.totalWeight}',
-    ].join(' · ');
+  for (final option in slot.options)
+    slot.options.length == 1
+        ? tagLabel(l10n, option.tag)
+        : '${tagLabel(l10n, option.tag)} ${option.weight}/${slot.totalWeight}',
+].join(' · ');
 
 /// Everything about a pool's boosters: the pack picture, the versions
 /// dealt, the kinds of booster with their slots, and prefilling.
@@ -67,36 +72,99 @@ class _BoosterSettingsState extends ConsumerState<BoosterSettings> {
   PlayPool get play => widget.play;
 
   BoosterDef get _booster =>
-      play.pool.booster(_selected ?? '') ?? BoosterDef(BoosterDef.defaultName, const []);
+      play.pool.booster(_selected ?? '') ??
+      BoosterDef(BoosterDef.defaultName, const []);
 
   Future<String?> _askName(String title) =>
       askName(context, title, label: AppLocalizations.of(context).boosterName);
 
-  Future<void> _prefill(BuildContext context, WidgetRef ref, PackLayout layout) async {
+  /// The cards no slot of any booster pulls from, with the tags they
+  /// carry: never dealt until tagged for a slot, or a slot pulls from them.
+  Future<void> _showUnplaced(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final language = dataLanguage(ref, context);
+    final cards = play.unplacedCards;
+    return showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.unplacedTitle),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l10n.unplacedHint, style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 8),
+              Flexible(
+                child: ListView(
+                  key: const Key('unplacedList'),
+                  shrinkWrap: true,
+                  children: [
+                    for (final card in cards)
+                      ListTile(
+                        dense: true,
+                        title: Text(shownName(ref, card, language)),
+                        subtitle: Text(
+                          play.tagsOfCard(card.id).isEmpty
+                              ? l10n.unplacedNoTag
+                              : play.tagsOfCard(card.id).map((t) => tagLabel(l10n, t)).join(' · '),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.close))],
+      ),
+    );
+  }
+
+  Future<void> _prefill(
+    BuildContext context,
+    WidgetRef ref,
+    PackLayout layout,
+  ) async {
     final l10n = AppLocalizations.of(context);
     final pool = play.pool;
     final prefill = switch (layout) {
       BoosterLayout(:final setCode, :final booster) => withCardsByRarity(
-          prefillFromSet(play.sets[setCode]!, booster: booster),
-          play.entries.map((e) => e.card),
-        ),
-      RandomLayout(:final packSize) =>
-        prefillRandom(play.entries.map((e) => e.card), packSize: packSize),
+        prefillFromSet(play.sets[setCode]!, booster: booster),
+        play.entries.map((e) => e.card),
+      ),
+      RandomLayout(:final packSize) => prefillRandom(
+        play.entries.map((e) => e.card),
+        packSize: packSize,
+      ),
     };
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(l10n.prefillTitle),
-        content: Text(l10n.prefillWarning(prefill.slots.length, prefill.tags.length)),
+        content: Text(
+          l10n.prefillWarning(prefill.slots.length, prefill.tags.length),
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.cancel)),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.apply)),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l10n.apply),
+          ),
         ],
       ),
     );
     if (confirmed == true) {
       // The booster shown takes the slots, not the first one.
-      await ref.read(poolsProvider.notifier).save(pool.prefilled(prefill, layout: layout, booster: _booster.name));
+      await ref
+          .read(poolsProvider.notifier)
+          .save(
+            pool.prefilled(prefill, layout: layout, booster: _booster.name),
+          );
     }
   }
 
@@ -107,18 +175,21 @@ class _BoosterSettingsState extends ConsumerState<BoosterSettings> {
     final pool = play.pool;
     final booster = _booster;
     void save(Pool updated) => ref.read(poolsProvider.notifier).save(updated);
-    void saveSlots(List<PackSlot> slots) => save(pool.withBooster(booster.copyWith(slots: slots)));
+    void saveSlots(List<PackSlot> slots) =>
+        save(pool.withBooster(booster.copyWith(slots: slots)));
     final prefills = <PackLayout>[
       for (final source in pool.sources.whereType<SetSource>())
         if (play.sets[source.code] case final set?)
-          for (final type in set.boosters.keys) BoosterLayout(set.code, booster: type),
+          for (final type in set.boosters.keys)
+            BoosterLayout(set.code, booster: type),
       for (final size in packSizes) RandomLayout(size),
     ];
     String prefillLabel(PackLayout layout) => switch (layout) {
-          BoosterLayout(:final setCode, :final booster) =>
-            '${play.sets[setCode]?.displayCode ?? setCode} · ${booster?.label(l10n) ?? ''}',
-          RandomLayout(:final packSize) => '${l10n.randomPacks} · ${l10n.cardsCount(packSize)}',
-        };
+      BoosterLayout(:final setCode, :final booster) =>
+        '${play.sets[setCode]?.displayCode ?? setCode} · ${booster?.label(l10n) ?? ''}',
+      RandomLayout(:final packSize) =>
+        '${l10n.randomPacks} · ${l10n.cardsCount(packSize)}',
+    };
 
     final layoutBooster = switch (pool.layout) {
       BoosterLayout(:final booster) => booster,
@@ -147,7 +218,10 @@ class _BoosterSettingsState extends ConsumerState<BoosterSettings> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(l10n.boosterPictureHint, style: theme.textTheme.bodySmall),
+                  Text(
+                    l10n.boosterPictureHint,
+                    style: theme.textTheme.bodySmall,
+                  ),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
@@ -159,7 +233,8 @@ class _BoosterSettingsState extends ConsumerState<BoosterSettings> {
                         label: Text(l10n.choosePicture),
                         onPressed: () => pickPoolCover(context, ref, pool),
                       ),
-                      if (pool.cover case final path? when File(path).existsSync())
+                      if (pool.cover case final path?
+                          when File(path).existsSync())
                         OutlinedButton.icon(
                           key: const Key('clearCover'),
                           icon: const Icon(Icons.restart_alt),
@@ -173,7 +248,19 @@ class _BoosterSettingsState extends ConsumerState<BoosterSettings> {
             ),
           ],
         ),
-        if (play.unplaced > 0) Text(l10n.cardsUnplaced(play.unplaced), style: theme.textTheme.bodySmall),
+        if (play.unplaced > 0)
+          Row(
+            children: [
+              Text(l10n.cardsUnplaced(play.unplaced), style: theme.textTheme.bodySmall),
+              IconButton(
+                key: const Key('unplacedInfo'),
+                tooltip: l10n.unplacedTitle,
+                icon: const Icon(Icons.info_outline, size: 18),
+                visualDensity: VisualDensity.compact,
+                onPressed: () => _showUnplaced(context, ref),
+              ),
+            ],
+          ),
         const SizedBox(height: 12),
         SwitchListTile(
           key: const Key('bestVersions'),
@@ -192,28 +279,35 @@ class _BoosterSettingsState extends ConsumerState<BoosterSettings> {
           children: [
             for (final kind in pool.boosters)
               InputChip(
-                label: Text('${kind.name} · ${l10n.cardsCount(play.boosterPlay(kind.name)?.packSize ?? 0)}'),
+                label: Text(
+                  '${kind.name} · ${l10n.cardsCount(play.boosterPlay(kind.name)?.packSize ?? 0)}',
+                ),
                 selected: kind.name == booster.name,
                 onSelected: (_) => setState(() => _selected = kind.name),
                 deleteButtonTooltipMessage: l10n.deleteBooster,
                 onDeleted: pool.boosters.length > 1
                     ? () {
                         save(pool.withoutBooster(kind.name));
-                        if (_selected == kind.name) setState(() => _selected = null);
+                        if (_selected == kind.name) {
+                          setState(() => _selected = null);
+                        }
                       }
                     : null,
               ),
             ActionChip(
               avatar: const Icon(Icons.sports_esports, size: 18),
               label: Text(l10n.formats),
-              onPressed: () => context.push(poolModePath(pool.game, pool.id, 'formats')),
+              onPressed: () =>
+                  context.push(poolModePath(pool.game, pool.id, 'formats')),
             ),
             ActionChip(
               avatar: const Icon(Icons.add, size: 18),
               label: Text(l10n.newBooster),
               onPressed: () async {
                 final name = await _askName(l10n.newBooster);
-                if (name == null || pool.boosters.any((b) => b.name == name)) return;
+                if (name == null || pool.boosters.any((b) => b.name == name)) {
+                  return;
+                }
                 save(pool.withBooster(BoosterDef(name, const [])));
                 setState(() => _selected = name);
               },
@@ -221,42 +315,73 @@ class _BoosterSettingsState extends ConsumerState<BoosterSettings> {
           ],
         ),
         const SizedBox(height: 12),
-        Text('${booster.name} · ${l10n.cardsCount(play.boosterPlay(booster.name)?.packSize ?? 0)}',
-            style: theme.textTheme.titleSmall),
+        Text(
+          '${booster.name} · ${l10n.cardsCount(play.boosterPlay(booster.name)?.packSize ?? 0)}',
+          style: theme.textTheme.titleSmall,
+        ),
         if (booster.slots.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text(l10n.noUserSlots, style: theme.textTheme.bodySmall),
           ),
-        for (final (i, slot) in booster.slots.indexed)
-          Card(
-            child: ListTile(
-              title: Text(l10n.slotRow(slot.count, slotLabel(l10n, slot))),
-              subtitle: Text([
-                if (slot.name != null) slotOptionsLabel(l10n, slot),
-                for (final option in slot.options)
-                  '${tagLabel(l10n, option.tag)}: ${l10n.slotCards(play.tagCards[option.tag]?.length ?? 0)}',
-              ].join(' · ')),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    tooltip: l10n.editSlot,
-                    icon: const Icon(Icons.edit_outlined),
-                    onPressed: () async {
-                      final edited = await editSlot(context, play, slot);
-                      if (edited != null) saveSlots([...booster.slots]..[i] = edited);
-                    },
+        // The slots in the order the pack is dealt, dragged by their
+        // handle to another place.
+        ReorderableListView(
+          key: const Key('slotList'),
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          buildDefaultDragHandles: false,
+          onReorderItem: (from, to) {
+            final slots = [...booster.slots];
+            slots.insert(to, slots.removeAt(from));
+            saveSlots(slots);
+          },
+          children: [
+            for (final (i, slot) in booster.slots.indexed)
+              Card(
+                key: ValueKey('slot-$i'),
+                child: ListTile(
+                  leading: ReorderableDragStartListener(
+                    index: i,
+                    child: Icon(
+                      Icons.drag_handle,
+                      key: ValueKey('slotHandle-$i'),
+                      color: theme.colorScheme.outline,
+                    ),
                   ),
-                  IconButton(
-                    tooltip: l10n.deleteSlot,
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: () => saveSlots([...booster.slots]..removeAt(i)),
+                  title: Text(l10n.slotRow(slot.count, slotLabel(l10n, slot))),
+                  subtitle: Text(
+                    [
+                      if (slot.name != null) slotOptionsLabel(l10n, slot),
+                      for (final option in slot.options)
+                        '${tagLabel(l10n, option.tag)}: ${l10n.slotCards(play.tagCards[option.tag]?.length ?? 0)}',
+                    ].join(' · '),
                   ),
-                ],
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: l10n.editSlot,
+                        icon: const Icon(Icons.edit_outlined),
+                        onPressed: () async {
+                          final edited = await editSlot(context, play, slot);
+                          if (edited != null) {
+                            saveSlots([...booster.slots]..[i] = edited);
+                          }
+                        },
+                      ),
+                      IconButton(
+                        tooltip: l10n.deleteSlot,
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () =>
+                            saveSlots([...booster.slots]..removeAt(i)),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ),
+          ],
+        ),
         Align(
           alignment: Alignment.centerLeft,
           child: Padding(
@@ -296,7 +421,11 @@ class _BoosterSettingsState extends ConsumerState<BoosterSettings> {
 
 /// Edits [slot] (or a new one): the cards per pack and the weighted options.
 /// `null` when cancelled or without a tag to pull from.
-Future<PackSlot?> editSlot(BuildContext context, PlayPool play, PackSlot? slot) {
+Future<PackSlot?> editSlot(
+  BuildContext context,
+  PlayPool play,
+  PackSlot? slot,
+) {
   final tags = play.tagNames;
   if (tags.isEmpty) return Future.value(null);
   return showDialog<PackSlot>(
@@ -353,12 +482,20 @@ class _SlotDialogState extends State<_SlotDialog> {
               TextField(
                 key: const Key('slotName'),
                 controller: _name,
-                decoration: InputDecoration(labelText: l10n.slotName, isDense: true),
+                decoration: InputDecoration(
+                  labelText: l10n.slotName,
+                  isDense: true,
+                ),
               ),
               const SizedBox(height: 12),
               Row(
                 children: [
-                  Expanded(child: Text(l10n.slotCount, style: theme.textTheme.labelLarge)),
+                  Expanded(
+                    child: Text(
+                      l10n.slotCount,
+                      style: theme.textTheme.labelLarge,
+                    ),
+                  ),
                   stepper(_count, 1, 15, (v) => setState(() => _count = v)),
                 ],
               ),
@@ -369,9 +506,13 @@ class _SlotDialogState extends State<_SlotDialog> {
                   children: [
                     Expanded(
                       child: DropdownButton<String>(
-                        value: widget.tags.contains(option.tag) ? option.tag : widget.tags.first,
+                        value: widget.tags.contains(option.tag)
+                            ? option.tag
+                            : widget.tags.first,
                         isExpanded: true,
-                        onChanged: (tag) => setState(() => _options[i] = SlotOption(tag!, option.weight)),
+                        onChanged: (tag) => setState(
+                          () => _options[i] = SlotOption(tag!, option.weight),
+                        ),
                         items: [
                           for (final tag in widget.tags)
                             DropdownMenuItem(
@@ -384,31 +525,53 @@ class _SlotDialogState extends State<_SlotDialog> {
                         ],
                       ),
                     ),
-                    stepper(option.weight, 1, 99, (v) => setState(() => _options[i] = SlotOption(option.tag, v))),
+                    stepper(
+                      option.weight,
+                      1,
+                      99,
+                      (v) => setState(
+                        () => _options[i] = SlotOption(option.tag, v),
+                      ),
+                    ),
                     SizedBox(
                       width: 44,
-                      child: Text('${option.weight}/$total', style: theme.textTheme.labelMedium),
+                      child: Text(
+                        '${option.weight}/$total',
+                        style: theme.textTheme.labelMedium,
+                      ),
                     ),
                     IconButton(
                       icon: const Icon(Icons.close),
-                      onPressed: _options.length > 1 ? () => setState(() => _options.removeAt(i)) : null,
+                      onPressed: _options.length > 1
+                          ? () => setState(() => _options.removeAt(i))
+                          : null,
                     ),
                   ],
                 ),
               TextButton.icon(
                 icon: const Icon(Icons.add),
                 label: Text(l10n.addOption),
-                onPressed: () => setState(() => _options.add(SlotOption(widget.tags.first))),
+                onPressed: () =>
+                    setState(() => _options.add(SlotOption(widget.tags.first))),
               ),
             ],
           ),
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.cancel)),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.cancel),
+        ),
         FilledButton(
           onPressed: () => Navigator.pop(
-              context, PackSlot(_count, _options, name: _name.text.trim().isEmpty ? null : _name.text.trim())),
+            context,
+            PackSlot(
+              _count,
+              _options,
+              name: _name.text.trim().isEmpty ? null : _name.text.trim(),
+            ),
+          ),
           child: Text(l10n.apply),
         ),
       ],

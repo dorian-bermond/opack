@@ -359,6 +359,24 @@ abstract class AppLocalizations {
   /// **'The List'**
   String get theList;
 
+  /// No description provided for @unplacedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cards fitting no slot'**
+  String get unplacedTitle;
+
+  /// No description provided for @unplacedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'No slot of any booster pulls from a tag these cards carry, so they are never dealt. Tag them for a slot, or add a slot pulling from their tags.'**
+  String get unplacedHint;
+
+  /// No description provided for @unplacedNoTag.
+  ///
+  /// In en, this message translates to:
+  /// **'No tag'**
+  String get unplacedNoTag;
+
   /// No description provided for @passDirection.
   ///
   /// In en, this message translates to:

@@ -370,7 +370,15 @@ void main() {
     await tester.pumpAndSettle();
     // The dialog starts on the first tag, the prefilled common one.
     expect(find.text('1 × Common 1/2 · Common 1/2'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.delete_outline).last);
+    // Dragged by its handle to the top: the slot order is the deal's.
+    final added = find.text('1 × Common 1/2 · Common 1/2');
+    expect(find.descendant(of: find.byKey(const ValueKey('slot-3')), matching: added), findsOneWidget);
+    final handle = find.byKey(const ValueKey('slotHandle-3'));
+    final lift = tester.getCenter(handle) - tester.getCenter(find.byKey(const ValueKey('slotHandle-0')));
+    await tester.timedDrag(handle, -lift - const Offset(0, 10), const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byKey(const ValueKey('slot-0')), matching: added), findsOneWidget);
+    await tester.tap(find.descendant(of: find.byKey(const ValueKey('slot-0')), matching: find.byIcon(Icons.delete_outline)));
     await tester.pumpAndSettle();
     expect(find.text('1 × Common 1/2 · Common 1/2'), findsNothing);
     expect(find.textContaining('7 × Common'), findsOneWidget, reason: 'the prefilled slots stay');

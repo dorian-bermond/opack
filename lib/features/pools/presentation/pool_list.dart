@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/router.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/widgets/card_tile.dart';
 import '../../catalog/data/catalog_repository.dart';
 import '../../catalog/domain/models.dart';
 import '../../catalog/presentation/home_screen.dart';
@@ -31,7 +32,7 @@ Future<void> createPool(
     SetSource(:final code) => await ref
         .read(catalogRepositoryProvider)
         .loadSet(game, code)
-        .then((set) => Pool.ofSet(set, name: set.nameFor(language), booster: booster)),
+        .then((set) => Pool.ofSet(set, name: set.nameFor(language), booster: booster, boosterName: (k) => k.label(l10n))),
     CubeSource(:final id) => (await ref.read(cubesProvider.future))
         .where((c) => c.id == id)
         .map(Pool.ofCube)

@@ -71,6 +71,26 @@ void main() {
     expect(play.packCount, 0, reason: 'fewer cards than a pack');
   });
 
+  test('a set pool gets a booster per kind the set sells, their sheets told apart', () {
+    final set = loadBundled('mtg/LTR');
+    final pool = Pool.ofSet(set, name: 'LTR');
+    expect(pool.boosters.map((b) => b.name), ['Draft Booster', 'Set Booster', 'Collector Booster']);
+    expect(pool.slots, pool.boosters.first.slots, reason: 'the preferred kind first');
+    // Every slot pulls from a tag the pool holds; sheets alike are shared,
+    // the others carry their kind.
+    for (final booster in pool.boosters) {
+      for (final slot in booster.slots) {
+        for (final option in slot.options) {
+          expect(pool.tags, contains(option.tag), reason: '${booster.name}: ${option.tag}');
+        }
+      }
+    }
+    expect(pool.tags.keys.where((t) => t.contains('(Set Booster)')), isNotEmpty);
+    expect(pool.tags.keys.where((t) => t.contains('(Draft Booster)')), isEmpty, reason: 'the first kind keeps plain names');
+    final named = Pool.ofSet(set, name: 'LTR', booster: BoosterType.set, boosterName: (k) => k.name.toUpperCase());
+    expect(named.boosters.map((b) => b.name), ['SET', 'DRAFT', 'COLLECTOR']);
+  });
+
   test('a set only prefills tags and slots; all of them are the user\'s', () {
     final set = loadBundled('ygo/CIBR');
     final pool = Pool.ofSet(set, name: 'CIBR');

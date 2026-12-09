@@ -169,6 +169,17 @@ class TagDef {
 
   final List<String> cards;
 
+  /// Whether [other] holds the same cards, weights and flags: one sheet
+  /// of a set under two booster kinds.
+  bool sameAs(TagDef other) =>
+      foil == other.foil &&
+      balanceColors == other.balanceColors &&
+      allowDuplicates == other.allowDuplicates &&
+      cards.length == other.cards.length &&
+      [for (var i = 0; i < cards.length; i++) cards[i] == other.cards[i]].every((same) => same) &&
+      weights.length == other.weights.length &&
+      weights.entries.every((e) => other.weights[e.key] == e.value);
+
   /// Draw weight per card id for prefilled cards; others weigh like the
   /// average, or by how often they are listed.
   final Map<String, int> weights;
@@ -639,8 +650,41 @@ class Pool {
 
   /// A set's booster print run: every card unlimited, tags and slots
   /// prefilled from the set's booster.
-  factory Pool.ofSet(CardSet set, {required String name, BoosterType? booster, String? id}) {
-    final (:tags, :slots) = prefillFromSet(set, booster: booster);
+  /// A pool of [set]: one booster per kind the set sells (draft, play,
+  /// set, collector…), the one asked for ([booster]) or the set's
+  /// preferred first, each named by [boosterName] (English without);
+  /// the sheets' tags shared where alike, told apart by the kind where
+  /// not.
+  factory Pool.ofSet(
+    CardSet set, {
+    required String name,
+    BoosterType? booster,
+    String? id,
+    String Function(BoosterType kind)? boosterName,
+  }) {
+    final nameOf = boosterName ?? (kind) => _englishBoosterNames[kind]!;
+    final main = set.boosterType(booster);
+    final kinds = [main, for (final kind in BoosterType.values) if (kind != main && set.boosters.containsKey(kind)) kind];
+    final tags = <String, TagDef>{};
+    final boosters = <BoosterDef>[];
+    for (final kind in kinds) {
+      final (tags: kindTags, :slots) = prefillFromSet(set, booster: kind);
+      final renamed = <String, String>{};
+      for (final MapEntry(key: tagName, value: def) in kindTags.entries) {
+        final current = tags[tagName];
+        if (current == null || current.sameAs(def)) {
+          tags[tagName] = def;
+        } else {
+          final apart = '$tagName (${nameOf(kind)})';
+          renamed[tagName] = apart;
+          tags[apart] = def;
+        }
+      }
+      boosters.add(BoosterDef(nameOf(kind), [
+        for (final slot in slots)
+          slot.copyWith(options: [for (final o in slot.options) SlotOption(renamed[o.tag] ?? o.tag, o.weight)]),
+      ]));
+    }
     return Pool(
       id: id ?? newId(set.game),
       game: set.game,
@@ -650,9 +694,17 @@ class Pool {
       config: const PoolConfig.open(),
       updatedAt: DateTime.now(),
       tags: tags,
-      boosters: [BoosterDef(BoosterDef.defaultName, slots)],
+      boosters: boosters,
     );
   }
+
+  static const _englishBoosterNames = {
+    BoosterType.play: 'Play Booster',
+    BoosterType.draft: 'Draft Booster',
+    BoosterType.standard: 'Booster',
+    BoosterType.set: 'Set Booster',
+    BoosterType.collector: 'Collector Booster',
+  };
 
   /// No cards yet: sets and cubes are added in the editor.
   factory Pool.empty(Game game, {required String name, String? id}) => Pool(

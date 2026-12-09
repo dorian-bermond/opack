@@ -152,6 +152,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get theList => 'The List';
 
   @override
+  String get unplacedTitle => 'Cards fitting no slot';
+
+  @override
+  String get unplacedHint =>
+      'No slot of any booster pulls from a tag these cards carry, so they are never dealt. Tag them for a slot, or add a slot pulling from their tags.';
+
+  @override
+  String get unplacedNoTag => 'No tag';
+
+  @override
   String get passDirection => 'The packs go this way on the first round';
 
   @override

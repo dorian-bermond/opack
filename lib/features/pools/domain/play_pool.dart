@@ -41,6 +41,7 @@ class PlayPool {
     this.layoutSet,
     this.cardCount,
     this.unplaced = 0,
+    this.unplacedCards = const [],
   });
 
   /// Merges the sources of [pool] (cards listed by several sources add up)
@@ -157,6 +158,7 @@ class PlayPool {
       boosters: boosters,
       cardCount: entries.isEmpty ? 0 : sample?.cardCount,
       unplaced: exactDefault ? 0 : entries.length - placed.length,
+      unplacedCards: exactDefault ? const [] : [for (final e in entries) if (!placed.contains(e.card.id)) e.card],
     );
   }
 
@@ -229,6 +231,9 @@ class PlayPool {
 
   /// Cards that fit no slot of any booster, so are never dealt.
   final int unplaced;
+
+  /// The cards counted by [unplaced].
+  final List<CardData> unplacedCards;
 
   String get name => pool.name;
   PoolConfig get config => pool.config;

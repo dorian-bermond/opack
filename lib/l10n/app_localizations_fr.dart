@@ -155,6 +155,16 @@ class AppLocalizationsFr extends AppLocalizations {
   String get theList => 'The List';
 
   @override
+  String get unplacedTitle => 'Cartes sans emplacement';
+
+  @override
+  String get unplacedHint =>
+      'Aucun emplacement d\'aucun booster ne tire d\'une étiquette que portent ces cartes : elles ne sont jamais distribuées. Étiquetez-les pour un emplacement, ou ajoutez un emplacement tirant de leurs étiquettes.';
+
+  @override
+  String get unplacedNoTag => 'Aucune étiquette';
+
+  @override
   String get passDirection =>
       'Les boosters tournent dans ce sens au premier tour';
 
