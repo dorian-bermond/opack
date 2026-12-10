@@ -73,8 +73,9 @@ class RoomTunnel {
 
   /// Whether the system's `ssh` is there to open the tunnel with.
   static Future<bool> hasSsh() async {
-    if (!(Platform.isWindows || Platform.isMacOS || Platform.isLinux))
+    if (!(Platform.isWindows || Platform.isMacOS || Platform.isLinux)) {
       return false;
+    }
     try {
       return (await Process.run('ssh', const ['-V'])).exitCode == 0;
     } on ProcessException {
@@ -120,8 +121,9 @@ class RoomTunnel {
     process.stdout.transform(utf8.decoder).listen((chunk) {
       printed.write(chunk);
       if (address.isCompleted) return;
-      if (tunnelAddressIn('$printed') case final found?)
+      if (tunnelAddressIn('$printed') case final found?) {
         address.complete(found);
+      }
     }, onError: (_) {});
     process.stderr
         .transform(utf8.decoder)
@@ -222,10 +224,11 @@ class LibraryTunnel {
     try {
       // The forward first, then a session: the service talks on it.
       final forward = await client.forwardRemote(port: 80).timeout(timeout);
-      if (forward == null)
+      if (forward == null) {
         throw const RoomTunnelException(
           'the tunnel service refused the forward',
         );
+      }
       forward.connections.listen((channel) async {
         // Each visitor, bridged to the room on this device.
         final Socket local;
@@ -253,8 +256,9 @@ class LibraryTunnel {
       session.stdout.cast<List<int>>().transform(utf8.decoder).listen((chunk) {
         printed.write(chunk);
         if (address.isCompleted) return;
-        if (tunnelAddressIn('$printed') case final found?)
+        if (tunnelAddressIn('$printed') case final found?) {
           address.complete(found);
+        }
       }, onError: (_) {});
       unawaited(
         client.done.then((_) {
