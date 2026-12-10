@@ -73,6 +73,7 @@
   "roomOpenHint": "Donnez l'adresse et le code aux joueurs. Lancez une fois tout le monde là ; les sièges restants sont tenus par des bots en draft.",
   "yourName": "Votre nom",
   "roomAddress": "Adresse",
+  "shareRoom": "Partager la salle",
   "addressLocal": "Même Wi-Fi ou partage de connexion",
   "addressTailscale": "Tailscale : fonctionne de partout",
   "roomCode": "Code de la partie",

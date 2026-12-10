@@ -73,6 +73,7 @@
   "roomOpenHint": "Give the players the address and the code. Start once everyone is in; the seats left are bots in a draft.",
   "yourName": "Your name",
   "roomAddress": "Address",
+  "shareRoom": "Share the room",
   "addressLocal": "Same Wi-Fi or hotspot",
   "addressTailscale": "Tailscale: works from anywhere",
   "roomCode": "Room code",

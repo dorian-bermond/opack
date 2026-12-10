@@ -144,7 +144,7 @@ class _RoomState extends ConsumerState<_Room> {
     if (host == null || _tunnelOpening) return;
     if (_tunnel case final open?) {
       open.close();
-      setState(() {
+      _update(() {
         _tunnel = null;
         _publicAddress = null;
       });
@@ -171,7 +171,7 @@ class _RoomState extends ConsumerState<_Room> {
       ),
     );
     if (agreed != true || !mounted) return;
-    setState(() {
+    _update(() {
       _tunnelOpening = true;
       _tunnelError = null;
     });
@@ -180,7 +180,7 @@ class _RoomState extends ConsumerState<_Room> {
         RoomTunnel(knownHosts: File('${support.path}/tunnel_known_hosts'))
           ..onDropped = () {
             if (!mounted) return;
-            setState(() {
+            _update(() {
               _tunnel = null;
               _publicAddress = null;
               _tunnelError = AppLocalizations.of(context).roomInternetDropped;
@@ -190,14 +190,14 @@ class _RoomState extends ConsumerState<_Room> {
       final address = await tunnel.open(host.port);
       // The room was left meanwhile: nothing to show the link in.
       if (!mounted || _host != host) return tunnel.close();
-      setState(() {
+      _update(() {
         _tunnel = tunnel;
         _publicAddress = address;
         _tunnelOpening = false;
       });
     } on RoomTunnelException catch (e) {
       if (mounted) {
-        setState(() {
+        _update(() {
           _tunnelOpening = false;
           _tunnelError = l10n.roomInternetFailed('$e');
         });
@@ -477,6 +477,113 @@ class _RoomState extends ConsumerState<_Room> {
     );
   }
 
+  /// Refreshes the share sheet, when open, along with the screen.
+  void Function(void Function())? _sheetSetState;
+
+  void _update(void Function() change) {
+    setState(change);
+    _sheetSetState?.call(() {});
+  }
+
+  /// The ways in, to hand to the players: the addresses on the network,
+  /// the browser links, the internet link and the code.
+  Future<void> _showShare(BuildContext context, RoomHost host) => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        builder: (context) => StatefulBuilder(
+          builder: (context, setSheetState) {
+            _sheetSetState = setSheetState;
+            final l10n = AppLocalizations.of(context);
+            final theme = Theme.of(context);
+            return SafeArea(
+              child: ListView(
+                key: const Key('shareSheet'),
+                shrinkWrap: true,
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Text(l10n.roomOpenHint, style: theme.textTheme.bodyMedium),
+                  const SizedBox(height: 12),
+                  Text(l10n.roomCode, style: theme.textTheme.labelLarge),
+                  SelectableText(host.code, style: theme.textTheme.headlineMedium),
+                  const SizedBox(height: 8),
+                  Text(l10n.roomAddress, style: theme.textTheme.labelLarge),
+                  for (final address in _addresses)
+                    ListTile(
+                      key: ValueKey('address-$address'),
+                      dense: true,
+                      title: SelectableText(address, style: theme.textTheme.titleMedium),
+                      subtitle: Text(isTailscaleAddress(address) ? l10n.addressTailscale : l10n.addressLocal),
+                      trailing: IconButton(
+                        tooltip: l10n.copy,
+                        icon: const Icon(Icons.copy),
+                        onPressed: () => Clipboard.setData(ClipboardData(text: address)),
+                      ),
+                    ),
+                  if (_addresses.isEmpty) Text(l10n.noAddress, style: TextStyle(color: theme.colorScheme.error)),
+                  if (_addresses.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(l10n.roomBrowserLink, style: theme.textTheme.labelLarge),
+                    Text(l10n.roomBrowserHint, style: theme.textTheme.bodySmall),
+                    for (final address in _addresses)
+                      ListTile(
+                        key: ValueKey('browserLink-$address'),
+                        dense: true,
+                        title: SelectableText(host.browserLink(address)),
+                        trailing: IconButton(
+                          tooltip: l10n.copy,
+                          icon: const Icon(Icons.copy),
+                          onPressed: () => Clipboard.setData(ClipboardData(text: host.browserLink(address))),
+                        ),
+                      ),
+                  ],
+                  if (_canTunnel) ...[
+                    const SizedBox(height: 8),
+                    Text(l10n.roomInternet, style: theme.textTheme.labelLarge),
+                    Text(l10n.roomInternetHint, style: theme.textTheme.bodySmall),
+                    if (_publicAddress case final address?)
+                      ListTile(
+                        key: const Key('publicLink'),
+                        dense: true,
+                        title: SelectableText(host.publicLink(address)),
+                        trailing: IconButton(
+                          tooltip: l10n.copy,
+                          icon: const Icon(Icons.copy),
+                          onPressed: () => Clipboard.setData(ClipboardData(text: host.publicLink(address))),
+                        ),
+                      ),
+                    if (_tunnelError case final error?)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(error, style: TextStyle(color: theme.colorScheme.error)),
+                      ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: OutlinedButton.icon(
+                          key: const Key('tunnelToggle'),
+                          icon: _tunnelOpening
+                              ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                              : Icon(_tunnel == null ? Icons.public : Icons.public_off),
+                          label: Text(
+                            _tunnelOpening
+                                ? l10n.roomInternetOpening
+                                : _tunnel == null
+                                    ? l10n.roomInternetOpen
+                                    : l10n.roomInternetClose,
+                          ),
+                          onPressed: _tunnelOpening ? null : _toggleTunnel,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            );
+          },
+        ),
+      ).whenComplete(() => _sheetSetState = null);
+
   Widget _lobby(
     BuildContext context,
     AppLocalizations l10n,
@@ -486,113 +593,46 @@ class _RoomState extends ConsumerState<_Room> {
     final theme = Theme.of(context);
     final people = state.players.where((p) => !p.bot).length;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.playTogether)),
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.playTogether),
+            Text(
+              '${l10n.roomCode} ${host.code}',
+              key: const Key('roomCode'),
+              style: theme.textTheme.labelMedium,
+            ),
+          ],
+        ),
+        actions: [
+          // How to come in: the addresses, the links, the internet.
+          IconButton(
+            key: const Key('roomShare'),
+            tooltip: l10n.shareRoom,
+            icon: const Icon(Icons.share),
+            onPressed: () => _showShare(context, host),
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(l10n.roomOpenHint, style: theme.textTheme.bodyMedium),
-          const SizedBox(height: 12),
-          Text(l10n.roomAddress, style: theme.textTheme.labelLarge),
-          for (final address in _addresses)
-            ListTile(
-              key: ValueKey('address-$address'),
-              dense: true,
-              title: SelectableText(
-                address,
-                style: theme.textTheme.titleMedium,
+          // The game, set here while the others come in.
+          ExpansionTile(
+            key: const Key('formatSection'),
+            initiallyExpanded: true,
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: const EdgeInsets.only(bottom: 8),
+            title: Text(l10n.playFormat, style: theme.textTheme.titleMedium),
+            children: [
+              PlaySetupFields(
+                initial: widget.setup,
+                onChanged: (setup) => _changeSetup(host, setup),
               ),
-              subtitle: Text(
-                isTailscaleAddress(address)
-                    ? l10n.addressTailscale
-                    : l10n.addressLocal,
-              ),
-              trailing: IconButton(
-                tooltip: l10n.copy,
-                icon: const Icon(Icons.copy),
-                onPressed: () =>
-                    Clipboard.setData(ClipboardData(text: address)),
-              ),
-            ),
-          if (_addresses.isEmpty)
-            Text(
-              l10n.noAddress,
-              style: TextStyle(color: theme.colorScheme.error),
-            ),
-          if (_addresses.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(l10n.roomBrowserLink, style: theme.textTheme.labelLarge),
-            Text(l10n.roomBrowserHint, style: theme.textTheme.bodySmall),
-            for (final address in _addresses)
-              ListTile(
-                key: ValueKey('browserLink-$address'),
-                dense: true,
-                title: SelectableText(host.browserLink(address)),
-                trailing: IconButton(
-                  tooltip: l10n.copy,
-                  icon: const Icon(Icons.copy),
-                  onPressed: () => Clipboard.setData(
-                    ClipboardData(text: host.browserLink(address)),
-                  ),
-                ),
-              ),
-          ],
-          if (_canTunnel) ...[
-            const SizedBox(height: 8),
-            Text(l10n.roomInternet, style: theme.textTheme.labelLarge),
-            Text(l10n.roomInternetHint, style: theme.textTheme.bodySmall),
-            if (_publicAddress case final address?)
-              ListTile(
-                key: const Key('publicLink'),
-                dense: true,
-                title: SelectableText(host.publicLink(address)),
-                trailing: IconButton(
-                  tooltip: l10n.copy,
-                  icon: const Icon(Icons.copy),
-                  onPressed: () => Clipboard.setData(
-                    ClipboardData(text: host.publicLink(address)),
-                  ),
-                ),
-              ),
-            if (_tunnelError case final error?)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(
-                  error,
-                  style: TextStyle(color: theme.colorScheme.error),
-                ),
-              ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: OutlinedButton.icon(
-                  key: const Key('tunnelToggle'),
-                  icon: _tunnelOpening
-                      ? const SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Icon(_tunnel == null ? Icons.public : Icons.public_off),
-                  label: Text(
-                    _tunnelOpening
-                        ? l10n.roomInternetOpening
-                        : _tunnel == null
-                        ? l10n.roomInternetOpen
-                        : l10n.roomInternetClose,
-                  ),
-                  onPressed: _tunnelOpening ? null : _toggleTunnel,
-                ),
-              ),
-            ),
-          ],
-          const SizedBox(height: 8),
-          Text(l10n.roomCode, style: theme.textTheme.labelLarge),
-          SelectableText(
-            host.code,
-            key: const Key('roomCode'),
-            style: theme.textTheme.headlineMedium,
+            ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
           Center(
             child: SeatTable(
               players: state.players,
@@ -608,25 +648,28 @@ class _RoomState extends ConsumerState<_Room> {
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 8),
-          PlayersList(players: state.players, self: host.hostSeat),
-          // Who is set: the game starts once everyone is.
-          if (people > 1)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                l10n.readyCount(
-                  state.players.where((p) => !p.bot && p.ready).length,
-                  people,
+          ExpansionTile(
+            key: const Key('playersSection'),
+            initiallyExpanded: true,
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: const EdgeInsets.only(bottom: 8),
+            title: Text(l10n.players, style: theme.textTheme.titleMedium),
+            children: [
+              PlayersList(players: state.players, self: host.hostSeat),
+              // Who is set: the game starts once everyone is.
+              if (people > 1)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    l10n.readyCount(
+                      state.players.where((p) => !p.bot && p.ready).length,
+                      people,
+                    ),
+                    key: const Key('readyCount'),
+                    style: theme.textTheme.bodySmall,
+                  ),
                 ),
-                key: const Key('readyCount'),
-                style: theme.textTheme.bodySmall,
-              ),
-            ),
-          const SizedBox(height: 20),
-          // The game, set here while the others come in.
-          PlaySetupFields(
-            initial: widget.setup,
-            onChanged: (setup) => _changeSetup(host, setup),
+            ],
           ),
           const SizedBox(height: 16),
           _startSection(context, l10n, host, state),

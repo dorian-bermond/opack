@@ -214,6 +214,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get roomAddress => 'Adresse';
 
   @override
+  String get shareRoom => 'Partager la salle';
+
+  @override
   String get addressLocal => 'Même Wi-Fi ou partage de connexion';
 
   @override

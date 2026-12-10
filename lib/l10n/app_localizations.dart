@@ -467,6 +467,12 @@ abstract class AppLocalizations {
   /// **'Address'**
   String get roomAddress;
 
+  /// No description provided for @shareRoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Share the room'**
+  String get shareRoom;
+
   /// No description provided for @addressLocal.
   ///
   /// In en, this message translates to:

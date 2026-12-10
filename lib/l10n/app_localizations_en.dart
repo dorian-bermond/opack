@@ -210,6 +210,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roomAddress => 'Address';
 
   @override
+  String get shareRoom => 'Share the room';
+
+  @override
   String get addressLocal => 'Same Wi-Fi or hotspot';
 
   @override

@@ -62,6 +62,22 @@ void main() {
     await settleUntil(tester, find.byKey(const Key('hostStart')));
     expect(find.text('Play together'), findsOneWidget);
     expect(find.byKey(const Key('roomCode')), findsOneWidget, reason: 'open before the game is set');
+    // The ways in, behind the share button; the sections fold.
+    await tester.tap(find.byKey(const Key('roomShare')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('shareSheet')), findsOneWidget);
+    expect(find.text('No network address found: is Wi-Fi on?'), findsOneWidget, reason: 'no server in tests');
+    await tester.tapAt(const Offset(600, 20));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('shareSheet')), findsNothing);
+    final section = find.byKey(const Key('playersSection'));
+    final open = tester.getSize(section).height;
+    await tester.tap(find.text('Players').first);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(section).height, lessThan(open), reason: 'folded');
+    await tester.tap(find.text('Players').first);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(section).height, open);
   }
 
   /// Starts the game as set in the lobby.
