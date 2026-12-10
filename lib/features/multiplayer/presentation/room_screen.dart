@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/settings/card_languages.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/images/card_image_cache.dart';
+import '../../../shared/widgets/folding_card.dart';
 import '../../card_text/data/card_text_repository.dart';
 import '../../catalog/domain/models.dart';
 import '../../pools/domain/play_pool.dart';
@@ -619,12 +620,9 @@ class _RoomState extends ConsumerState<_Room> {
         padding: const EdgeInsets.all(16),
         children: [
           // The game, set here while the others come in.
-          ExpansionTile(
+          FoldingCard(
             key: const Key('formatSection'),
-            initiallyExpanded: true,
-            tilePadding: EdgeInsets.zero,
-            childrenPadding: const EdgeInsets.only(bottom: 8),
-            title: Text(l10n.playFormat, style: theme.textTheme.titleMedium),
+            title: l10n.playFormat,
             children: [
               PlaySetupFields(
                 initial: widget.setup,
@@ -648,12 +646,9 @@ class _RoomState extends ConsumerState<_Room> {
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 8),
-          ExpansionTile(
+          FoldingCard(
             key: const Key('playersSection'),
-            initiallyExpanded: true,
-            tilePadding: EdgeInsets.zero,
-            childrenPadding: const EdgeInsets.only(bottom: 8),
-            title: Text(l10n.players, style: theme.textTheme.titleMedium),
+            title: l10n.players,
             children: [
               PlayersList(players: state.players, self: host.hostSeat),
               // Who is set: the game starts once everyone is.
