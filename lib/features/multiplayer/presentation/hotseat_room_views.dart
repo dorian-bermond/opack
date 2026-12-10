@@ -150,10 +150,10 @@ class _HotseatRoomDraftState extends State<HotseatRoomDraft> {
       title: '$header · ${host.nameOf(next)}',
       label: widget.label,
       play: widget.play,
-      onPick: (id) {
-        host.pick(next, id);
+      onPick: (id) async {
+        await host.pick(next, id);
         // Done for the pass: the device goes to the next one waited on.
-        if (host.draftFinished || !host.waitingLocal.contains(next)) setState(() => _shown = null);
+        if (mounted && (host.draftFinished || !host.waitingLocal.contains(next))) setState(() => _shown = null);
       },
     );
   }

@@ -150,6 +150,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('seatIcon-0-bot')), findsOneWidget);
     expect(find.byKey(const ValueKey('seatIcon-3-person')), findsOneWidget);
+    // The bot at seat 0 made to lean red, with a forced card found by name.
+    await tester.tap(find.byKey(const ValueKey('tuneBot-0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('biasColor-R')));
+    await tester.enterText(find.byKey(const Key('biasSearch')), 'gateway');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('biasFound-CIBR-FR007')), findsOneWidget, reason: 'a card of the pool');
+    await tester.tap(find.byKey(const ValueKey('biasFound-CIBR-FR007')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('biasCard-CIBR-FR007')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('biasApply')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Icon>(find.descendant(of: find.byKey(const ValueKey('tuneBot-0')), matching: find.byType(Icon))).icon, Icons.tune,
+        reason: 'shown as leaning');
     await tester.tap(find.byKey(const Key('hostStart')));
     await settleLoading(tester);
     expect(find.text('Player 1 of 2'), findsWidgets);

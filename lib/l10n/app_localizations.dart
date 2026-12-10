@@ -473,6 +473,60 @@ abstract class AppLocalizations {
   /// **'Share the room'**
   String get shareRoom;
 
+  /// No description provided for @botBias.
+  ///
+  /// In en, this message translates to:
+  /// **'What the bot leans towards'**
+  String get botBias;
+
+  /// No description provided for @botColors.
+  ///
+  /// In en, this message translates to:
+  /// **'Colors it favors'**
+  String get botColors;
+
+  /// No description provided for @botStrength.
+  ///
+  /// In en, this message translates to:
+  /// **'How strongly'**
+  String get botStrength;
+
+  /// No description provided for @botForced.
+  ///
+  /// In en, this message translates to:
+  /// **'Cards it forces'**
+  String get botForced;
+
+  /// No description provided for @botForcedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Taken over anything else when seen in a pack.'**
+  String get botForcedHint;
+
+  /// No description provided for @botSearchCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Find a card of the pools'**
+  String get botSearchCards;
+
+  /// No description provided for @botNoBias.
+  ///
+  /// In en, this message translates to:
+  /// **'No leaning'**
+  String get botNoBias;
+
+  /// No description provided for @cubeCobraBotsSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Bots pick as CubeCobra\'s would'**
+  String get cubeCobraBotsSetting;
+
+  /// No description provided for @cubeCobraBotsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'In a Magic draft, the bots ask CubeCobra\'s draft bot, a third-party service on the web, which card to take; off or unreachable, they take the best by rating.'**
+  String get cubeCobraBotsHint;
+
   /// No description provided for @addressLocal.
   ///
   /// In en, this message translates to:

@@ -5,12 +5,13 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 
 import '../../../core/settings/card_languages.dart';
+import '../../../core/settings/saved_setting.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/images/card_image_cache.dart';
 import '../../../shared/widgets/folding_card.dart';
-import '../../card_text/data/card_text_repository.dart';
 import '../../catalog/domain/models.dart';
 import '../../pools/domain/play_pool.dart';
 import '../../pools/domain/pool.dart';
@@ -18,11 +19,21 @@ import '../../play/domain/play_setup.dart';
 import '../../play/presentation/play_setup_fields.dart';
 import '../../pools/presentation/pool_loader.dart';
 import '../../sealed/presentation/sealed_screen.dart';
+import '../../card_info/data/card_info_repository.dart';
+import '../../card_info/domain/card_info.dart';
 import '../data/room_host.dart';
 import '../data/room_tunnel.dart';
+import '../domain/bot_picker.dart';
 import 'draft_table_view.dart';
 import 'hotseat_room_views.dart';
 import 'room_widgets.dart';
+
+/// Whether the bots of a Magic draft ask CubeCobra's draft bot, over the
+/// web, which card to take; off, they take the best by rating.
+final cubeCobraBotsProvider = NotifierProvider<SavedBool, bool>(() => SavedBool('cubeCobraBots'));
+
+/// The client the bots ask CubeCobra with; none in tests.
+final botClientProvider = Provider<http.Client?>((_) => http.Client());
 
 /// How a room opens its server: the real thing, or nothing at all in
 /// tests, which have no network to wait on.
@@ -279,6 +290,27 @@ class _RoomState extends ConsumerState<_Room> {
     host.plannedSeats = setup.kind == FormatKind.draft ? setup.seats : 0;
   });
 
+  /// The pools' cards, once loaded, for a bot's leaning to pick from.
+  List<PlayPool> _plays = const [];
+
+  /// A Magic card's details as the pools hold them, for the bots.
+  MtgCardInfo? _infoOf(CardData card) {
+    for (final play in _plays) {
+      final infos = ref.read(poolCardInfoProvider(play.pool.id)).value?.infos;
+      if (infos?[card.id] case final MtgCardInfo info) return info;
+    }
+    return null;
+  }
+
+  /// How the bots choose: CubeCobra's bot for a Magic draft when asked
+  /// for and reachable, the built-in one otherwise.
+  BotPicker _picker(List<PlayPool> plays) {
+    final heuristic = HeuristicPicker(infoOf: _infoOf);
+    final client = ref.read(botClientProvider);
+    if (client == null || !ref.read(cubeCobraBotsProvider) || plays.first.pool.game != Game.mtg) return heuristic;
+    return CubeCobraPicker(client: client, oracleOf: (c) => _infoOf(c)?.oracleId, infoOf: _infoOf, fallback: heuristic);
+  }
+
   void _start(List<PlayPool> plays) {
     final host = _host;
     final setup = _setup;
@@ -286,17 +318,26 @@ class _RoomState extends ConsumerState<_Room> {
     if (host == null || (setup.single && format == null)) return;
     switch (setup.kind) {
       case FormatKind.sealed:
-        host.startSealed(
-          setup.sealedDeal(plays, format: format),
-          format: format,
-        );
+        host.startSealed(setup.sealedDeal(plays, format: format), format: format);
       case FormatKind.draft:
         host.startDraft(
           setup.draftRounds(plays, format: format)(),
           seats: setup.seats,
           format: format,
+          picker: _picker(plays),
         );
     }
+  }
+
+  /// The host sets what a bot leans towards: colors, cards to force.
+  Future<void> _tuneBot(RoomHost host, int seat) async {
+    final bias = await botBiasDialog(
+      context,
+      current: host.botBiases[seat] ?? const BotBias(),
+      cards: [for (final play in _plays) for (final e in play.entries) e.card],
+      infoOf: _infoOf,
+    );
+    if (bias != null) host.setBotBias(seat, bias);
   }
 
   @override
@@ -426,6 +467,7 @@ class _RoomState extends ConsumerState<_Room> {
       child: PoolsLoader(
         poolIds: _setup.loadIds,
         builder: (context, plays) {
+          _plays = plays;
           // The joiners learn what is played as the host settles it.
           host.describe(
             game: plays.first.pool.game,
@@ -650,7 +692,12 @@ class _RoomState extends ConsumerState<_Room> {
             key: const Key('playersSection'),
             title: l10n.players,
             children: [
-              PlayersList(players: state.players, self: host.hostSeat),
+              PlayersList(
+                players: state.players,
+                self: host.hostSeat,
+                biased: host.botBiases.keys.toSet(),
+                onTune: (seat) => _tuneBot(host, seat),
+              ),
               // Who is set: the game starts once everyone is.
               if (people > 1)
                 Padding(

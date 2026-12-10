@@ -213,6 +213,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shareRoom => 'Share the room';
 
   @override
+  String get botBias => 'What the bot leans towards';
+
+  @override
+  String get botColors => 'Colors it favors';
+
+  @override
+  String get botStrength => 'How strongly';
+
+  @override
+  String get botForced => 'Cards it forces';
+
+  @override
+  String get botForcedHint => 'Taken over anything else when seen in a pack.';
+
+  @override
+  String get botSearchCards => 'Find a card of the pools';
+
+  @override
+  String get botNoBias => 'No leaning';
+
+  @override
+  String get cubeCobraBotsSetting => 'Bots pick as CubeCobra\'s would';
+
+  @override
+  String get cubeCobraBotsHint =>
+      'In a Magic draft, the bots ask CubeCobra\'s draft bot, a third-party service on the web, which card to take; off or unreachable, they take the best by rating.';
+
+  @override
   String get addressLocal => 'Same Wi-Fi or hotspot';
 
   @override

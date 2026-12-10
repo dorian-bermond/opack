@@ -8,6 +8,7 @@ import '../../catalog/domain/models.dart';
 import '../../draft/domain/draft_session.dart';
 import '../../packs/domain/pack_source.dart';
 import '../../pools/domain/pool.dart';
+import '../domain/bot_picker.dart';
 import '../domain/multi_draft.dart';
 import '../domain/protocol.dart';
 
@@ -120,6 +121,21 @@ class RoomHost {
   final _localColors = <int, int>{};
   final _botColors = <int, int>{};
 
+  /// What each bot leans towards, by seat; handed to the draft when it
+  /// starts, changed on the fly after.
+  final botBiases = <int, BotBias>{};
+
+  void setBotBias(int seat, BotBias bias) {
+    if (bias.isEmpty) {
+      botBiases.remove(seat);
+      _draft?.biases.remove(seat);
+    } else {
+      botBiases[seat] = bias;
+      _draft?.biases[seat] = bias;
+    }
+    _publishPlayers();
+  }
+
   /// The colors held so far, by whoever holds them.
   Set<int> get _colorsHeld =>
       {_hostColor, ..._localColors.values, ..._botColors.values, for (final c in _clients.values) c.color};
@@ -166,6 +182,7 @@ class RoomHost {
     swapIn(_locals);
     swapIn(_localColors);
     swapIn(_botColors);
+    swapIn(botBiases);
     swapIn(_clients);
     for (final MapEntry(key: seat, value: client) in _clients.entries) {
       client.seat = seat;
@@ -352,8 +369,9 @@ class RoomHost {
           _clients.remove(c.seat);
         } else if (_draft case final draft?) {
           // Gone during a draft: the seat is played for them, the others go on.
-          draft.leave(c.seat);
-          _publishDraft();
+          draft.leave(c.seat).then((_) {
+            if (!_closed) _publishDraft();
+          });
         }
         _publishPlayers();
       }
@@ -435,7 +453,7 @@ class RoomHost {
 
   /// Starts a draft of [rounds] with [seats] seats: the people, bots for
   /// the rest; [format] names the game when one does.
-  void startDraft(List<DraftRound> rounds, {required int seats, PlayFormat? format}) {
+  void startDraft(List<DraftRound> rounds, {required int seats, PlayFormat? format, BotPicker? picker}) {
     final humans = _humanSeats;
     final total = [seats, humans.length, humans.reduce(max) + 1, _plannedSeats].reduce(max);
     _draft = MultiDraft(
@@ -446,6 +464,8 @@ class RoomHost {
       seats: total,
       humans: humans,
       random: _random,
+      picker: picker,
+      biases: botBiases,
     );
     _set(phase: RoomPhase.draft, format: format);
     _publishPlayers();
@@ -453,10 +473,12 @@ class RoomHost {
   }
 
   /// [seat] picks [cardId]; the host's own seat is 0.
-  void pick(int seat, String cardId) {
+  Future<void> pick(int seat, String cardId) async {
     final draft = _draft;
-    if (draft == null || !draft.pickFor(seat, cardId)) return;
-    _publishDraft();
+    if (draft == null) return;
+    final took = await draft.pickFor(seat, cardId);
+    if (_closed) return;
+    if (took) _publishDraft();
   }
 
   SeatView seatView(int seat) {

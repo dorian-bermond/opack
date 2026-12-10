@@ -62,6 +62,7 @@ Future<ProviderContainer> startApp(WidgetTester tester, {Locale? locale, CardSea
       // Rooms open no server: nothing to wait on across the network.
       roomBindProvider.overrideWithValue((_) async => null),
       roomPageProvider.overrideWith((_) async => null),
+      botClientProvider.overrideWithValue(null),
     ],
   );
   addTearDown(container.dispose);

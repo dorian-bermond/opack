@@ -10,6 +10,7 @@ import '../../features/card_render/generated_card.dart';
 import '../../features/card_text/data/card_text_repository.dart';
 import '../../features/card_text/domain/card_text.dart';
 import '../../features/packs/presentation/booster_to_open.dart';
+import '../../features/multiplayer/presentation/room_screen.dart';
 import '../../features/packs/presentation/opening_mode.dart';
 import '../../features/catalog/domain/models.dart';
 import '../../l10n/app_localizations.dart';
@@ -235,6 +236,13 @@ class SettingsScreen extends ConsumerWidget {
                 subtitle: Text(l10n.openBoostersHint),
                 value: ref.watch(openBoostersProvider),
                 onChanged: ref.read(openBoostersProvider.notifier).set,
+              ),
+              SwitchListTile(
+                key: const Key('settingCubeCobraBots'),
+                title: Text(l10n.cubeCobraBotsSetting),
+                subtitle: Text(l10n.cubeCobraBotsHint),
+                value: ref.watch(cubeCobraBotsProvider),
+                onChanged: ref.read(cubeCobraBotsProvider.notifier).set,
               ),
               SwitchListTile(
                 key: const Key('settingStopAfterBooster'),

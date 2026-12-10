@@ -202,6 +202,7 @@ class MtgCardInfo extends CardInfo {
     this.faces = const [],
     required this.setCode,
     required this.collectorNumber,
+    this.oracleId,
   });
 
   factory MtgCardInfo.fromJson(Map<String, dynamic> json) {
@@ -228,6 +229,7 @@ class MtgCardInfo extends CardInfo {
       ],
       setCode: json['setCode'] as String,
       collectorNumber: json['collectorNumber'] as String,
+      oracleId: json['oracleId'] as String?,
     );
   }
 
@@ -267,6 +269,7 @@ class MtgCardInfo extends CardInfo {
       faces: faces.isEmpty ? [MtgFace.fromScryfall(json)] : faces,
       setCode: (json['set'] as String? ?? '').toUpperCase(),
       collectorNumber: json['collector_number'] as String? ?? '',
+      oracleId: json['oracle_id'] as String?,
     );
   }
 
@@ -303,6 +306,7 @@ class MtgCardInfo extends CardInfo {
         'faces': [for (final face in faces) face.toJson()],
         'setCode': setCode,
         'collectorNumber': collectorNumber,
+        'oracleId': ?oracleId,
       };
 
   @override
@@ -326,6 +330,10 @@ class MtgCardInfo extends CardInfo {
   final List<MtgFace> faces;
   final String setCode;
   final String collectorNumber;
+
+  /// Scryfall's id of the card itself, every printing alike; the draft
+  /// bots speak it. Null for details fetched before it was kept.
+  final String? oracleId;
 
   String get typeLine => [
         [...supertypes, ...types].join(' '),

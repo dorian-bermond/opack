@@ -6,6 +6,7 @@ import 'package:opack/features/catalog/domain/models.dart';
 import 'package:opack/features/draft/domain/draft_session.dart';
 import 'package:opack/features/multiplayer/data/room_client.dart';
 import 'package:opack/features/multiplayer/data/room_host.dart';
+import 'package:opack/features/multiplayer/domain/bot_picker.dart';
 import 'package:opack/features/play/domain/play_setup.dart';
 import 'package:opack/features/multiplayer/domain/multi_draft.dart';
 import 'package:opack/features/multiplayer/domain/protocol.dart';
@@ -41,28 +42,40 @@ void main() {
   addressTests();
   leaveTests();
   browserTests();
-  test('people pick at their own pace; the pass moves once all are done, bots filling the rest', () {
+  test('people pick at their own pace; the pass moves once all are done, bots filling the rest', () async {
     final draft = MultiDraft([DraftRound(_Packs(3))], seats: 4, humans: {0, 2}, random: Random(1));
     expect(draft.waitingOn, {0, 2});
     expect(draft.packFor(0).map((c) => c.id), ['P0-0', 'P0-1', 'P0-2']);
-    expect(draft.pickFor(0, 'P0-1'), isTrue);
+    expect(await draft.pickFor(0, 'P0-1'), isTrue);
     expect(draft.doneFor(0), isTrue);
-    expect(draft.pickFor(0, 'P0-2'), isFalse, reason: 'done for the pass');
+    expect(await draft.pickFor(0, 'P0-2'), isFalse, reason: 'done for the pass');
     expect(draft.waitingOn, {2}, reason: 'the pack waits for seat 2');
     expect(draft.pick, 1);
-    expect(draft.pickFor(2, 'nope'), isFalse, reason: 'not in hand');
-    expect(draft.pickFor(2, 'P2-0'), isTrue);
+    expect(await draft.pickFor(2, 'nope'), isFalse, reason: 'not in hand');
+    expect(await draft.pickFor(2, 'P2-0'), isTrue);
     expect(draft.pick, 2, reason: 'everyone done: the packs passed');
     expect(draft.pools[1].single.id, 'P1-0', reason: 'the bot took the rare');
     expect(draft.pools[3].single.id, 'P3-0');
     // Round one passes left: seat 0 now holds what seat 3 had.
     expect(draft.packFor(0).map((c) => c.id), ['P3-1', 'P3-2']);
-    draft.pickFor(0, 'P3-1');
-    draft.pickFor(2, 'P1-1');
-    draft.pickFor(0, draft.packFor(0).single.id);
-    draft.pickFor(2, draft.packFor(2).single.id);
+    await draft.pickFor(0, 'P3-1');
+    await draft.pickFor(2, 'P1-1');
+    await draft.pickFor(0, draft.packFor(0).single.id);
+    await draft.pickFor(2, draft.packFor(2).single.id);
     expect(draft.isFinished, isTrue);
     expect(draft.pools.map((p) => p.length), [3, 3, 3, 3]);
+  });
+
+  test('a bot leaning on a card takes it over the rare; the leaning follows its seat', () async {
+    final draft = MultiDraft(
+      [DraftRound(_Packs(3))],
+      seats: 2,
+      humans: {0},
+      random: Random(1),
+      biases: {1: const BotBias(cards: {'P1-2'}, strength: 1)},
+    );
+    await draft.pickFor(0, 'P0-0');
+    expect(draft.pools[1].single.id, 'P1-2', reason: 'forced over the rare P1-0');
   });
 
   test('messages and seat views go through JSON and back', () {
@@ -159,7 +172,7 @@ void main() {
 }
 
 void leaveTests() {
-  test('a player who leaves a draft is played for: the others go on to the end', () {
+  test('a player who leaves a draft is played for: the others go on to the end', () async {
     final draft = MultiDraft(
       [DraftRound(_Packs(4), picks: 1, burn: 1)],
       seats: 3,
@@ -168,23 +181,23 @@ void leaveTests() {
     );
     expect(draft.waitingOn, {0, 1});
     // Seat 1 leaves before picking: nobody waits on it any more.
-    draft.leave(1);
+    await draft.leave(1);
     expect(draft.waitingOn, {0});
     expect(draft.pools[1], hasLength(1), reason: 'its hand was played');
-    expect(draft.pickFor(1, draft.packFor(1).first.id), isFalse, reason: 'it no longer picks itself');
+    expect(await draft.pickFor(1, draft.packFor(1).first.id), isFalse, reason: 'it no longer picks itself');
     // Seat 0 alone plays the draft out.
     var guard = 0;
     while (!draft.isFinished && guard++ < 100) {
-      expect(draft.pickFor(0, draft.packFor(0).first.id), isTrue);
+      expect(await draft.pickFor(0, draft.packFor(0).first.id), isTrue);
     }
     expect(draft.isFinished, isTrue);
     expect(draft.pools.map((p) => p.length), everyElement(2), reason: 'two picks each from packs of four');
 
     // Everyone gone: the draft still ends, no one left to wait on.
     final empty = MultiDraft([DraftRound(_Packs(3), picks: 1)], seats: 2, humans: {0, 1}, random: Random(1));
-    empty.leave(0);
+    await empty.leave(0);
     expect(empty.isFinished, isFalse);
-    empty.leave(1);
+    await empty.leave(1);
     expect(empty.isFinished, isTrue);
   });
 }

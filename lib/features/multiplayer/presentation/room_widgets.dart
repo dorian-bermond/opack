@@ -1,16 +1,28 @@
 import 'dart:math';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/settings/card_languages.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/widgets/card_tile.dart';
+import '../../card_info/domain/card_info.dart';
+import '../../card_info/presentation/labels.dart';
+import '../../card_text/presentation/card_details_sheet.dart';
+import '../../catalog/domain/models.dart';
+import '../domain/bot_picker.dart';
 import '../domain/protocol.dart';
 
-/// The people and bots seated in a room, [self] marked.
+/// The people and bots seated in a room, [self] marked; given [onTune],
+/// each bot offers to set what it leans towards, the [biased] ones shown
+/// as leaning already.
 class PlayersList extends StatelessWidget {
-  const PlayersList({super.key, required this.players, this.self});
+  const PlayersList({super.key, required this.players, this.self, this.onTune, this.biased = const {}});
 
   final List<RoomPlayer> players;
   final int? self;
+  final void Function(int seat)? onTune;
+  final Set<int> biased;
 
   @override
   Widget build(BuildContext context) {
@@ -35,9 +47,18 @@ class PlayersList extends StatelessWidget {
                 : p.connected
                     ? null
                     : Text(l10n.disconnected, style: TextStyle(color: theme.colorScheme.error)),
-            // Who said they are ready for the host to start.
+            // Who said they are ready for the host to start; a bot, how it
+            // leans.
             trailing: p.bot
-                ? null
+                ? (onTune == null
+                    ? null
+                    : IconButton(
+                        key: ValueKey('tuneBot-${p.seat}'),
+                        tooltip: l10n.botBias,
+                        icon: Icon(biased.contains(p.seat) ? Icons.tune : Icons.tune_outlined,
+                            color: biased.contains(p.seat) ? theme.colorScheme.primary : null),
+                        onPressed: () => onTune!(p.seat),
+                      ))
                 : p.ready
                     ? Icon(Icons.check_circle,
                         key: ValueKey('ready-${p.seat}'), color: theme.colorScheme.primary, semanticLabel: l10n.ready)
@@ -182,4 +203,133 @@ Future<int?> pickSeatColor(BuildContext context, {required Set<int> taken, int? 
       actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.cancel))],
     ),
   );
+}
+
+/// Asks what a bot leans towards: the colors it favors, how strongly, and
+/// cards it forces, found by name among [cards]; null when dismissed.
+Future<BotBias?> botBiasDialog(
+  BuildContext context, {
+  required BotBias current,
+  required List<CardData> cards,
+  MtgCardInfo? Function(CardData card)? infoOf,
+}) =>
+    showDialog<BotBias>(
+      context: context,
+      builder: (context) => _BotBiasDialog(current: current, cards: cards, infoOf: infoOf),
+    );
+
+class _BotBiasDialog extends ConsumerStatefulWidget {
+  const _BotBiasDialog({required this.current, required this.cards, this.infoOf});
+
+  final BotBias current;
+  final List<CardData> cards;
+  final MtgCardInfo? Function(CardData card)? infoOf;
+
+  @override
+  ConsumerState<_BotBiasDialog> createState() => _BotBiasDialogState();
+}
+
+class _BotBiasDialogState extends ConsumerState<_BotBiasDialog> {
+  late var _bias = widget.current;
+  String _search = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final language = dataLanguage(ref, context);
+    String nameOf(CardData c) => shownName(ref, c, language);
+    final byId = {for (final c in widget.cards) c.id: c};
+    final query = _search.trim().toLowerCase();
+    final found = query.length < 2
+        ? const <CardData>[]
+        : widget.cards.where((c) => !_bias.cards.contains(c.id) && nameOf(c).toLowerCase().contains(query)).take(8).toList();
+    return AlertDialog(
+      title: Text(l10n.botBias),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l10n.botColors, style: theme.textTheme.labelLarge),
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 4,
+                children: [
+                  for (final c in const ['W', 'U', 'B', 'R', 'G'])
+                    FilterChip(
+                      key: ValueKey('biasColor-$c'),
+                      label: Text(valueLabel(l10n, c, game: Game.mtg)),
+                      selected: _bias.colors.contains(c),
+                      onSelected: (on) => setState(() {
+                        final next = {..._bias.colors};
+                        on ? next.add(c) : next.remove(c);
+                        _bias = _bias.copyWith(colors: next);
+                      }),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(l10n.botStrength, style: theme.textTheme.labelLarge),
+              Slider(
+                key: const Key('biasStrength'),
+                min: 0.1,
+                max: 1,
+                value: _bias.strength.clamp(0.1, 1.0),
+                onChanged: (v) => setState(() => _bias = _bias.copyWith(strength: v)),
+              ),
+              Text(l10n.botForced, style: theme.textTheme.labelLarge),
+              Text(l10n.botForcedHint, style: theme.textTheme.bodySmall),
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 4,
+                runSpacing: 4,
+                children: [
+                  for (final id in _bias.cards)
+                    if (byId[id] case final card?)
+                      InputChip(
+                        key: ValueKey('biasCard-$id'),
+                        label: Text(nameOf(card)),
+                        onDeleted: () => setState(() => _bias = _bias.copyWith(cards: {..._bias.cards}..remove(id))),
+                      ),
+                ],
+              ),
+              TextField(
+                key: const Key('biasSearch'),
+                decoration: InputDecoration(
+                  isDense: true,
+                  prefixIcon: const Icon(Icons.search, size: 18),
+                  hintText: l10n.botSearchCards,
+                  border: const OutlineInputBorder(),
+                ),
+                onChanged: (text) => setState(() => _search = text),
+              ),
+              for (final card in found)
+                ListTile(
+                  key: ValueKey('biasFound-${card.id}'),
+                  dense: true,
+                  title: Text(nameOf(card)),
+                  subtitle: Text(cardInfoLine(widget.infoOf?.call(card)) ?? ''),
+                  onTap: () => setState(() {
+                    _bias = _bias.copyWith(cards: {..._bias.cards, card.id});
+                    _search = '';
+                  }),
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          key: const Key('biasClear'),
+          onPressed: () => Navigator.pop(context, const BotBias()),
+          child: Text(l10n.botNoBias),
+        ),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.cancel)),
+        FilledButton(key: const Key('biasApply'), onPressed: () => Navigator.pop(context, _bias), child: Text(l10n.apply)),
+      ],
+    );
+  }
 }
