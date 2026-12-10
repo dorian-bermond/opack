@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/settings/card_languages.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../../shared/widgets/card_tile.dart';
 import '../../card_info/domain/card_info.dart';
 import '../../card_info/presentation/labels.dart';
 import '../../card_text/presentation/card_details_sheet.dart';
