@@ -45,7 +45,7 @@ dependencies:
   package_info_plus: ^10.2.2
   url_launcher: ^6.3.3
   material_ui: ^1.12.0
-
+  dartssh2: 4.3.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

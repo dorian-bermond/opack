@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opack/features/multiplayer/data/room_client.dart';
@@ -39,6 +40,7 @@ class _FakeProcess implements Process {
 }
 
 void main() {
+  libraryTunnelTests();
   final hosts = File('${Directory.systemTemp.path}/opack-tunnel-test/known_hosts');
 
   test('the public address is read out of what the service prints', () {
@@ -126,5 +128,23 @@ void main() {
     // No ssh on this device.
     final none = RoomTunnel(knownHosts: hosts, start: (_, _) => throw const ProcessException('ssh', []));
     await expectLater(none.open(1), throwsA(isA<RoomTunnelException>()));
+  });
+}
+
+void libraryTunnelTests() {
+  test('the service\'s host key is taken on first use, a different one refused after', () async {
+    final dir = await Directory.systemTemp.createTemp('opack-hosts-');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/known');
+    final key = Uint8List.fromList([1, 2, 3]);
+    expect(LibraryTunnel.acceptHostKey(file, 'ssh-ed25519', key), isTrue, reason: 'first use');
+    expect(file.readAsStringSync(), 'localhost.run ssh-ed25519 ${base64.encode(key)}\n');
+    expect(LibraryTunnel.acceptHostKey(file, 'ssh-ed25519', key), isTrue, reason: 'the same again');
+    expect(LibraryTunnel.acceptHostKey(file, 'ssh-ed25519', Uint8List.fromList([9])), isFalse, reason: 'another');
+    expect(LibraryTunnel.acceptHostKey(file, 'ssh-rsa', Uint8List.fromList([9])), isTrue, reason: 'another type, new');
+  });
+
+  test('the tunnel is available everywhere, the app carrying its own ssh', () async {
+    expect(await RoomTunnel.available(), isTrue);
   });
 }
