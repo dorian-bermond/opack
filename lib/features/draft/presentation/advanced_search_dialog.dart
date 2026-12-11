@@ -45,6 +45,21 @@ String queryFieldLabel(AppLocalizations l10n, String field, {Game? game}) => swi
 
 const _numberOps = ['=', '!=', '>', '>=', '<', '<='];
 
+/// The types a card is looked for by, as the type line names them.
+const mtgTypes = [
+  'creature',
+  'instant',
+  'sorcery',
+  'artifact',
+  'enchantment',
+  'planeswalker',
+  'battle',
+  'land',
+  'legendary',
+  'basic',
+  'token',
+];
+
 /// The ways a term holds: `:` and `-:` for every term, `=` and `<=` for
 /// colors.
 List<String> _termOps(String field) => field == 'c' ? const [':', '-:', '=', '<='] : const [':', '-:'];
@@ -243,6 +258,17 @@ class _AdvancedSearchDialogState extends State<_AdvancedSearchDialog> {
   /// colors toggled, or a type or keyword typed.
   Widget _valueEditor(AppLocalizations l10n, int i, _Condition c) => switch (c.field) {
         'c' => _ColorPicker(key: ValueKey('conditionValue-$i'), controller: c.value, l10n: l10n),
+        't' => DropdownButtonFormField<String>(
+            key: ValueKey('conditionValue-$i'),
+            initialValue: mtgTypes.contains(c.value.text) ? c.value.text : null,
+            isDense: true,
+            isExpanded: true,
+            items: [
+              for (final type in mtgTypes)
+                DropdownMenuItem(value: type, child: Text(type[0].toUpperCase() + type.substring(1))),
+            ],
+            onChanged: (v) => setState(() => c.value.text = v ?? ''),
+          ),
         'r' => DropdownButtonFormField<String>(
             key: ValueKey('conditionValue-$i'),
             initialValue: CardTerm.rarities.containsKey(c.value.text) ? c.value.text : null,

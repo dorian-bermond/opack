@@ -296,7 +296,19 @@ class _DraftPackViewState extends ConsumerState<DraftPackView> with TickerProvid
                   ),
           ),
           // The pool picked so far, in its zone along the bottom.
-          DraftPoolPanel(key: _panelKey, cards: widget.pool, play: widget.play, layout: widget.layout),
+          DraftPoolPanel(
+            key: _panelKey,
+            cards: widget.pool,
+            play: widget.play,
+            layout: widget.layout,
+            // A card of the pack dragged into the zone: picked, placed there.
+            onDrop: widget.enabled
+                ? (card) {
+                    setState(() => _preselected = null);
+                    widget.onPick(card);
+                  }
+                : null,
+          ),
         ],
       ),
     );

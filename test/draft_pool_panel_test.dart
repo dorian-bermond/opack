@@ -223,6 +223,22 @@ void main() {
     await tester.tap(find.byKey(const Key('advancedApply')));
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(find.byKey(const Key('draftPoolSearch'))).controller!.text, 'mv>=4 -c:rg');
+    // A type, picked from the list.
+    await tester.tap(find.byKey(const Key('draftPoolAdvanced')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('addCondition')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('conditionField-2-mv')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Type').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('conditionValue-2')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Creature').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('advancedApply')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byKey(const Key('draftPoolSearch'))).controller!.text, 'mv>=4 -c:rg t:creature');
     await tester.tap(find.byKey(const Key('draftPoolAdvanced')));
     await tester.pumpAndSettle();
     expect(tester.widget<FilterChip>(find.byKey(const ValueKey('color-g'))).selected, isTrue, reason: 'read back');
@@ -374,23 +390,27 @@ void mtgPiles() {
     expect(pick('X-1'), findsOneWidget);
   });
 
-  testWidgets('Yu-Gi-Oh! picks go to the pile of their kind: monsters, spells, traps', (tester) async {
+  testWidgets('Yu-Gi-Oh! picks go to the pile of their level or kind; the extra deck gets a row of its own', (tester) async {
     tester.view.physicalSize = const Size(1000, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    YgoCardInfo info(String name, String type, String frame) => YgoCardInfo.fromYgoprodeck({
+    YgoCardInfo info(String name, String type, String frame, {int level = 4}) => YgoCardInfo.fromYgoprodeck({
           'id': 1,
           'name': name,
           'type': type,
           'frameType': frame,
           'desc': '.',
-          if (frame == 'effect') ...{'race': 'Zombie', 'attribute': 'EARTH', 'level': 4, 'atk': 1, 'def': 1} else 'race': 'Normal',
+          if (frame == 'spell' || frame == 'trap')
+            'race': 'Normal'
+          else ...{'race': 'Zombie', 'attribute': 'EARTH', 'level': level, 'atk': 1, 'def': 1},
         });
     const cards = [
       CardData(id: 'Y-1', names: {'en': 'Mezuki'}, rarity: Rarity.common),
       CardData(id: 'Y-2', names: {'en': 'Pot'}, rarity: Rarity.common),
       CardData(id: 'Y-3', names: {'en': 'Hole'}, rarity: Rarity.common),
       CardData(id: 'Y-4', names: {'en': 'Gozuki'}, rarity: Rarity.common),
+      CardData(id: 'Y-5', names: {'en': 'Big'}, rarity: Rarity.common),
+      CardData(id: 'Y-6', names: {'en': 'Fused'}, rarity: Rarity.common),
     ];
     final pool = Pool.empty(Game.ygo, name: 'p', id: 'p').withSource(const CardsSource(cards), cards: cards);
     final container = await _mtgContainer(tester, {
@@ -398,6 +418,8 @@ void mtgPiles() {
       'Y-2': info('Pot', 'Spell Card', 'spell'),
       'Y-3': info('Hole', 'Trap Card', 'trap'),
       'Y-4': info('Gozuki', 'Effect Monster', 'effect'),
+      'Y-5': info('Big', 'Effect Monster', 'effect', level: 7),
+      'Y-6': info('Fused', 'Fusion Monster', 'fusion', level: 6),
     });
     final play = PlayPool.resolve(pool, sets: const {}, cubes: const {});
     // The layout handed in: the piles outlast the zone.
@@ -409,15 +431,27 @@ void mtgPiles() {
     await tester.pumpAndSettle();
     Finder inPile(int pile, int card) =>
         find.descendant(of: find.byKey(ValueKey('draftPile-$pile')), matching: find.byKey(ValueKey('draftPoolCard-$card')));
-    expect(inPile(0, 0), findsOneWidget, reason: 'a monster');
+    expect(inPile(0, 0), findsOneWidget, reason: 'a level 4 monster');
     expect(inPile(0, 3), findsOneWidget);
-    expect(inPile(1, 1), findsOneWidget, reason: 'a spell');
-    expect(inPile(2, 2), findsOneWidget, reason: 'a trap');
-    expect(find.text('Monster'), findsOneWidget);
-    expect(layout.rows.single.map((p) => p.cards.length), [2, 1, 1]);
-    // Two rows: the divider dragged gives the first row more.
-    await tester.tap(find.byKey(const Key('draftPoolNewRow')));
+    expect(inPile(2, 4), findsOneWidget, reason: 'a level 7 monster');
+    expect(inPile(3, 1), findsOneWidget, reason: 'a spell');
+    expect(inPile(4, 2), findsOneWidget, reason: 'a trap');
+    expect(find.text('Lv 1-4'), findsOneWidget);
+    // The fusion monster: a row of its own, a Fusion pile in it.
+    expect(layout.rows.length, 2);
+    expect(inPile(5, 5), findsOneWidget);
+    expect(find.text('Fusion'), findsOneWidget);
+    expect(layout.rows.first.map((p) => p.cards.length), [2, 0, 1, 1, 1]);
+    // A pile held and dropped on another goes right before it.
+    final grip = find.descendant(of: find.byKey(const ValueKey('draftPile-3')), matching: find.byIcon(Icons.drag_indicator));
+    final hold = await tester.startGesture(tester.getCenter(grip));
+    await tester.pump(DraftPoolPanel.holdToMove + const Duration(milliseconds: 100));
+    await hold.moveTo(tester.getCenter(find.byKey(const ValueKey('draftPile-0'))));
+    await tester.pump();
+    await hold.up();
     await tester.pumpAndSettle();
+    expect(layout.rows.first.map((p) => p.label), ['Spell', 'Lv 1-4', 'Lv 5-6', 'Lv 7+', 'Trap']);
+    // The divider between the rows dragged gives the first row more.
     final before = tester.getSize(find.byKey(const ValueKey('draftPoolVoid-0'))).height;
     await tester.drag(find.byKey(const ValueKey('draftRowDivider-1')), const Offset(0, 80));
     await tester.pumpAndSettle();
@@ -430,7 +464,7 @@ void mtgPiles() {
       Scaffold(body: DraftPoolPanel(cards: cards, play: play, layout: layout, fill: true)),
     ));
     await tester.pumpAndSettle();
-    expect(inPile(2, 2), findsOneWidget, reason: 'kept');
+    expect(inPile(4, 2), findsOneWidget, reason: 'kept, the piles as reordered');
   });
 
   testWidgets('a click sets a card of the pack apart, a second click picks it, a right-click shows it', (tester) async {
