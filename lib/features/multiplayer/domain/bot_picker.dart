@@ -11,7 +11,11 @@ import '../../catalog/domain/models.dart';
 /// the host's own), cards it forces, and how strongly ([strength] from
 /// 0, not at all, to 1).
 class BotBias {
-  const BotBias({this.colors = const {}, this.tags = const {}, this.cards = const {}, this.strength = 0.5});
+  const BotBias({this.colors = const {}, this.tags = const {}, this.cards = const {}, this.strength = 0.5, this.name});
+
+  /// What the bot is called, given its leaning (made up from it, or the
+  /// host's own); null, the plain "Bot n".
+  final String? name;
 
   /// Color letters (W, U, B, R, G) the bot favors; nothing, no leaning.
   final Set<String> colors;
@@ -23,14 +27,22 @@ class BotBias {
   final Set<String> cards;
   final double strength;
 
-  bool get isEmpty => colors.isEmpty && tags.isEmpty && cards.isEmpty;
+  bool get isEmpty => colors.isEmpty && tags.isEmpty && cards.isEmpty && name == null;
 
-  BotBias copyWith({Set<String>? colors, Set<String>? tags, Set<String>? cards, double? strength}) => BotBias(
+  /// How strongly it leans, in three steps: 0 slight, 1 plain, 2 strong.
+  int get degree => strength < 0.34 ? 0 : (strength < 0.67 ? 1 : 2);
+
+  BotBias copyWith({Set<String>? colors, Set<String>? tags, Set<String>? cards, double? strength, String? name}) =>
+      BotBias(
         colors: colors ?? this.colors,
         tags: tags ?? this.tags,
         cards: cards ?? this.cards,
         strength: strength ?? this.strength,
+        name: name ?? this.name,
       );
+
+  /// The same leaning under no name of its own.
+  BotBias unnamed() => BotBias(colors: colors, tags: tags, cards: cards, strength: strength);
 
   /// What a card's rating is multiplied by: a forced card well above
   /// everything, a card of the favored colors up, one of other colors

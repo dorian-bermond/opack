@@ -12,6 +12,7 @@ import '../../../core/settings/saved_setting.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/images/card_image_cache.dart';
 import '../../../shared/widgets/folding_card.dart';
+import '../../card_text/presentation/card_details_sheet.dart';
 import '../../catalog/domain/models.dart';
 import '../../draft/presentation/draft_pool_panel.dart';
 import '../../pools/domain/play_pool.dart';
@@ -304,6 +305,16 @@ class _RoomState extends ConsumerState<_Room> {
       if (infos?[card.id] case final MtgCardInfo info) return info;
     }
     return null;
+  }
+
+  /// A card's name as shown, by id, among the pools' cards.
+  String _cardName(String id) {
+    for (final play in _plays) {
+      for (final e in play.entries) {
+        if (e.card.id == id) return shownName(ref, e.card, dataLanguage(ref, context));
+      }
+    }
+    return id;
   }
 
   /// The tags a card carries, in whichever pool holds it.
@@ -712,6 +723,11 @@ class _RoomState extends ConsumerState<_Room> {
                 players: state.players,
                 self: host.hostSeat,
                 biased: host.botBiases.keys.toSet(),
+                canTune: _plays.isNotEmpty,
+                leanings: {
+                  for (final MapEntry(key: seat, value: bias) in host.botBiases.entries)
+                    seat: ?botLeaningLine(l10n, bias, nameOf: _cardName),
+                },
                 onTune: (seat) => _tuneBot(host, seat),
               ),
               // Who is set: the game starts once everyone is.

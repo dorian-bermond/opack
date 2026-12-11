@@ -16,12 +16,26 @@ import '../domain/protocol.dart';
 /// each bot offers to set what it leans towards, the [biased] ones shown
 /// as leaning already.
 class PlayersList extends StatelessWidget {
-  const PlayersList({super.key, required this.players, this.self, this.onTune, this.biased = const {}});
+  const PlayersList({
+    super.key,
+    required this.players,
+    this.self,
+    this.onTune,
+    this.biased = const {},
+    this.leanings = const {},
+    this.canTune = true,
+  });
 
   final List<RoomPlayer> players;
   final int? self;
   final void Function(int seat)? onTune;
   final Set<int> biased;
+
+  /// What each bot leans towards, in a line under its name.
+  final Map<int, String> leanings;
+
+  /// Whether the bots may be tuned now (not before a pool is chosen).
+  final bool canTune;
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +56,7 @@ class PlayersList extends StatelessWidget {
             ),
             title: Text(p.name + (p.seat == self ? ' (${l10n.you})' : '')),
             subtitle: p.bot
-                ? Text(l10n.bot)
+                ? Text(leanings[p.seat] ?? l10n.bot, key: ValueKey('leaning-${p.seat}'))
                 : p.connected
                     ? null
                     : Text(l10n.disconnected, style: TextStyle(color: theme.colorScheme.error)),
@@ -56,7 +70,7 @@ class PlayersList extends StatelessWidget {
                         tooltip: l10n.botBias,
                         icon: Icon(biased.contains(p.seat) ? Icons.tune : Icons.tune_outlined,
                             color: biased.contains(p.seat) ? theme.colorScheme.primary : null),
-                        onPressed: () => onTune!(p.seat),
+                        onPressed: canTune ? () => onTune!(p.seat) : null,
                       ))
                 : p.ready
                     ? Icon(Icons.check_circle,
@@ -238,6 +252,35 @@ class _BotBiasDialogState extends ConsumerState<_BotBiasDialog> {
   late var _bias = widget.current;
   String _search = '';
 
+  /// The bot's name: made up from its leaning until the host writes one.
+  late final _name = TextEditingController(text: widget.current.name ?? '');
+  late bool _nameEdited = widget.current.name != null;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  /// A change of leaning: the name follows unless the host wrote it.
+  void _lean(BotBias next) => setState(() {
+        _bias = next;
+        if (!_nameEdited) {
+          _name.text = botAutoName(AppLocalizations.of(context), next, nameOf: _cardName) ?? '';
+        }
+      });
+
+  String _cardName(String id) {
+    final card = widget.cards.where((c) => c.id == id).firstOrNull;
+    return card == null ? id : shownName(ref, card, dataLanguage(ref, context));
+  }
+
+  /// What the dialog answers: the leaning, named as the field reads.
+  BotBias get _result {
+    final name = _name.text.trim();
+    return name.isEmpty ? _bias.unnamed() : _bias.copyWith(name: name);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -258,6 +301,18 @@ class _BotBiasDialogState extends ConsumerState<_BotBiasDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              TextField(
+                key: const Key('biasName'),
+                controller: _name,
+                decoration: InputDecoration(
+                  isDense: true,
+                  labelText: l10n.botName,
+                  hintText: l10n.botNameHint,
+                  border: const OutlineInputBorder(),
+                ),
+                onChanged: (_) => _nameEdited = true,
+              ),
+              const SizedBox(height: 12),
               // Colors are Magic's; the pool's tags serve every game.
               if (widget.game == null || widget.game == Game.mtg) ...[
                 Text(l10n.botColors, style: theme.textTheme.labelLarge),
@@ -270,11 +325,11 @@ class _BotBiasDialogState extends ConsumerState<_BotBiasDialog> {
                         key: ValueKey('biasColor-$c'),
                         label: Text(valueLabel(l10n, c, game: Game.mtg)),
                         selected: _bias.colors.contains(c),
-                        onSelected: (on) => setState(() {
+                        onSelected: (on) {
                           final next = {..._bias.colors};
                           on ? next.add(c) : next.remove(c);
-                          _bias = _bias.copyWith(colors: next);
-                        }),
+                          _lean(_bias.copyWith(colors: next));
+                        },
                       ),
                   ],
                 ),
@@ -293,11 +348,11 @@ class _BotBiasDialogState extends ConsumerState<_BotBiasDialog> {
                         key: ValueKey('biasTag-$tag'),
                         label: Text(tagLabel(l10n, tag)),
                         selected: _bias.tags.contains(tag),
-                        onSelected: (on) => setState(() {
+                        onSelected: (on) {
                           final next = {..._bias.tags};
                           on ? next.add(tag) : next.remove(tag);
-                          _bias = _bias.copyWith(tags: next);
-                        }),
+                          _lean(_bias.copyWith(tags: next));
+                        },
                       ),
                   ],
                 ),
@@ -309,7 +364,7 @@ class _BotBiasDialogState extends ConsumerState<_BotBiasDialog> {
                 min: 0.1,
                 max: 1,
                 value: _bias.strength.clamp(0.1, 1.0),
-                onChanged: (v) => setState(() => _bias = _bias.copyWith(strength: v)),
+                onChanged: (v) => _lean(_bias.copyWith(strength: v)),
               ),
               Text(l10n.botForced, style: theme.textTheme.labelLarge),
               Text(l10n.botForcedHint, style: theme.textTheme.bodySmall),
@@ -323,7 +378,7 @@ class _BotBiasDialogState extends ConsumerState<_BotBiasDialog> {
                       InputChip(
                         key: ValueKey('biasCard-$id'),
                         label: Text(nameOf(card)),
-                        onDeleted: () => setState(() => _bias = _bias.copyWith(cards: {..._bias.cards}..remove(id))),
+                        onDeleted: () => _lean(_bias.copyWith(cards: {..._bias.cards}..remove(id))),
                       ),
                 ],
               ),
@@ -343,10 +398,10 @@ class _BotBiasDialogState extends ConsumerState<_BotBiasDialog> {
                   dense: true,
                   title: Text(nameOf(card)),
                   subtitle: Text(cardInfoLine(widget.infoOf?.call(card)) ?? ''),
-                  onTap: () => setState(() {
-                    _bias = _bias.copyWith(cards: {..._bias.cards, card.id});
+                  onTap: () {
                     _search = '';
-                  }),
+                    _lean(_bias.copyWith(cards: {..._bias.cards, card.id}));
+                  },
                 ),
             ],
           ),
@@ -359,8 +414,46 @@ class _BotBiasDialogState extends ConsumerState<_BotBiasDialog> {
           child: Text(l10n.botNoBias),
         ),
         TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.cancel)),
-        FilledButton(key: const Key('biasApply'), onPressed: () => Navigator.pop(context, _bias), child: Text(l10n.apply)),
+        FilledButton(key: const Key('biasApply'), onPressed: () => Navigator.pop(context, _result), child: Text(l10n.apply)),
       ],
     );
   }
+}
+
+/// What a leaning goes by: the first of its colors, tags or forced cards
+/// (the first of them named by [nameOf]), the thing it leans towards.
+String? _leaningThing(AppLocalizations l10n, BotBias bias, {required String Function(String id) nameOf}) {
+  if (bias.colors.isNotEmpty) {
+    return [for (final c in const ['W', 'U', 'B', 'R', 'G']) if (bias.colors.contains(c)) valueLabel(l10n, c, game: Game.mtg)]
+        .join('-');
+  }
+  if (bias.tags.isNotEmpty) return tagLabel(l10n, bias.tags.first);
+  if (bias.cards.isNotEmpty) return nameOf(bias.cards.first);
+  return null;
+}
+
+/// A name made up from a leaning, by how strong it is: "White-obsessed",
+/// "Rare fan", "Bolt-curious"; null when it leans nowhere.
+String? botAutoName(AppLocalizations l10n, BotBias bias, {required String Function(String id) nameOf}) {
+  final thing = _leaningThing(l10n, bias, nameOf: nameOf);
+  if (thing == null) return null;
+  return switch (bias.degree) {
+    0 => l10n.botNameSlight(thing),
+    1 => l10n.botNamePlain(thing),
+    _ => l10n.botNameStrong(thing),
+  };
+}
+
+/// A leaning in a line: how strongly, what colors, what tags, what cards.
+String? botLeaningLine(AppLocalizations l10n, BotBias bias, {required String Function(String id) nameOf}) {
+  if (bias.colors.isEmpty && bias.tags.isEmpty && bias.cards.isEmpty) return null;
+  final how = switch (bias.degree) { 0 => l10n.leansSlightly, 1 => l10n.leansPlainly, _ => l10n.leansStrongly };
+  final parts = [
+    if (bias.colors.isNotEmpty)
+      [for (final c in const ['W', 'U', 'B', 'R', 'G']) if (bias.colors.contains(c)) valueLabel(l10n, c, game: Game.mtg)]
+          .join(', '),
+    if (bias.tags.isNotEmpty) bias.tags.map((t) => tagLabel(l10n, t)).join(', '),
+    if (bias.cards.isNotEmpty) l10n.forcesCards(bias.cards.map(nameOf).join(', ')),
+  ];
+  return '$how ${parts.join(' · ')}';
 }

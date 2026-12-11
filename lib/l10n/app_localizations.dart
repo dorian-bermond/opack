@@ -491,6 +491,60 @@ abstract class AppLocalizations {
   /// **'How strongly'**
   String get botStrength;
 
+  /// No description provided for @botName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get botName;
+
+  /// No description provided for @botNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Made up from its leaning until you write one'**
+  String get botNameHint;
+
+  /// No description provided for @botNameSlight.
+  ///
+  /// In en, this message translates to:
+  /// **'{thing}-curious'**
+  String botNameSlight(String thing);
+
+  /// No description provided for @botNamePlain.
+  ///
+  /// In en, this message translates to:
+  /// **'{thing} fan'**
+  String botNamePlain(String thing);
+
+  /// No description provided for @botNameStrong.
+  ///
+  /// In en, this message translates to:
+  /// **'{thing}-obsessed'**
+  String botNameStrong(String thing);
+
+  /// No description provided for @leansSlightly.
+  ///
+  /// In en, this message translates to:
+  /// **'Slightly favors'**
+  String get leansSlightly;
+
+  /// No description provided for @leansPlainly.
+  ///
+  /// In en, this message translates to:
+  /// **'Favors'**
+  String get leansPlainly;
+
+  /// No description provided for @leansStrongly.
+  ///
+  /// In en, this message translates to:
+  /// **'Strongly favors'**
+  String get leansStrongly;
+
+  /// No description provided for @forcesCards.
+  ///
+  /// In en, this message translates to:
+  /// **'forces {cards}'**
+  String forcesCards(String cards);
+
   /// No description provided for @botTags.
   ///
   /// In en, this message translates to:

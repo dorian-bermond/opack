@@ -222,6 +222,41 @@ class AppLocalizationsEn extends AppLocalizations {
   String get botStrength => 'How strongly';
 
   @override
+  String get botName => 'Name';
+
+  @override
+  String get botNameHint => 'Made up from its leaning until you write one';
+
+  @override
+  String botNameSlight(String thing) {
+    return '$thing-curious';
+  }
+
+  @override
+  String botNamePlain(String thing) {
+    return '$thing fan';
+  }
+
+  @override
+  String botNameStrong(String thing) {
+    return '$thing-obsessed';
+  }
+
+  @override
+  String get leansSlightly => 'Slightly favors';
+
+  @override
+  String get leansPlainly => 'Favors';
+
+  @override
+  String get leansStrongly => 'Strongly favors';
+
+  @override
+  String forcesCards(String cards) {
+    return 'forces $cards';
+  }
+
+  @override
   String get botTags => 'Tags it favors';
 
   @override

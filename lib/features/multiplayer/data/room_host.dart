@@ -402,7 +402,14 @@ class RoomHost {
         (seat: c.seat, name: c.name, bot: false, connected: c.connected, ready: c.ready, color: c.color),
       for (var seat = 0; seat < seats; seat++)
         if (!humans.contains(seat))
-          (seat: seat, name: 'Bot $seat', bot: true, connected: true, ready: true, color: _colorOfBot(seat)),
+          (
+            seat: seat,
+            name: botBiases[seat]?.name ?? 'Bot $seat',
+            bot: true,
+            connected: true,
+            ready: true,
+            color: _colorOfBot(seat)
+          ),
     ]..sort((a, b) => a.seat - b.seat);
   }
 

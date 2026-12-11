@@ -132,6 +132,8 @@ void main() {
     await tester.tap(find.text('Hot seat'));
     await tester.pumpAndSettle();
     await toRoom(tester);
+    // No pool yet: the bots are there (a draft, eight seats) but not to tune.
+    expect(tester.widget<IconButton>(find.byKey(const ValueKey('tuneBot-2'))).onPressed, isNull);
     await choosePool(tester, 'Circuit');
     // Two people, four seats: two bots.
     for (var i = 0; i < 4; i++) {
@@ -166,6 +168,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<Icon>(find.descendant(of: find.byKey(const ValueKey('tuneBot-0')), matching: find.byType(Icon))).icon, Icons.tune,
         reason: 'shown as leaning');
+    // Named after its leaning, the leaning told under the name.
+    expect(find.text('Rarity: Rare fan'), findsNWidgets(2), reason: 'in the list and at the table');
+    expect(find.textContaining('Favors Rarity: Rare · forces Gateway Dragon'), findsOneWidget);
+    // The host writes a name of their own: it stays.
+    await tester.tap(find.byKey(const ValueKey('tuneBot-0')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('biasName')), 'Rarity Rick');
+    await tester.tap(find.byKey(const ValueKey('biasTag-rarity:rare')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('biasApply')));
+    await tester.pumpAndSettle();
+    expect(find.text('Rarity Rick'), findsNWidgets(2));
     await tester.tap(find.byKey(const Key('hostStart')));
     await settleLoading(tester);
     expect(find.text('Player 1 of 2'), findsWidgets);

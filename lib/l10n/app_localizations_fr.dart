@@ -226,6 +226,42 @@ class AppLocalizationsFr extends AppLocalizations {
   String get botStrength => 'À quel point';
 
   @override
+  String get botName => 'Nom';
+
+  @override
+  String get botNameHint =>
+      'Tiré de son penchant tant que vous n\'en écrivez pas un';
+
+  @override
+  String botNameSlight(String thing) {
+    return 'Curieux de $thing';
+  }
+
+  @override
+  String botNamePlain(String thing) {
+    return 'Fan de $thing';
+  }
+
+  @override
+  String botNameStrong(String thing) {
+    return 'Obsédé par $thing';
+  }
+
+  @override
+  String get leansSlightly => 'Privilégie un peu';
+
+  @override
+  String get leansPlainly => 'Privilégie';
+
+  @override
+  String get leansStrongly => 'Privilégie fortement';
+
+  @override
+  String forcesCards(String cards) {
+    return 'force $cards';
+  }
+
+  @override
   String get botTags => 'Étiquettes qu\'il privilégie';
 
   @override
