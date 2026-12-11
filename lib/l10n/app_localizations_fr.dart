@@ -61,15 +61,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get playSolo => 'Solo';
 
   @override
-  String get playSoloHint =>
-      'Vous seul, des bots aux autres places d\'un draft.';
+  String get playSoloHint => 'Vous seul, des bots aux autres places d\'un draft.';
 
   @override
   String get playHotseat => 'Chacun son tour';
 
   @override
-  String get playHotseatHint =>
-      'Plusieurs joueurs sur cet appareil, qui se le passent.';
+  String get playHotseatHint => 'Plusieurs joueurs sur cet appareil, qui se le passent.';
 
   @override
   String get playOnline => 'En ligne';
@@ -107,8 +105,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sourceChaos => 'Chaos';
 
   @override
-  String get chaosHint =>
-      'Chaque booster vient d\'un pool tiré au sort parmi ceux cochés.';
+  String get chaosHint => 'Chaque booster vient d\'un pool tiré au sort parmi ceux cochés.';
 
   @override
   String get chaosPools => 'Pools où piocher';
@@ -117,8 +114,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get choosePool => 'Pool';
 
   @override
-  String get noFormatOfKind =>
-      'Ce pool n\'a pas de format de ce type : ajoutez-en un depuis sa page des formats.';
+  String get noFormatOfKind => 'Ce pool n\'a pas de format de ce type : ajoutez-en un depuis sa page des formats.';
 
   @override
   String get boostersPerPlayer => 'Boosters par joueur';
@@ -143,16 +139,14 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get takeDevice =>
-      'Prenez l\'appareil ; les autres détournent le regard.';
+  String get takeDevice => 'Prenez l\'appareil ; les autres détournent le regard.';
 
   @override
   String get seatTableHint =>
       'Touchez une place, puis une autre, pour les échanger ; appuyez longuement sur une place pour choisir sa couleur.';
 
   @override
-  String get seatColorHint =>
-      'Appuyez longuement sur votre place pour choisir votre couleur.';
+  String get seatColorHint => 'Appuyez longuement sur votre place pour choisir votre couleur.';
 
   @override
   String get pickColor => 'Choisir une couleur';
@@ -171,8 +165,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get unplacedNoTag => 'Aucune étiquette';
 
   @override
-  String get passDirection =>
-      'Les boosters tournent dans ce sens au premier tour';
+  String get passDirection => 'Les boosters tournent dans ce sens au premier tour';
 
   @override
   String get showMe => 'Me montrer';
@@ -226,11 +219,38 @@ class AppLocalizationsFr extends AppLocalizations {
   String get botStrength => 'À quel point';
 
   @override
+  String get draftHistory => 'Historique';
+
+  @override
+  String get draftWheel =>
+      'Ce qui a tourné : les cartes que les autres ont prises dans ce booster depuis votre dernier passage';
+
+  @override
+  String get poolsOverview => 'Le pool de chacun';
+
+  @override
+  String get synchronousDraft => 'Draft synchrone';
+
+  @override
+  String get synchronousDraftHint =>
+      'Les boosters passent ensemble une fois que tout le monde a choisi ; sinon chaque booster passe dès que celui qui le tient a choisi, et peut faire la queue.';
+
+  @override
+  String get undoPick => 'Annuler le dernier choix (Ctrl+Z)';
+
+  @override
+  String get nothingYet => 'Rien pour l\'instant';
+
+  @override
+  String packOfRound(int round, int pick) {
+    return 'Tour $round · Booster $pick';
+  }
+
+  @override
   String get botName => 'Nom';
 
   @override
-  String get botNameHint =>
-      'Tiré de son penchant tant que vous n\'en écrivez pas un';
+  String get botNameHint => 'Tiré de son penchant tant que vous n\'en écrivez pas un';
 
   @override
   String botNameSlight(String thing) {
@@ -265,15 +285,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get botTags => 'Étiquettes qu\'il privilégie';
 
   @override
-  String get botTagsHint =>
-      'Une carte portant l\'une de ces étiquettes du pool est mieux notée.';
+  String get botTagsHint => 'Une carte portant l\'une de ces étiquettes du pool est mieux notée.';
 
   @override
   String get botForced => 'Cartes qu\'il force';
 
   @override
-  String get botForcedHint =>
-      'Prises avant tout le reste quand il les voit dans un booster.';
+  String get botForcedHint => 'Prises avant tout le reste quand il les voit dans un booster.';
 
   @override
   String get botSearchCards => 'Chercher une carte des pools';
@@ -282,8 +300,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get botNoBias => 'Aucun penchant';
 
   @override
-  String get cubeCobraBotsSetting =>
-      'Les bots choisissent comme ceux de CubeCobra';
+  String get cubeCobraBotsSetting => 'Les bots choisissent comme ceux de CubeCobra';
 
   @override
   String get cubeCobraBotsHint =>
@@ -299,8 +316,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get roomCode => 'Code de la partie';
 
   @override
-  String get noAddress =>
-      'Aucune adresse réseau trouvée : le Wi-Fi est-il allumé ?';
+  String get noAddress => 'Aucune adresse réseau trouvée : le Wi-Fi est-il allumé ?';
 
   @override
   String get copy => 'Copier';
@@ -326,8 +342,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get seatsHint =>
-      'Les sièges que personne ne prend sont joués par des bots.';
+  String get seatsHint => 'Les sièges que personne ne prend sont joués par des bots.';
 
   @override
   String get openRoom => 'Ouvrir la partie';
@@ -350,8 +365,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get roomClosed => 'La partie est fermée.';
 
   @override
-  String get roomTooSmall =>
-      'Le pool ne peut pas fournir assez de boosters pour autant de joueurs.';
+  String get roomTooSmall => 'Le pool ne peut pas fournir assez de boosters pour autant de joueurs.';
 
   @override
   String connectionFailed(String error) {
@@ -365,8 +379,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get roomStarted => 'la partie a déjà commencé';
 
   @override
-  String get tapToOpen =>
-      'Touchez le booster, ou déchirez-le d\'un trait, pour l\'ouvrir';
+  String get tapToOpen => 'Touchez le booster, ou déchirez-le d\'un trait, pour l\'ouvrir';
 
   @override
   String get revealAll => 'Tout révéler';
@@ -412,12 +425,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get openingSwipe => 'Pile : glissez carte par carte';
 
   @override
-  String get swipeToReveal =>
-      'Touchez ou glissez la carte pour voir la suivante';
+  String get swipeToReveal => 'Touchez ou glissez la carte pour voir la suivante';
 
   @override
-  String get swipeAsideHint =>
-      'Glissez à gauche pour mettre la carte en réserve, à droite (ou touchez) pour la garder';
+  String get swipeAsideHint => 'Glissez à gauche pour mettre la carte en réserve, à droite (ou touchez) pour la garder';
 
   @override
   String cardsLeft(int count) {
@@ -459,23 +470,13 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String cardsCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count cartes',
-      one: '1 carte',
-    );
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count cartes', one: '1 carte');
     return '$_temp0';
   }
 
   @override
   String packsCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count boosters',
-      one: '1 booster',
-    );
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count boosters', one: '1 booster');
     return '$_temp0';
   }
 
@@ -491,8 +492,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get yourPool => 'Votre pool';
 
   @override
-  String get draftPoolSearchHint =>
-      'Recherche : mots, mv>4, power=5, atk>=2000…';
+  String get draftPoolSearchHint => 'Recherche : mots, mv>4, power=5, atk>=2000…';
 
   @override
   String get fieldLoyalty => 'Loyauté';
@@ -516,8 +516,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get termWithin => 'parmi';
 
   @override
-  String get autoFit =>
-      'Automatique : les cartes remplissent la place au-dessus du pool';
+  String get autoFit => 'Automatique : les cartes remplissent la place au-dessus du pool';
 
   @override
   String get searchWords => 'Mots du nom ou du texte';
@@ -535,8 +534,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get trashPile => 'Défausse';
 
   @override
-  String get holdToMovePile =>
-      'Maintenez pour déplacer toute la pile vers une autre rangée';
+  String get holdToMovePile => 'Maintenez pour déplacer toute la pile vers une autre rangée';
 
   @override
   String pileOf(int count) {
@@ -560,16 +558,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get exitTitle => 'Quitter ?';
 
   @override
-  String get exitSealed =>
-      'Ce pool scellé disparaît en partant : ses cartes ne sont pas gardées. Quitter quand même ?';
+  String get exitSealed => 'Ce pool scellé disparaît en partant : ses cartes ne sont pas gardées. Quitter quand même ?';
 
   @override
-  String get exitDraft =>
-      'Ce draft s\'arrête ici : vos choix ne sont pas gardés. Quitter quand même ?';
+  String get exitDraft => 'Ce draft s\'arrête ici : vos choix ne sont pas gardés. Quitter quand même ?';
 
   @override
-  String get exitDraftDone =>
-      'Ce pool drafté n\'est pas gardé une fois quitté. Quitter quand même ?';
+  String get exitDraftDone => 'Ce pool drafté n\'est pas gardé une fois quitté. Quitter quand même ?';
 
   @override
   String get rarityCommon => 'Commune';
@@ -666,8 +661,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get poolCustom => 'Personnalisé';
 
   @override
-  String get poolOpenDescription =>
-      'Préréglage : toutes les cartes en illimité, comme dans des boosters';
+  String get poolOpenDescription => 'Préréglage : toutes les cartes en illimité, comme dans des boosters';
 
   @override
   String get poolClosedDescription =>
@@ -701,8 +695,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get poolNoSources => 'Aucune carte pour l\'instant';
 
   @override
-  String get poolEmptyHint =>
-      'Ce pool n\'a pas encore de cartes. Modifiez-le pour ajouter une extension ou un cube.';
+  String get poolEmptyHint => 'Ce pool n\'a pas encore de cartes. Modifiez-le pour ajouter une extension ou un cube.';
 
   @override
   String packsLeft(int count) {
@@ -780,12 +773,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String packsAvailable(int count, int packSize) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count boosters',
-      one: '1 booster',
-    );
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count boosters', one: '1 booster');
     return '$_temp0 de $packSize cartes disponibles';
   }
 
@@ -1000,8 +988,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get statsTable => 'Tableau';
 
   @override
-  String get statsAveragesHint =>
-      'Les moyennes d\'une caractéristique sur les cartes qui l\'ont, par groupe.';
+  String get statsAveragesHint => 'Les moyennes d\'une caractéristique sur les cartes qui l\'ont, par groupe.';
 
   @override
   String get statsTableHint =>
@@ -1075,8 +1062,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get fetchingCardData => 'Téléchargement des détails…';
 
   @override
-  String get fetchCardDataFailed =>
-      'Téléchargement impossible. Vérifiez la connexion et réessayez.';
+  String get fetchCardDataFailed => 'Téléchargement impossible. Vérifiez la connexion et réessayez.';
 
   @override
   String averageValue(String value) {
@@ -1297,8 +1283,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get noResults => 'Aucune carte trouvée.';
 
   @override
-  String get moreResults =>
-      'Il y a d\'autres résultats : affinez la recherche.';
+  String get moreResults => 'Il y a d\'autres résultats : affinez la recherche.';
 
   @override
   String get sideboard => 'Réserve';
@@ -1373,8 +1358,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get cardName => 'Nom de la carte';
 
   @override
-  String get editCardHint =>
-      'Changez n\'importe quel champ pour ce pool ; l\'original reste et revient à la demande.';
+  String get editCardHint => 'Changez n\'importe quel champ pour ce pool ; l\'original reste et revient à la demande.';
 
   @override
   String revertField(String value) {
@@ -1487,8 +1471,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get importPoolInvalid => 'Ce n\'est pas un fichier de pool Opack.';
 
   @override
-  String get boosterPictureHint =>
-      'Le paquet montré à l\'ouverture : l\'image de l\'extension, ou une des vôtres.';
+  String get boosterPictureHint => 'Le paquet montré à l\'ouverture : l\'image de l\'extension, ou une des vôtres.';
 
   @override
   String get choosePicture => 'Choisir une image';
@@ -1500,8 +1483,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get rarityColorsSetting => 'Couleurs des raretés';
 
   @override
-  String get rarityColorsHint =>
-      'La couleur de la marque et du tier de chaque rareté. Touchez-en une pour la changer.';
+  String get rarityColorsHint => 'La couleur de la marque et du tier de chaque rareté. Touchez-en une pour la changer.';
 
   @override
   String get colorDefault => 'Par défaut';
@@ -1595,8 +1577,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get batchTags => 'Tags pour tout le lot';
 
   @override
-  String get batchTagsHint =>
-      'Chaque carte importée reçoit chaque tag coché ; saisissez un nom pour en créer un.';
+  String get batchTagsHint => 'Chaque carte importée reçoit chaque tag coché ; saisissez un nom pour en créer un.';
 
   @override
   String get batchAdd => 'Ajouter au pool';
@@ -1623,8 +1604,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get deleteValue => 'Supprimer la valeur';
 
   @override
-  String get qualityValuesHintAscending =>
-      'La plus basse en premier, dans l\'ordre où elles s\'afficheront.';
+  String get qualityValuesHintAscending => 'La plus basse en premier, dans l\'ordre où elles s\'afficheront.';
 
   @override
   String get qualityOrder => 'Ordre des valeurs';
@@ -1674,15 +1654,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get hoverPreviewNone => 'Aucun aperçu';
 
   @override
-  String get copiesBadgeSetting =>
-      'Badge d\'exemplaires sur les images de cartes';
+  String get copiesBadgeSetting => 'Badge d\'exemplaires sur les images de cartes';
 
   @override
   String get copiesBadgeNone => 'Jamais';
 
   @override
-  String get copiesBadgeChanged =>
-      'Seulement sur les cartes modifiées par rapport au préréglage';
+  String get copiesBadgeChanged => 'Seulement sur les cartes modifiées par rapport au préréglage';
 
   @override
   String get copiesBadgeAlways => 'Toujours';
@@ -1767,8 +1745,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get tagModes => 'Tags et valeurs';
 
   @override
-  String get basketsHint =>
-      'Glissez une carte sur un panier pour lui donner ce tag. Ctrl+Z annule le dernier dépôt.';
+  String get basketsHint => 'Glissez une carte sur un panier pour lui donner ce tag. Ctrl+Z annule le dernier dépôt.';
 
   @override
   String get undo => 'Annuler';
@@ -1789,15 +1766,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get poolDetails => 'Détails du pool';
 
   @override
-  String get tagChipHint =>
-      'Touchez un tag pour choisir ses cartes dans l\'éditeur.';
+  String get tagChipHint => 'Touchez un tag pour choisir ses cartes dans l\'éditeur.';
 
   @override
   String get searchPanel => 'Chercher des cartes à ajouter';
 
   @override
-  String get searchPanelHint =>
-      'Touchez une carte pour l\'ajouter au pool ; touchez-la encore pour la retirer.';
+  String get searchPanelHint => 'Touchez une carte pour l\'ajouter au pool ; touchez-la encore pour la retirer.';
 
   @override
   String get cardInPool => 'Dans le pool';
@@ -1910,12 +1885,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String filtersCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count filtres',
-      one: '1 filtre',
-    );
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count filtres', one: '1 filtre');
     return '$_temp0';
   }
 
@@ -1937,8 +1907,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get deleteTagAffects =>
-      'Ces emplacements de booster en tirent des cartes et vont changer :';
+  String get deleteTagAffects => 'Ces emplacements de booster en tirent des cartes et vont changer :';
 
   @override
   String get prefillFrom => 'Préremplir à nouveau';
@@ -2023,12 +1992,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String formatSummary(String kind, int packs) {
-    String _temp0 = intl.Intl.pluralLogic(
-      packs,
-      locale: localeName,
-      other: '$packs boosters',
-      one: '1 booster',
-    );
+    String _temp0 = intl.Intl.pluralLogic(packs, locale: localeName, other: '$packs boosters', one: '1 booster');
     return '$kind · $_temp0';
   }
 
@@ -2071,8 +2035,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get versionsFailed => 'Les impressions n\'ont pas pu être récupérées.';
 
   @override
-  String get noVersionFound =>
-      'Aucune impression n\'est connue pour cette carte.';
+  String get noVersionFound => 'Aucune impression n\'est connue pour cette carte.';
 
   @override
   String get rendering => 'Dessin de la carte…';
@@ -2081,12 +2044,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get chooseArtwork => 'Changer l\'illustration';
 
   @override
-  String get noArtworkFound =>
-      'Aucune autre illustration n\'est connue pour cette carte.';
+  String get noArtworkFound => 'Aucune autre illustration n\'est connue pour cette carte.';
 
   @override
-  String get artworksFailed =>
-      'Les illustrations n\'ont pas pu être récupérées.';
+  String get artworksFailed => 'Les illustrations n\'ont pas pu être récupérées.';
 
   @override
   String get uploadArtwork => 'Image personnelle';
@@ -2095,8 +2056,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get cropArtworkTitle => 'Cadrer l\'illustration';
 
   @override
-  String get cropArtworkHint =>
-      'Déplacez et zoomez : ce que montre le carré est l\'illustration.';
+  String get cropArtworkHint => 'Déplacez et zoomez : ce que montre le carré est l\'illustration.';
 
   @override
   String get artworkOwn => 'Illustration d\'origine';
@@ -2105,8 +2065,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get artworkChosen => 'Choisie';
 
   @override
-  String get noOtherArtwork =>
-      'Aucune autre illustration trouvée pour cette carte.';
+  String get noOtherArtwork => 'Aucune autre illustration trouvée pour cette carte.';
 
   @override
   String artworkLoadFailed(String error) {
@@ -2162,8 +2121,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get updateUpToDate => 'C\'est la dernière version';
 
   @override
-  String get updateDebugBuild =>
-      'Version de débogage : seules les versions publiées cherchent les mises à jour';
+  String get updateDebugBuild => 'Version de débogage : seules les versions publiées cherchent les mises à jour';
 
   @override
   String get updateChecking => 'Vérification…';
@@ -2217,8 +2175,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Une carte dont les champs ont été modifiés pour un pool est dessinée d\'après ses détails au lieu de son scan.';
 
   @override
-  String get editOnCardHint =>
-      'Cliquez sur une partie de la carte pour la modifier.';
+  String get editOnCardHint => 'Cliquez sur une partie de la carte pour la modifier.';
 
   @override
   String get exportCardList => 'Exporter en liste de cartes';
@@ -2289,8 +2246,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get roomInternetDropped =>
-      'Le lien Internet a été coupé. Ouvrez-le de nouveau pour un nouveau lien.';
+  String get roomInternetDropped => 'Le lien Internet a été coupé. Ouvrez-le de nouveau pour un nouveau lien.';
 
   @override
   String get ready => 'Prêt';
@@ -2307,6 +2263,5 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get roomWaitingReady =>
-      'La partie pourra commencer quand tous les joueurs seront prêts.';
+  String get roomWaitingReady => 'La partie pourra commencer quand tous les joueurs seront prêts.';
 }

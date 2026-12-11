@@ -62,8 +62,7 @@ import 'app_localizations_fr.dart';
 /// be consistent with the languages listed in the AppLocalizations.supportedLocales
 /// property.
 abstract class AppLocalizations {
-  AppLocalizations(String locale)
-    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+  AppLocalizations(String locale) : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -71,29 +70,25 @@ abstract class AppLocalizations {
     return Localizations.of<AppLocalizations>(context, AppLocalizations)!;
   }
 
-  static const LocalizationsDelegate<AppLocalizations> delegate =
-      _AppLocalizationsDelegate();
+  static const LocalizationsDelegate<AppLocalizations> delegate = _AppLocalizationsDelegate();
 
   /// A list of this localizations delegate along with the default localizations
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegates.
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
-  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
-      <LocalizationsDelegate<dynamic>>[
-        delegate,
-        ...GlobalMaterialLocalizations.delegates,
-      ];
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
+    delegate,
+    ...GlobalMaterialLocalizations.delegates,
+  ];
 
   /// A list of this localizations delegate's supported locales.
-  static const List<Locale> supportedLocales = <Locale>[
-    Locale('en'),
-    Locale('fr'),
-  ];
+  static const List<Locale> supportedLocales = <Locale>[Locale('en'), Locale('fr')];
 
   /// No description provided for @appTitle.
   ///
@@ -490,6 +485,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'How strongly'**
   String get botStrength;
+
+  /// No description provided for @draftHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get draftHistory;
+
+  /// No description provided for @draftWheel.
+  ///
+  /// In en, this message translates to:
+  /// **'What went round: the cards others took from this pack since you last held it'**
+  String get draftWheel;
+
+  /// No description provided for @poolsOverview.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone\'s pool'**
+  String get poolsOverview;
+
+  /// No description provided for @synchronousDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Synchronous draft'**
+  String get synchronousDraft;
+
+  /// No description provided for @synchronousDraftHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The packs move on together once everyone picked; off, each pack moves on as soon as its holder picked, and may queue up.'**
+  String get synchronousDraftHint;
+
+  /// No description provided for @undoPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Take the last pick back (Ctrl+Z)'**
+  String get undoPick;
+
+  /// No description provided for @nothingYet.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing yet'**
+  String get nothingYet;
+
+  /// No description provided for @packOfRound.
+  ///
+  /// In en, this message translates to:
+  /// **'Round {round} · Pack {pick}'**
+  String packOfRound(int round, int pick);
 
   /// No description provided for @botName.
   ///
@@ -3978,8 +4021,7 @@ abstract class AppLocalizations {
   String get roomWaitingReady;
 }
 
-class _AppLocalizationsDelegate
-    extends LocalizationsDelegate<AppLocalizations> {
+class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
   const _AppLocalizationsDelegate();
 
   @override
@@ -3988,8 +4030,7 @@ class _AppLocalizationsDelegate
   }
 
   @override
-  bool isSupported(Locale locale) =>
-      <String>['en', 'fr'].contains(locale.languageCode);
+  bool isSupported(Locale locale) => <String>['en', 'fr'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;

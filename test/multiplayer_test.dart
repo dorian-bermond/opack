@@ -66,13 +66,73 @@ void main() {
     expect(draft.pools.map((p) => p.length), [3, 3, 3, 3]);
   });
 
+  test('a pick taken back; the packs held remembered, what went round told', () async {
+    final draft = MultiDraft([DraftRound(_Packs(3))], seats: 2, humans: {0, 1}, random: Random(1));
+    expect(draft.canUndo(0), isFalse);
+    expect(await draft.pickFor(0, 'P0-1'), isTrue);
+    expect(draft.canUndo(0), isTrue, reason: 'seat 1 still to pick: the pack is still here');
+    expect(draft.doneSeats, {0});
+    expect(await draft.undoFor(0), isTrue);
+    expect(draft.pools[0], isEmpty);
+    expect(draft.packFor(0).map((c) => c.id), contains('P0-1'));
+    expect(draft.history[0]!.single.taken, isEmpty);
+    await draft.pickFor(0, 'P0-0');
+    await draft.pickFor(1, 'P1-2');
+    // The packs passed: seat 0 holds P1, two cards left, P1-2 gone.
+    expect(draft.packFor(0).map((c) => c.id), ['P1-0', 'P1-1']);
+    expect(draft.wheelFor(0), isEmpty, reason: 'never held before');
+    expect(draft.history[0]!.length, 2);
+    expect(draft.history[0]!.first.taken.single.id, 'P0-0');
+    await draft.pickFor(0, 'P1-0');
+    await draft.pickFor(1, 'P0-1');
+    // P0 comes back to seat 0: P0-1 went round.
+    expect(draft.packFor(0).map((c) => c.id), ['P0-2']);
+    expect(draft.wheelFor(0).map((c) => c.id), ['P0-1']);
+    final view = draft.seatView(0, nameOf: (s) => 'S$s');
+    expect(view.wheel.single.id, 'P0-1');
+    expect(view.history.length, 3);
+    expect(view.overview.map((p) => p.cards.length), [2, 2]);
+    final back = SeatView.fromJson(decodeMessage(encodeMessage('draft', view.toJson()))!);
+    expect(back.history[1].taken.single.id, 'P1-0');
+    expect(back.overview[1].name, 'S1');
+  });
+
+  test('packs moving on their own: a pack goes to the next seat as soon as its holder picked, queueing up', () async {
+    // Two people, one bot between them: the bot picks as packs reach it.
+    final draft = MultiDraft([DraftRound(_Packs(3))], seats: 3, humans: {0, 2}, synchronous: false, random: Random(1));
+    await draft.pickFor(0, 'P0-0');
+    // Seat 0's pack went to the bot at once, which picked and passed it on
+    // to seat 2, behind the others.
+    expect(draft.pools[1].map((c) => c.id), ['P1-0', 'P0-1'], reason: 'the bot took the rare left');
+    expect(draft.packFor(2).map((c) => c.id), ['P2-0', 'P2-1', 'P2-2'], reason: 'its own pack first');
+    expect(draft.pickOf(0), 2, reason: 'done with one pack, none in hand yet');
+    expect(draft.packFor(0), isEmpty);
+    expect(draft.remainingFor(0), 0);
+    await draft.pickFor(2, 'P2-0');
+    // Seat 2's pack went on to seat 0; the queued packs come to hand in turn.
+    expect(draft.packFor(0).map((c) => c.id), ['P2-1', 'P2-2']);
+    expect(draft.packFor(2).map((c) => c.id), ['P1-1', 'P1-2'], reason: 'the first queued pack, now in hand');
+    await draft.pickFor(2, 'P1-1');
+    expect(draft.packFor(2).map((c) => c.id), ['P0-2']);
+    await draft.pickFor(2, 'P0-2');
+    expect(draft.packFor(2), isEmpty);
+    await draft.pickFor(0, 'P2-1');
+    expect(draft.pools[1].length, 3, reason: 'the last card of P2 went to the bot');
+    expect(draft.packFor(0).map((c) => c.id), ['P1-2']);
+    await draft.pickFor(0, 'P1-2');
+    expect(draft.isFinished, isTrue);
+    expect(draft.pools.map((p) => p.length), [3, 3, 3]);
+  });
+
   test('a bot leaning on a card takes it over the rare; the leaning follows its seat', () async {
     final draft = MultiDraft(
       [DraftRound(_Packs(3))],
       seats: 2,
       humans: {0},
       random: Random(1),
-      biases: {1: const BotBias(cards: {'P1-2'}, strength: 1)},
+      biases: {
+        1: const BotBias(cards: {'P1-2'}, strength: 1),
+      },
     );
     await draft.pickFor(0, 'P0-0');
     expect(draft.pools[1].single.id, 'P1-2', reason: 'forced over the rare P1-0');
@@ -81,8 +141,15 @@ void main() {
   test('messages and seat views go through JSON and back', () {
     const card = CardData(id: 'X-1', names: {'en': 'Alpha'}, rarity: Rarity.rare, passcode: '42');
     final view = SeatView(
-      round: 1, rounds: 3, pick: 2, phase: DraftPhase.pick, remaining: 1,
-      pack: [card.asFoil()], pool: const [card], waiting: const ['Bob'], finished: false,
+      round: 1,
+      rounds: 3,
+      pick: 2,
+      phase: DraftPhase.pick,
+      remaining: 1,
+      pack: [card.asFoil()],
+      pool: const [card],
+      waiting: const ['Bob'],
+      finished: false,
     );
     final back = SeatView.fromJson(decodeMessage(encodeMessage('draft', view.toJson()))!);
     expect(back.pack.single.foil, isTrue);
@@ -92,7 +159,9 @@ void main() {
     expect(decodeMessage('not json'), isNull);
     expect(decodeMessage('{"x":1}'), isNull, reason: 'no type');
     expect(newRoomCode((n) => 0), 'AAAA');
-    final player = playerFromJson(playerToJson((seat: 2, name: 'Bob', bot: false, connected: true, ready: true, color: 0xFF64B5F6)));
+    final player = playerFromJson(
+      playerToJson((seat: 2, name: 'Bob', bot: false, connected: true, ready: true, color: 0xFF64B5F6)),
+    );
     expect(player.name, 'Bob');
     expect(player.color, 0xFF64B5F6);
     expect(player.ready, isTrue);
@@ -100,12 +169,29 @@ void main() {
   });
 
   test('a host deals sealed and runs a draft with a player over the loopback', () async {
-    final cards = [for (var i = 0; i < 60; i++) CardData(id: 'C$i', names: {'en': 'C$i'}, rarity: Rarity.common)];
+    final cards = [
+      for (var i = 0; i < 60; i++) CardData(id: 'C$i', names: {'en': 'C$i'}, rarity: Rarity.common),
+    ];
     var pool = Pool.empty(Game.mtg, name: 'Room pool').withSource(CardsSource(cards), cards: cards);
-    pool = pool.copyWith(slots: const [PackSlot(3, [SlotOption('rarity:common')])]);
+    pool = pool.copyWith(
+      slots: const [
+        PackSlot(3, [SlotOption('rarity:common')]),
+      ],
+    );
     final play = PlayPool.resolve(pool, sets: const {}, cubes: const {});
-    final sealed = PlayFormat(id: 's', name: 'Sealed', kind: FormatKind.sealed, rounds: const [FormatRound('Booster'), FormatRound('Booster')]);
-    final draft = PlayFormat(id: 'd', name: 'Draft', kind: FormatKind.draft, rounds: const [FormatRound('Booster')], seats: 4);
+    final sealed = PlayFormat(
+      id: 's',
+      name: 'Sealed',
+      kind: FormatKind.sealed,
+      rounds: const [FormatRound('Booster'), FormatRound('Booster')],
+    );
+    final draft = PlayFormat(
+      id: 'd',
+      name: 'Draft',
+      kind: FormatKind.draft,
+      rounds: const [FormatRound('Booster')],
+      seats: 4,
+    );
 
     final host = RoomHost(game: play.pool.game, name: play.name, hostName: 'Host', random: Random(3));
     await host.start();
@@ -146,8 +232,14 @@ void main() {
     expect(client.state.value.packs!.length, 2);
     expect(client.state.value.packs!.first.length, 3);
     expect(host.state.value.hostPacks!.length, 2);
-    final hostIds = {for (final p in host.state.value.hostPacks!) for (final c in p) c.id};
-    final bobIds = {for (final p in client.state.value.packs!) for (final c in p) c.id};
+    final hostIds = {
+      for (final p in host.state.value.hostPacks!)
+        for (final c in p) c.id,
+    };
+    final bobIds = {
+      for (final p in client.state.value.packs!)
+        for (final c in p) c.id,
+    };
     expect(hostIds.intersection(bobIds), isEmpty, reason: 'different cards for each');
 
     // A draft with two bots: picks go through the host.
@@ -173,12 +265,7 @@ void main() {
 
 void leaveTests() {
   test('a player who leaves a draft is played for: the others go on to the end', () async {
-    final draft = MultiDraft(
-      [DraftRound(_Packs(4), picks: 1, burn: 1)],
-      seats: 3,
-      humans: {0, 1},
-      random: Random(1),
-    );
+    final draft = MultiDraft([DraftRound(_Packs(4), picks: 1, burn: 1)], seats: 3, humans: {0, 1}, random: Random(1));
     expect(draft.waitingOn, {0, 1});
     // Seat 1 leaves before picking: nobody waits on it any more.
     await draft.leave(1);

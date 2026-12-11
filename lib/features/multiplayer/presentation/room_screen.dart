@@ -39,14 +39,10 @@ final botClientProvider = Provider<http.Client?>((_) => http.Client());
 
 /// How a room opens its server: the real thing, or nothing at all in
 /// tests, which have no network to wait on.
-final roomBindProvider = Provider<Future<HttpServer?> Function(int port)>(
-  (_) => RoomHost.realBind,
-);
+final roomBindProvider = Provider<Future<HttpServer?> Function(int port)>((_) => RoomHost.realBind);
 
 /// The page a room serves to browsers; none in tests.
-final roomPageProvider = FutureProvider<String?>(
-  (_) => rootBundle.loadString('assets/play/join.html'),
-);
+final roomPageProvider = FutureProvider<String?>((_) => rootBundle.loadString('assets/play/join.html'));
 
 /// Hosts a room on the local network for [poolId]: the lobby with the
 /// address and code others join by, then the game, the host playing seat
@@ -108,10 +104,7 @@ class _RoomState extends ConsumerState<_Room> {
   Future<void> _holdSeat(RoomHost host, int seat) async {
     final player = host.players.where((p) => p.seat == seat).firstOrNull;
     if (player == null) return;
-    final joiner =
-        !player.bot &&
-        player.seat != host.hostSeat &&
-        !host.localSeatList.contains(seat);
+    final joiner = !player.bot && player.seat != host.hostSeat && !host.localSeatList.contains(seat);
     if (joiner) return;
     final color = await pickSeatColor(
       context,
@@ -134,9 +127,7 @@ class _RoomState extends ConsumerState<_Room> {
   /// What is played, as set in the lobby; the game starts once chosen.
   late PlaySetup _setup = widget.setup;
 
-  late final _name = TextEditingController(
-    text: ref.read(sharedPreferencesProvider).getString(_nameKey) ?? '',
-  );
+  late final _name = TextEditingController(text: ref.read(sharedPreferencesProvider).getString(_nameKey) ?? '');
 
   @override
   void initState() {
@@ -175,10 +166,7 @@ class _RoomState extends ConsumerState<_Room> {
         title: Text(l10n.roomInternetOpen),
         content: Text(l10n.roomInternetConfirm),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.cancel),
-          ),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.cancel)),
           FilledButton(
             key: const Key('tunnelConfirmed'),
             onPressed: () => Navigator.pop(context, true),
@@ -193,16 +181,15 @@ class _RoomState extends ConsumerState<_Room> {
       _tunnelError = null;
     });
     final support = await getApplicationSupportDirectory();
-    final tunnel =
-        RoomTunnel(knownHosts: File('${support.path}/tunnel_known_hosts'))
-          ..onDropped = () {
-            if (!mounted) return;
-            _update(() {
-              _tunnel = null;
-              _publicAddress = null;
-              _tunnelError = AppLocalizations.of(context).roomInternetDropped;
-            });
-          };
+    final tunnel = RoomTunnel(knownHosts: File('${support.path}/tunnel_known_hosts'))
+      ..onDropped = () {
+        if (!mounted) return;
+        _update(() {
+          _tunnel = null;
+          _publicAddress = null;
+          _tunnelError = AppLocalizations.of(context).roomInternetDropped;
+        });
+      };
     try {
       final address = await tunnel.open(host.port);
       // The room was left meanwhile: nothing to show the link in.
@@ -234,13 +221,9 @@ class _RoomState extends ConsumerState<_Room> {
     final name = _name.text.trim();
     if (name.isEmpty) return;
     // Read before anything is awaited: the pictures' language for the browsers.
-    final language =
-        ref.read(cardLanguagesProvider).picture ??
-        Localizations.localeOf(context).languageCode;
+    final language = ref.read(cardLanguagesProvider).picture ?? Localizations.localeOf(context).languageCode;
     final l10n = AppLocalizations.of(context);
-    final locals = [
-      for (var p = 2; p <= widget.setup.players; p++) l10n.playerN(p),
-    ];
+    final locals = [for (var p = 2; p <= widget.setup.players; p++) l10n.playerN(p)];
     await ref.read(sharedPreferencesProvider).setString(_nameKey, name);
     // Players may join from a browser: the host hands them the page and
     // the pictures it has or downloads.
@@ -255,9 +238,7 @@ class _RoomState extends ConsumerState<_Room> {
       page: await ref.read(roomPageProvider.future),
       imageOf: (card) async {
         final source = cardImageSource(card, language: language);
-        return source == null
-            ? null
-            : ref.read(cardImageProvider(source).future);
+        return source == null ? null : ref.read(cardImageProvider(source).future);
       },
       // A browser first gets a picture from where it lives on the web: the
       // card's picture, then the ones it falls back on, in that order.
@@ -286,8 +267,7 @@ class _RoomState extends ConsumerState<_Room> {
   }
 
   /// The format played of a single pool, none otherwise.
-  PlayFormat? _format(List<PlayPool> plays) =>
-      _setup.single ? _setup.formatOf(plays.single) : null;
+  PlayFormat? _format(List<PlayPool> plays) => _setup.single ? _setup.formatOf(plays.single) : null;
 
   /// The game set in the lobby changed: the table and the joiners told.
   void _changeSetup(RoomHost host, PlaySetup setup) => setState(() {
@@ -349,6 +329,7 @@ class _RoomState extends ConsumerState<_Room> {
           seats: setup.seats,
           format: format,
           picker: _picker(plays),
+          synchronous: setup.synchronous,
         );
     }
   }
@@ -358,7 +339,10 @@ class _RoomState extends ConsumerState<_Room> {
     final bias = await botBiasDialog(
       context,
       current: host.botBiases[seat] ?? const BotBias(),
-      cards: [for (final play in _plays) for (final e in play.entries) e.card],
+      cards: [
+        for (final play in _plays)
+          for (final e in play.entries) e.card,
+      ],
       tags: {for (final play in _plays) ...play.pool.tags.keys}.toList()..sort(),
       game: _plays.firstOrNull?.pool.game,
       infoOf: _infoOf,
@@ -389,26 +373,21 @@ class _RoomState extends ConsumerState<_Room> {
                         )
                       : SealedView(
                           title: l10n.sealedPool,
-                          subtitle: _setup.subtitle(
-                            l10n,
-                            plays,
-                            format: _format(plays),
-                          ),
+                          subtitle: _setup.subtitle(l10n, plays, format: _format(plays)),
                           deal: () => state.hostPacks!,
                           canRedeal: false,
+                          overview: state.sealedOverview,
                           game: plays.first.pool.game,
                           play: _setup.mainPlay(plays),
                         ),
                 RoomPhase.draft =>
                   host.localSeats > 1
-                      ? HotseatRoomDraft(
-                          host: host,
-                          play: _setup.mainPlay(plays),
-                          label: _setup.label(l10n, plays),
-                        )
+                      ? HotseatRoomDraft(host: host, play: _setup.mainPlay(plays), label: _setup.label(l10n, plays))
                       : DraftTableView(
                           seat: state.hostSeat,
                           layout: _draftLayout,
+                          players: state.players,
+                          onUndo: () => host.undo(host.hostSeat),
                           onPick: (id) => host.pick(host.hostSeat, id),
                           play: _setup.mainPlay(plays),
                           label: _setup.label(l10n, plays),
@@ -431,17 +410,11 @@ class _RoomState extends ConsumerState<_Room> {
           TextField(
             key: const Key('hostName'),
             controller: _name,
-            decoration: InputDecoration(
-              labelText: l10n.yourName,
-              border: const OutlineInputBorder(),
-            ),
+            decoration: InputDecoration(labelText: l10n.yourName, border: const OutlineInputBorder()),
           ),
           if (_error case final error?) ...[
             const SizedBox(height: 12),
-            Text(
-              error,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
+            Text(error, style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ],
           const SizedBox(height: 16),
           FilledButton.icon(
@@ -466,12 +439,7 @@ class _RoomState extends ConsumerState<_Room> {
 
   /// The game as set, once its pools are loaded: what it is, whether it
   /// can start, the button to.
-  Widget _startSection(
-    BuildContext context,
-    AppLocalizations l10n,
-    RoomHost host,
-    RoomState state,
-  ) {
+  Widget _startSection(BuildContext context, AppLocalizations l10n, RoomHost host, RoomState state) {
     final theme = Theme.of(context);
     if (!_setup.chosen) {
       return Column(
@@ -496,18 +464,13 @@ class _RoomState extends ConsumerState<_Room> {
         builder: (context, plays) {
           _plays = plays;
           // The joiners learn what is played as the host settles it.
-          host.describe(
-            game: plays.first.pool.game,
-            name: _setup.label(l10n, plays),
-          );
+          host.describe(game: plays.first.pool.game, name: _setup.label(l10n, plays));
           final people = state.players.where((p) => !p.bot).length;
           // A draft seats everyone who joined, also past the seats asked for.
           final canStart = _setup.canPlay(
             plays,
             format: _format(plays),
-            players: _setup.kind == FormatKind.sealed
-                ? people
-                : (_setup.seats > people ? _setup.seats : people),
+            players: _setup.kind == FormatKind.sealed ? people : (_setup.seats > people ? _setup.seats : people),
           );
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -516,29 +479,20 @@ class _RoomState extends ConsumerState<_Room> {
               if (!canStart)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    l10n.roomTooSmall,
-                    style: TextStyle(color: theme.colorScheme.error),
-                  ),
+                  child: Text(l10n.roomTooSmall, style: TextStyle(color: theme.colorScheme.error)),
                 )
               else if (!host.everyoneReady)
                 // The game waits for everyone to say they are ready.
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    l10n.roomWaitingReady,
-                    key: const Key('waitingReady'),
-                    style: theme.textTheme.bodySmall,
-                  ),
+                  child: Text(l10n.roomWaitingReady, key: const Key('waitingReady'), style: theme.textTheme.bodySmall),
                 ),
               const SizedBox(height: 12),
               FilledButton.icon(
                 key: const Key('hostStart'),
                 icon: const Icon(Icons.play_arrow),
                 label: Text(l10n.startGame),
-                onPressed: canStart && host.everyoneReady
-                    ? () => _start(plays)
-                    : null,
+                onPressed: canStart && host.everyoneReady ? () => _start(plays) : null,
               ),
             ],
           );
@@ -558,108 +512,103 @@ class _RoomState extends ConsumerState<_Room> {
   /// The ways in, to hand to the players: the addresses on the network,
   /// the browser links, the internet link and the code.
   Future<void> _showShare(BuildContext context, RoomHost host) => showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        builder: (context) => StatefulBuilder(
-          builder: (context, setSheetState) {
-            _sheetSetState = setSheetState;
-            final l10n = AppLocalizations.of(context);
-            final theme = Theme.of(context);
-            return SafeArea(
-              child: ListView(
-                key: const Key('shareSheet'),
-                shrinkWrap: true,
-                padding: const EdgeInsets.all(16),
-                children: [
-                  Text(l10n.roomOpenHint, style: theme.textTheme.bodyMedium),
-                  const SizedBox(height: 12),
-                  Text(l10n.roomCode, style: theme.textTheme.labelLarge),
-                  SelectableText(host.code, style: theme.textTheme.headlineMedium),
-                  const SizedBox(height: 8),
-                  Text(l10n.roomAddress, style: theme.textTheme.labelLarge),
-                  for (final address in _addresses)
-                    ListTile(
-                      key: ValueKey('address-$address'),
-                      dense: true,
-                      title: SelectableText(address, style: theme.textTheme.titleMedium),
-                      subtitle: Text(isTailscaleAddress(address) ? l10n.addressTailscale : l10n.addressLocal),
-                      trailing: IconButton(
-                        tooltip: l10n.copy,
-                        icon: const Icon(Icons.copy),
-                        onPressed: () => Clipboard.setData(ClipboardData(text: address)),
-                      ),
+    context: context,
+    isScrollControlled: true,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setSheetState) {
+        _sheetSetState = setSheetState;
+        final l10n = AppLocalizations.of(context);
+        final theme = Theme.of(context);
+        return SafeArea(
+          child: ListView(
+            key: const Key('shareSheet'),
+            shrinkWrap: true,
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text(l10n.roomOpenHint, style: theme.textTheme.bodyMedium),
+              const SizedBox(height: 12),
+              Text(l10n.roomCode, style: theme.textTheme.labelLarge),
+              SelectableText(host.code, style: theme.textTheme.headlineMedium),
+              const SizedBox(height: 8),
+              Text(l10n.roomAddress, style: theme.textTheme.labelLarge),
+              for (final address in _addresses)
+                ListTile(
+                  key: ValueKey('address-$address'),
+                  dense: true,
+                  title: SelectableText(address, style: theme.textTheme.titleMedium),
+                  subtitle: Text(isTailscaleAddress(address) ? l10n.addressTailscale : l10n.addressLocal),
+                  trailing: IconButton(
+                    tooltip: l10n.copy,
+                    icon: const Icon(Icons.copy),
+                    onPressed: () => Clipboard.setData(ClipboardData(text: address)),
+                  ),
+                ),
+              if (_addresses.isEmpty) Text(l10n.noAddress, style: TextStyle(color: theme.colorScheme.error)),
+              if (_addresses.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(l10n.roomBrowserLink, style: theme.textTheme.labelLarge),
+                Text(l10n.roomBrowserHint, style: theme.textTheme.bodySmall),
+                for (final address in _addresses)
+                  ListTile(
+                    key: ValueKey('browserLink-$address'),
+                    dense: true,
+                    title: SelectableText(host.browserLink(address)),
+                    trailing: IconButton(
+                      tooltip: l10n.copy,
+                      icon: const Icon(Icons.copy),
+                      onPressed: () => Clipboard.setData(ClipboardData(text: host.browserLink(address))),
                     ),
-                  if (_addresses.isEmpty) Text(l10n.noAddress, style: TextStyle(color: theme.colorScheme.error)),
-                  if (_addresses.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Text(l10n.roomBrowserLink, style: theme.textTheme.labelLarge),
-                    Text(l10n.roomBrowserHint, style: theme.textTheme.bodySmall),
-                    for (final address in _addresses)
-                      ListTile(
-                        key: ValueKey('browserLink-$address'),
-                        dense: true,
-                        title: SelectableText(host.browserLink(address)),
-                        trailing: IconButton(
-                          tooltip: l10n.copy,
-                          icon: const Icon(Icons.copy),
-                          onPressed: () => Clipboard.setData(ClipboardData(text: host.browserLink(address))),
-                        ),
-                      ),
-                  ],
-                  if (_canTunnel) ...[
-                    const SizedBox(height: 8),
-                    Text(l10n.roomInternet, style: theme.textTheme.labelLarge),
-                    Text(l10n.roomInternetHint, style: theme.textTheme.bodySmall),
-                    if (_publicAddress case final address?)
-                      ListTile(
-                        key: const Key('publicLink'),
-                        dense: true,
-                        title: SelectableText(host.publicLink(address)),
-                        trailing: IconButton(
-                          tooltip: l10n.copy,
-                          icon: const Icon(Icons.copy),
-                          onPressed: () => Clipboard.setData(ClipboardData(text: host.publicLink(address))),
-                        ),
-                      ),
-                    if (_tunnelError case final error?)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(error, style: TextStyle(color: theme.colorScheme.error)),
-                      ),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: OutlinedButton.icon(
-                          key: const Key('tunnelToggle'),
-                          icon: _tunnelOpening
-                              ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                              : Icon(_tunnel == null ? Icons.public : Icons.public_off),
-                          label: Text(
-                            _tunnelOpening
-                                ? l10n.roomInternetOpening
-                                : _tunnel == null
-                                    ? l10n.roomInternetOpen
-                                    : l10n.roomInternetClose,
-                          ),
-                          onPressed: _tunnelOpening ? null : _toggleTunnel,
-                        ),
-                      ),
+                  ),
+              ],
+              if (_canTunnel) ...[
+                const SizedBox(height: 8),
+                Text(l10n.roomInternet, style: theme.textTheme.labelLarge),
+                Text(l10n.roomInternetHint, style: theme.textTheme.bodySmall),
+                if (_publicAddress case final address?)
+                  ListTile(
+                    key: const Key('publicLink'),
+                    dense: true,
+                    title: SelectableText(host.publicLink(address)),
+                    trailing: IconButton(
+                      tooltip: l10n.copy,
+                      icon: const Icon(Icons.copy),
+                      onPressed: () => Clipboard.setData(ClipboardData(text: host.publicLink(address))),
                     ),
-                  ],
-                ],
-              ),
-            );
-          },
-        ),
-      ).whenComplete(() => _sheetSetState = null);
+                  ),
+                if (_tunnelError case final error?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(error, style: TextStyle(color: theme.colorScheme.error)),
+                  ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: OutlinedButton.icon(
+                      key: const Key('tunnelToggle'),
+                      icon: _tunnelOpening
+                          ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                          : Icon(_tunnel == null ? Icons.public : Icons.public_off),
+                      label: Text(
+                        _tunnelOpening
+                            ? l10n.roomInternetOpening
+                            : _tunnel == null
+                            ? l10n.roomInternetOpen
+                            : l10n.roomInternetClose,
+                      ),
+                      onPressed: _tunnelOpening ? null : _toggleTunnel,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    ),
+  ).whenComplete(() => _sheetSetState = null);
 
-  Widget _lobby(
-    BuildContext context,
-    AppLocalizations l10n,
-    RoomHost host,
-    RoomState state,
-  ) {
+  Widget _lobby(BuildContext context, AppLocalizations l10n, RoomHost host, RoomState state) {
     final theme = Theme.of(context);
     final people = state.players.where((p) => !p.bot).length;
     return Scaffold(
@@ -668,11 +617,7 @@ class _RoomState extends ConsumerState<_Room> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(l10n.playTogether),
-            Text(
-              '${l10n.roomCode} ${host.code}',
-              key: const Key('roomCode'),
-              style: theme.textTheme.labelMedium,
-            ),
+            Text('${l10n.roomCode} ${host.code}', key: const Key('roomCode'), style: theme.textTheme.labelMedium),
           ],
         ),
         actions: [
@@ -692,12 +637,7 @@ class _RoomState extends ConsumerState<_Room> {
           FoldingCard(
             key: const Key('formatSection'),
             title: l10n.playFormat,
-            children: [
-              PlaySetupFields(
-                initial: widget.setup,
-                onChanged: (setup) => _changeSetup(host, setup),
-              ),
-            ],
+            children: [PlaySetupFields(initial: widget.setup, onChanged: (setup) => _changeSetup(host, setup))],
           ),
           const SizedBox(height: 8),
           Center(
@@ -709,11 +649,7 @@ class _RoomState extends ConsumerState<_Room> {
               onSeatHold: (seat) => _holdSeat(host, seat),
             ),
           ),
-          Text(
-            l10n.seatTableHint,
-            style: theme.textTheme.bodySmall,
-            textAlign: TextAlign.center,
-          ),
+          Text(l10n.seatTableHint, style: theme.textTheme.bodySmall, textAlign: TextAlign.center),
           const SizedBox(height: 8),
           FoldingCard(
             key: const Key('playersSection'),
@@ -735,10 +671,7 @@ class _RoomState extends ConsumerState<_Room> {
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
-                    l10n.readyCount(
-                      state.players.where((p) => !p.bot && p.ready).length,
-                      people,
-                    ),
+                    l10n.readyCount(state.players.where((p) => !p.bot && p.ready).length, people),
                     key: const Key('readyCount'),
                     style: theme.textTheme.bodySmall,
                   ),

@@ -64,38 +64,42 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
       valueListenable: client.state,
       builder: (context, state, _) => switch (state.status) {
         ClientStatus.connecting => Scaffold(
-            appBar: AppBar(title: Text(l10n.joinRoom)),
-            body: const Center(child: CircularProgressIndicator()),
-          ),
+          appBar: AppBar(title: Text(l10n.joinRoom)),
+          body: const Center(child: CircularProgressIndicator()),
+        ),
         ClientStatus.lobby => Scaffold(
-            appBar: AppBar(title: Text(state.poolName ?? l10n.joinRoom)),
-            body: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                Text(l10n.waitingForHost, key: const Key('waitingForHost')),
-                const SizedBox(height: 12),
-                Center(
-                  child: SeatTable(
-                    players: state.players,
-                    self: state.seat,
-                    onSeatHold: (seat) async {
-                      // One's own color only.
-                      if (seat != state.seat) return;
-                      final color = await pickSeatColor(
-                        context,
-                        taken: {for (final p in state.players) if (p.seat != seat) p.color},
-                        current: state.players.where((p) => p.seat == seat).firstOrNull?.color,
-                      );
-                      if (color != null) client.setColor(color);
-                    },
-                  ),
+          appBar: AppBar(title: Text(state.poolName ?? l10n.joinRoom)),
+          body: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text(l10n.waitingForHost, key: const Key('waitingForHost')),
+              const SizedBox(height: 12),
+              Center(
+                child: SeatTable(
+                  players: state.players,
+                  self: state.seat,
+                  onSeatHold: (seat) async {
+                    // One's own color only.
+                    if (seat != state.seat) return;
+                    final color = await pickSeatColor(
+                      context,
+                      taken: {
+                        for (final p in state.players)
+                          if (p.seat != seat) p.color,
+                      },
+                      current: state.players.where((p) => p.seat == seat).firstOrNull?.color,
+                    );
+                    if (color != null) client.setColor(color);
+                  },
                 ),
-                Text(l10n.seatColorHint, style: Theme.of(context).textTheme.bodySmall, textAlign: TextAlign.center),
-                const SizedBox(height: 8),
-                PlayersList(players: state.players, self: state.seat),
-                const SizedBox(height: 16),
-                // Tells the host one is set: the game starts once everyone is.
-                Builder(builder: (context) {
+              ),
+              Text(l10n.seatColorHint, style: Theme.of(context).textTheme.bodySmall, textAlign: TextAlign.center),
+              const SizedBox(height: 8),
+              PlayersList(players: state.players, self: state.seat),
+              const SizedBox(height: 16),
+              // Tells the host one is set: the game starts once everyone is.
+              Builder(
+                builder: (context) {
                   final ready = state.players.where((p) => p.seat == state.seat).firstOrNull?.ready ?? false;
                   return FilledButton.tonalIcon(
                     key: const Key('readyToggle'),
@@ -103,86 +107,96 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
                     label: Text(ready ? l10n.ready : l10n.readyAsk),
                     onPressed: () => client.setReady(!ready),
                   );
-                }),
-                const SizedBox(height: 8),
-                OutlinedButton(onPressed: _leave, child: Text(l10n.leaveRoom)),
+                },
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton(onPressed: _leave, child: Text(l10n.leaveRoom)),
+            ],
+          ),
+        ),
+        ClientStatus.sealed => SealedView(
+          title: state.poolName ?? l10n.sealedPool,
+          subtitle: l10n.packsCount(state.packs!.length),
+          deal: () => state.packs!,
+          canRedeal: false,
+          overview: state.sealedOverview,
+        ),
+        ClientStatus.draft => DraftTableView(
+          seat: state.draft,
+          onPick: client.pick,
+          label: state.poolName ?? '',
+          layout: _draftLayout,
+          players: state.players,
+          onUndo: client.undo,
+        ),
+        ClientStatus.error || ClientStatus.closed => Scaffold(
+          appBar: AppBar(title: Text(l10n.joinRoom)),
+          body: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  state.status == ClientStatus.closed
+                      ? l10n.roomClosed
+                      : l10n.connectionFailed(_reason(l10n, state.error)),
+                  key: const Key('joinError'),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 12),
+                FilledButton(onPressed: _leave, child: Text(l10n.joinAgain)),
               ],
             ),
           ),
-        ClientStatus.sealed => SealedView(
-            title: state.poolName ?? l10n.sealedPool,
-            subtitle: l10n.packsCount(state.packs!.length),
-            deal: () => state.packs!,
-            canRedeal: false,
-          ),
-        ClientStatus.draft => DraftTableView(
-            seat: state.draft,
-            onPick: client.pick,
-            label: state.poolName ?? '',
-            layout: _draftLayout,
-          ),
-        ClientStatus.error || ClientStatus.closed => Scaffold(
-            appBar: AppBar(title: Text(l10n.joinRoom)),
-            body: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    state.status == ClientStatus.closed ? l10n.roomClosed : l10n.connectionFailed(_reason(l10n, state.error)),
-                    key: const Key('joinError'),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 12),
-                  FilledButton(onPressed: _leave, child: Text(l10n.joinAgain)),
-                ],
-              ),
-            ),
-          ),
+        ),
       },
     );
   }
 
   String _reason(AppLocalizations l10n, String? error) => switch (error) {
-        'code' => l10n.wrongRoomCode,
-        'started' => l10n.roomStarted,
-        final e? => e,
-        null => '',
-      };
+    'code' => l10n.wrongRoomCode,
+    'started' => l10n.roomStarted,
+    final e? => e,
+    null => '',
+  };
 
   Widget _form(BuildContext context, AppLocalizations l10n) => Scaffold(
-        appBar: AppBar(title: Text(l10n.joinRoom)),
-        body: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text(l10n.joinRoomHint),
-            const SizedBox(height: 16),
-            TextField(
-              key: const Key('joinName'),
-              controller: _name,
-              decoration: InputDecoration(labelText: l10n.yourName, border: const OutlineInputBorder()),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              key: const Key('joinAddress'),
-              controller: _address,
-              decoration: InputDecoration(labelText: l10n.roomAddress, hintText: '192.168.1.10:51234', border: const OutlineInputBorder()),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              key: const Key('joinCode'),
-              controller: _code,
-              textCapitalization: TextCapitalization.characters,
-              decoration: InputDecoration(labelText: l10n.roomCode, border: const OutlineInputBorder()),
-              onSubmitted: (_) => _connect(),
-            ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              key: const Key('joinConnect'),
-              icon: const Icon(Icons.login),
-              label: Text(l10n.joinRoom),
-              onPressed: _connect,
-            ),
-          ],
+    appBar: AppBar(title: Text(l10n.joinRoom)),
+    body: ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text(l10n.joinRoomHint),
+        const SizedBox(height: 16),
+        TextField(
+          key: const Key('joinName'),
+          controller: _name,
+          decoration: InputDecoration(labelText: l10n.yourName, border: const OutlineInputBorder()),
         ),
-      );
+        const SizedBox(height: 12),
+        TextField(
+          key: const Key('joinAddress'),
+          controller: _address,
+          decoration: InputDecoration(
+            labelText: l10n.roomAddress,
+            hintText: '192.168.1.10:51234',
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          key: const Key('joinCode'),
+          controller: _code,
+          textCapitalization: TextCapitalization.characters,
+          decoration: InputDecoration(labelText: l10n.roomCode, border: const OutlineInputBorder()),
+          onSubmitted: (_) => _connect(),
+        ),
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          key: const Key('joinConnect'),
+          icon: const Icon(Icons.login),
+          label: Text(l10n.joinRoom),
+          onPressed: _connect,
+        ),
+      ],
+    ),
+  );
 }

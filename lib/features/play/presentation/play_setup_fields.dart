@@ -32,8 +32,8 @@ class _PlaySetupFieldsState extends ConsumerState<PlaySetupFields> {
   late PlaySource _source = widget.initial.ordered
       ? PlaySource.custom
       : widget.initial.chaosPools.isNotEmpty
-          ? PlaySource.chaos
-          : PlaySource.single;
+      ? PlaySource.chaos
+      : PlaySource.single;
   late String? _poolId = widget.initial.poolId;
   late String? _formatId = widget.initial.formatId;
   Game _game = Game.mtg;
@@ -44,25 +44,29 @@ class _PlaySetupFieldsState extends ConsumerState<PlaySetupFields> {
   /// Custom: the booster of each pack, in order, by game.
   final Map<Game, List<PlayBooster>> _sequence = {};
   late int _seats = widget.initial.seats;
+  late bool _synchronous = widget.initial.synchronous;
   late int _packs = widget.initial.ordered ? widget.initial.boosters.length : 6;
   late int _rounds = widget.initial.ordered ? widget.initial.boosters.length : 3;
 
   bool get _draft => _kind == FormatKind.draft;
   int get _count => _draft ? _rounds : _packs;
 
-  List<Pool> _playable(List<Pool> all) => [for (final p in all) if (p.sources.isNotEmpty) p];
+  List<Pool> _playable(List<Pool> all) => [
+    for (final p in all)
+      if (p.sources.isNotEmpty) p,
+  ];
 
   Set<String> _chosenChaos(List<Pool> ofGame) => _chaosPools[_game] ?? {for (final p in ofGame) p.id};
 
   /// Every booster the pools of the game offer: a pool's, of a kind (an
   /// older pool without kinds offers its one booster).
   List<PlayBooster> _offered(List<Pool> ofGame) => [
-        for (final p in ofGame)
-          if (p.boosters.isEmpty)
-            (poolId: p.id, booster: BoosterDef.defaultName)
-          else
-            for (final b in p.boosters) (poolId: p.id, booster: b.name),
-      ];
+    for (final p in ofGame)
+      if (p.boosters.isEmpty)
+        (poolId: p.id, booster: BoosterDef.defaultName)
+      else
+        for (final b in p.boosters) (poolId: p.id, booster: b.name),
+  ];
 
   /// The booster of each pack, the list grown or cut to [_count], the
   /// last one chosen (or the first offered) filling in.
@@ -88,7 +92,10 @@ class _PlaySetupFieldsState extends ConsumerState<PlaySetupFields> {
   /// still to pick.
   PlaySetup _setup(List<Pool> pools) {
     final game = _gameOf(pools);
-    final ofGame = [for (final p in pools) if (p.game == game) p];
+    final ofGame = [
+      for (final p in pools)
+        if (p.game == game) p,
+    ];
     final pool = pools.where((p) => p.id == _poolId).firstOrNull;
     return PlaySetup(
       kind: _kind,
@@ -96,11 +103,15 @@ class _PlaySetupFieldsState extends ConsumerState<PlaySetupFields> {
       formatId: _source == PlaySource.single ? _formatId : null,
       boosters: _source == PlaySource.custom ? _chosenSequence(ofGame) : const [],
       chaosPools: _source == PlaySource.chaos
-          ? [for (final p in ofGame) if (_chosenChaos(ofGame).contains(p.id)) p.id]
+          ? [
+              for (final p in ofGame)
+                if (_chosenChaos(ofGame).contains(p.id)) p.id,
+            ]
           : const [],
       count: _count,
       seats: _seats,
       players: widget.initial.players,
+      synchronous: _synchronous,
     );
   }
 
@@ -114,7 +125,9 @@ class _PlaySetupFieldsState extends ConsumerState<PlaySetupFields> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    return ref.watch(poolsProvider).when(
+    return ref
+        .watch(poolsProvider)
+        .when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => Text('$e'),
           data: (all) {
@@ -131,7 +144,10 @@ class _PlaySetupFieldsState extends ConsumerState<PlaySetupFields> {
                   segments: [
                     ButtonSegment(value: FormatKind.draft, icon: const Icon(Icons.groups), label: Text(l10n.modeDraft)),
                     ButtonSegment(
-                        value: FormatKind.sealed, icon: const Icon(Icons.inventory_2), label: Text(l10n.modeSealed)),
+                      value: FormatKind.sealed,
+                      icon: const Icon(Icons.inventory_2),
+                      label: Text(l10n.modeSealed),
+                    ),
                   ],
                   selected: {_kind},
                   onSelectionChanged: (s) => _change(pools, () {
@@ -148,23 +164,30 @@ class _PlaySetupFieldsState extends ConsumerState<PlaySetupFields> {
                   showSelectedIcon: false,
                   segments: [
                     ButtonSegment(
-                        value: PlaySource.single, icon: const Icon(Icons.style), label: Text(l10n.sourceSingle)),
+                      value: PlaySource.single,
+                      icon: const Icon(Icons.style),
+                      label: Text(l10n.sourceSingle),
+                    ),
                     ButtonSegment(
-                        value: PlaySource.custom, icon: const Icon(Icons.view_carousel), label: Text(l10n.customFormat)),
-                    ButtonSegment(value: PlaySource.chaos, icon: const Icon(Icons.shuffle), label: Text(l10n.sourceChaos)),
+                      value: PlaySource.custom,
+                      icon: const Icon(Icons.view_carousel),
+                      label: Text(l10n.customFormat),
+                    ),
+                    ButtonSegment(
+                      value: PlaySource.chaos,
+                      icon: const Icon(Icons.shuffle),
+                      label: Text(l10n.sourceChaos),
+                    ),
                   ],
                   selected: {_source},
                   onSelectionChanged: (s) => _change(pools, () => _source = s.single),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  switch (_source) {
-                    PlaySource.single => l10n.sourceSingleHint,
-                    PlaySource.custom => l10n.customFormatHint,
-                    PlaySource.chaos => l10n.chaosHint,
-                  },
-                  style: theme.textTheme.bodySmall,
-                ),
+                Text(switch (_source) {
+                  PlaySource.single => l10n.sourceSingleHint,
+                  PlaySource.custom => l10n.customFormatHint,
+                  PlaySource.chaos => l10n.chaosHint,
+                }, style: theme.textTheme.bodySmall),
                 const SizedBox(height: 12),
                 if (pools.isEmpty)
                   Text(l10n.noPools)
@@ -207,7 +230,10 @@ class _PlaySetupFieldsState extends ConsumerState<PlaySetupFields> {
                 decoration: InputDecoration(labelText: l10n.playFormat, border: const OutlineInputBorder()),
                 items: [
                   for (final f in formats)
-                    DropdownMenuItem(value: f.id, child: Text('${f.name} · ${f.rounds.map((r) => r.booster).join(', ')}')),
+                    DropdownMenuItem(
+                      value: f.id,
+                      child: Text('${f.name} · ${f.rounds.map((r) => r.booster).join(', ')}'),
+                    ),
                 ],
                 onChanged: (id) => _change(pools, () => _formatId = id),
               ),
@@ -216,23 +242,26 @@ class _PlaySetupFieldsState extends ConsumerState<PlaySetupFields> {
   }
 
   DropdownMenuItem<String> _poolItem(Pool p) => DropdownMenuItem(
-        value: p.id,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            GameIcon(p.game, size: 18),
-            const SizedBox(width: 8),
-            Flexible(child: Text(p.name, overflow: TextOverflow.ellipsis)),
-          ],
-        ),
-      );
+    value: p.id,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GameIcon(p.game, size: 18),
+        const SizedBox(width: 8),
+        Flexible(child: Text(p.name, overflow: TextOverflow.ellipsis)),
+      ],
+    ),
+  );
 
   /// Custom or chaos: the game, how many boosters, then the booster of
   /// each pack in order, or the pools drawn from.
   List<Widget> _gameOptions(AppLocalizations l10n, ThemeData theme, List<Pool> pools) {
     final games = {for (final p in pools) p.game};
     final game = _gameOf(pools);
-    final ofGame = [for (final p in pools) if (p.game == game) p];
+    final ofGame = [
+      for (final p in pools)
+        if (p.game == game) p,
+    ];
     final offered = _offered(ofGame);
     String nameOf(PlayBooster b) => '${ofGame.firstWhere((p) => p.id == b.poolId).name} · ${b.booster}';
     return [
@@ -266,7 +295,11 @@ class _PlaySetupFieldsState extends ConsumerState<PlaySetupFields> {
               isExpanded: true,
               decoration: InputDecoration(labelText: l10n.boosterOf(i + 1, _count), border: const OutlineInputBorder()),
               items: [
-                for (final b in offered) DropdownMenuItem(value: b, child: Text(nameOf(b), overflow: TextOverflow.ellipsis)),
+                for (final b in offered)
+                  DropdownMenuItem(
+                    value: b,
+                    child: Text(nameOf(b), overflow: TextOverflow.ellipsis),
+                  ),
               ],
               onChanged: (picked) => _change(pools, () {
                 final next = _chosenSequence(ofGame);
@@ -302,17 +335,25 @@ class _PlaySetupFieldsState extends ConsumerState<PlaySetupFields> {
 
   /// A draft's table: bots in the seats nobody takes.
   List<Widget> _seatsOptions(AppLocalizations l10n, ThemeData theme, List<Pool> pools) => [
-        const SizedBox(height: 12),
-        _counter(
-          name: 'playSeats',
-          label: l10n.seats,
-          value: _seats,
-          min: widget.initial.players.clamp(2, 8),
-          max: 8,
-          onChanged: (v) => _change(pools, () => _seats = v),
-        ),
-        Text(l10n.seatsHint, style: theme.textTheme.bodySmall),
-      ];
+    const SizedBox(height: 12),
+    _counter(
+      name: 'playSeats',
+      label: l10n.seats,
+      value: _seats,
+      min: widget.initial.players.clamp(2, 8),
+      max: 8,
+      onChanged: (v) => _change(pools, () => _seats = v),
+    ),
+    Text(l10n.seatsHint, style: theme.textTheme.bodySmall),
+    SwitchListTile(
+      key: const Key('playSynchronous'),
+      contentPadding: EdgeInsets.zero,
+      title: Text(l10n.synchronousDraft),
+      subtitle: Text(l10n.synchronousDraftHint),
+      value: _synchronous,
+      onChanged: (on) => _change(pools, () => _synchronous = on),
+    ),
+  ];
 
   /// A number stepped by two buttons, `<name>-less`, `<name>-more`, the
   /// value under `<name>-value`.
@@ -323,22 +364,21 @@ class _PlaySetupFieldsState extends ConsumerState<PlaySetupFields> {
     required int min,
     required int max,
     required ValueChanged<int> onChanged,
-  }) =>
-      Row(
-        key: Key(name),
-        children: [
-          Expanded(child: Text(label)),
-          IconButton(
-            key: Key('$name-less'),
-            icon: const Icon(Icons.remove),
-            onPressed: value > min ? () => onChanged(value - 1) : null,
-          ),
-          Text('$value', key: Key('$name-value')),
-          IconButton(
-            key: Key('$name-more'),
-            icon: const Icon(Icons.add),
-            onPressed: value < max ? () => onChanged(value + 1) : null,
-          ),
-        ],
-      );
+  }) => Row(
+    key: Key(name),
+    children: [
+      Expanded(child: Text(label)),
+      IconButton(
+        key: Key('$name-less'),
+        icon: const Icon(Icons.remove),
+        onPressed: value > min ? () => onChanged(value - 1) : null,
+      ),
+      Text('$value', key: Key('$name-value')),
+      IconButton(
+        key: Key('$name-more'),
+        icon: const Icon(Icons.add),
+        onPressed: value < max ? () => onChanged(value + 1) : null,
+      ),
+    ],
+  );
 }

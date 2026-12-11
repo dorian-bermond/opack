@@ -21,18 +21,20 @@ class _Fixed implements PackSource {
   const _Fixed(this.id);
   final String id;
   @override
-  List<CardData> nextPack() => [CardData(id: id, names: {'en': id}, rarity: Rarity.common)];
+  List<CardData> nextPack() => [
+    CardData(id: id, names: {'en': id}, rarity: Rarity.common),
+  ];
 }
 
 Pool _setPool(String id, String code) => Pool(
-      id: id,
-      game: Game.ygo,
-      name: id,
-      sources: [SetSource(code)],
-      layout: BoosterLayout(code),
-      config: const PoolConfig.open(),
-      updatedAt: DateTime(2026),
-    );
+  id: id,
+  game: Game.ygo,
+  name: id,
+  sources: [SetSource(code)],
+  layout: BoosterLayout(code),
+  config: const PoolConfig.open(),
+  updatedAt: DateTime(2026),
+);
 
 void main() {
   test('a chaos source hands out packs of its sources at random', () {
@@ -166,8 +168,13 @@ void main() {
     expect(find.byKey(const ValueKey('biasCard-CIBR-FR007')), findsOneWidget);
     await tester.tap(find.byKey(const Key('biasApply')));
     await tester.pumpAndSettle();
-    expect(tester.widget<Icon>(find.descendant(of: find.byKey(const ValueKey('tuneBot-0')), matching: find.byType(Icon))).icon, Icons.tune,
-        reason: 'shown as leaning');
+    expect(
+      tester
+          .widget<Icon>(find.descendant(of: find.byKey(const ValueKey('tuneBot-0')), matching: find.byType(Icon)))
+          .icon,
+      Icons.tune,
+      reason: 'shown as leaning',
+    );
     // Named after its leaning, the leaning told under the name.
     expect(find.text('Rarity: Rare fan'), findsNWidgets(2), reason: 'in the list and at the table');
     expect(find.textContaining('Favors Rarity: Rare · forces Gateway Dragon'), findsOneWidget);
@@ -180,6 +187,8 @@ void main() {
     await tester.tap(find.byKey(const Key('biasApply')));
     await tester.pumpAndSettle();
     expect(find.text('Rarity Rick'), findsNWidgets(2));
+    // The draft waits on everyone by default; the switch is there to change it.
+    expect(tester.widget<SwitchListTile>(find.byKey(const Key('playSynchronous'))).value, isTrue);
     await tester.tap(find.byKey(const Key('hostStart')));
     await settleLoading(tester);
     expect(find.text('Player 1 of 2'), findsWidgets);
@@ -187,6 +196,29 @@ void main() {
     await settleLoading(tester);
     expect(find.textContaining('Round 1/3 · Pick 1 · Me'), findsOneWidget);
     expect(find.byType(CardTile), findsNWidgets(9));
+    // The corner: the packs held, everyone's pool, who picked; nothing to
+    // take back yet, nothing came round yet.
+    expect(find.byKey(const Key('draftUndo')), findsNothing);
+    expect(find.byKey(const Key('draftWheelButton')), findsNothing);
+    await tester.tap(find.byKey(const Key('draftHistoryButton')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('draftHistory')), findsOneWidget);
+    expect(find.text('Round 1 · Pack 1'), findsOneWidget);
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('draftOverviewButton')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('poolsOverview')), findsOneWidget);
+    expect(find.byKey(const ValueKey('overviewTab-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('overviewTab-3')), findsOneWidget);
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('draftSyncButton')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('syncTable')), findsOneWidget);
+    expect(find.byKey(const ValueKey('seatTick-3')), findsNothing);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
     // A click sets the card apart, a second one picks it.
     await tester.tap(find.byType(CardTile).first);
     await tester.pumpAndSettle();
@@ -197,6 +229,13 @@ void main() {
     await tester.tap(find.byKey(const Key('hotseatShow')));
     await settleLoading(tester);
     expect(find.textContaining('Round 1/3 · Pick 1 · Player 2'), findsOneWidget);
+    // Player 1 picked already: ticked at the table.
+    await tester.tap(find.byKey(const Key('draftSyncButton')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('seatTick-3')), findsOneWidget);
+    expect(find.byKey(const ValueKey('seatTick-1')), findsNothing);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
     // A click sets the card apart, a second one picks it.
     await tester.tap(find.byType(CardTile).first);
     await tester.pumpAndSettle();
@@ -252,7 +291,9 @@ void main() {
   });
 
   test('a room seats the people at this device before the joiners, dealing to each', () async {
-    final cards = [for (var i = 0; i < 40; i++) CardData(id: 'C$i', names: {'en': 'C$i'}, rarity: Rarity.common)];
+    final cards = [
+      for (var i = 0; i < 40; i++) CardData(id: 'C$i', names: {'en': 'C$i'}, rarity: Rarity.common),
+    ];
     var seat = 0;
     final host = RoomHost(
       game: Game.mtg,

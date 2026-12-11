@@ -15,13 +15,7 @@ import 'draft_table_view.dart';
 /// A room's sealed deal for the people sharing this device: each in
 /// turn takes it, sees their own packs, hands it on.
 class HotseatRoomSealed extends StatefulWidget {
-  const HotseatRoomSealed({
-    super.key,
-    required this.host,
-    required this.game,
-    required this.play,
-    required this.title,
-  });
+  const HotseatRoomSealed({super.key, required this.host, required this.game, required this.play, required this.title});
 
   final RoomHost host;
   final Game game;
@@ -134,7 +128,11 @@ class _HotseatRoomDraftState extends State<HotseatRoomDraft> {
     if (waiting.isEmpty) {
       // Everyone here is done for the pass: the others are waited on.
       return Scaffold(
-        appBar: AppBar(automaticallyImplyLeading: false, title: Text(header), actions: [ExitButton(message: l10n.exitDraft)]),
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: Text(header),
+          actions: [ExitButton(message: l10n.exitDraft)],
+        ),
         body: Center(child: Text(l10n.waitingFor(view0.waiting.join(', ')), key: const Key('hotseatWaiting'))),
       );
     }
@@ -156,6 +154,11 @@ class _HotseatRoomDraftState extends State<HotseatRoomDraft> {
       label: widget.label,
       play: widget.play,
       layout: _layoutOf(next),
+      players: host.players,
+      onUndo: () async {
+        await host.undo(next);
+        if (mounted) setState(() {});
+      },
       onPick: (id) async {
         await host.pick(next, id);
         // Done for the pass: the device goes to the next one waited on.
@@ -166,38 +169,40 @@ class _HotseatRoomDraftState extends State<HotseatRoomDraft> {
 
   /// Every pack drafted: each local player's pool to look at in turn.
   Widget _done(BuildContext context, AppLocalizations l10n, RoomHost host) => Scaffold(
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
-          title: Text(l10n.draftDone),
-          actions: [ExitButton(message: l10n.exitDraftDone)],
-        ),
-        body: ListView(
-          children: [
-            for (final seat in host.localSeatList)
-              ListTile(
-                key: ValueKey('hotseatPool-$seat'),
-                leading: const Icon(Icons.person),
-                title: Text(host.nameOf(seat)),
-                subtitle: Text(l10n.cardsCount(host.seatView(seat).pool.length)),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (context) => DraftTableView(
-                    seat: host.seatView(seat),
-                    play: widget.play,
-                    layout: _layoutOf(seat),
-                    onPick: (_) {},
-                  ),
-                )),
-              ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: FilledButton(
-                key: const Key('hotseatBack'),
-                onPressed: () => context.go(playPath),
-                child: Text(l10n.backToPlay),
+    appBar: AppBar(
+      automaticallyImplyLeading: false,
+      title: Text(l10n.draftDone),
+      actions: [ExitButton(message: l10n.exitDraftDone)],
+    ),
+    body: ListView(
+      children: [
+        for (final seat in host.localSeatList)
+          ListTile(
+            key: ValueKey('hotseatPool-$seat'),
+            leading: const Icon(Icons.person),
+            title: Text(host.nameOf(seat)),
+            subtitle: Text(l10n.cardsCount(host.seatView(seat).pool.length)),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (context) => DraftTableView(
+                  seat: host.seatView(seat),
+                  play: widget.play,
+                  layout: _layoutOf(seat),
+                  onPick: (_) {},
+                ),
               ),
             ),
-          ],
+          ),
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: FilledButton(
+            key: const Key('hotseatBack'),
+            onPressed: () => context.go(playPath),
+            child: Text(l10n.backToPlay),
+          ),
         ),
-      );
+      ],
+    ),
+  );
 }

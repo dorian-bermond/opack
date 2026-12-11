@@ -19,6 +19,7 @@ class ClientState {
     this.packs,
     this.draft,
     this.error,
+    this.sealedOverview = const [],
   });
 
   final ClientStatus status;
@@ -34,6 +35,9 @@ class ClientState {
   final SeatView? draft;
   final String? error;
 
+  /// Everyone's sealed packs, to look over.
+  final List<SeatPool> sealedOverview;
+
   ClientState copyWith({
     ClientStatus? status,
     int? seat,
@@ -43,17 +47,18 @@ class ClientState {
     List<List<CardData>>? packs,
     SeatView? draft,
     String? error,
-  }) =>
-      ClientState(
-        status: status ?? this.status,
-        seat: seat ?? this.seat,
-        game: game ?? this.game,
-        poolName: poolName ?? this.poolName,
-        players: players ?? this.players,
-        packs: packs ?? this.packs,
-        draft: draft ?? this.draft,
-        error: error ?? this.error,
-      );
+    List<SeatPool>? sealedOverview,
+  }) => ClientState(
+    status: status ?? this.status,
+    seat: seat ?? this.seat,
+    game: game ?? this.game,
+    poolName: poolName ?? this.poolName,
+    players: players ?? this.players,
+    packs: packs ?? this.packs,
+    draft: draft ?? this.draft,
+    error: error ?? this.error,
+    sealedOverview: sealedOverview ?? this.sealedOverview,
+  );
 }
 
 /// A player's side of a room: joins a host by address and code, then
@@ -87,15 +92,18 @@ class RoomClient {
   Future<void> connect(String address, {required String name, required String code}) async {
     _update(const ClientState(status: ClientStatus.connecting));
     try {
-      final socket =
-          await WebSocket.connect('${socketAddress(address)}').timeout(const Duration(seconds: 12));
+      final socket = await WebSocket.connect('${socketAddress(address)}').timeout(const Duration(seconds: 12));
       _socket = socket;
       socket.add(encodeMessage('join', {'name': name, 'code': code, 'version': protocolVersion}));
-      socket.listen(_receive, onDone: () {
-        if (!_closed && state.value.status != ClientStatus.error) {
-          _update(state.value.copyWith(status: ClientStatus.closed));
-        }
-      }, onError: (Object e) => _update(state.value.copyWith(status: ClientStatus.error, error: '$e')));
+      socket.listen(
+        _receive,
+        onDone: () {
+          if (!_closed && state.value.status != ClientStatus.error) {
+            _update(state.value.copyWith(status: ClientStatus.closed));
+          }
+        },
+        onError: (Object e) => _update(state.value.copyWith(status: ClientStatus.error, error: '$e')),
+      );
     } on Object catch (e) {
       _update(ClientState(status: ClientStatus.error, error: '$e'));
     }
@@ -107,22 +115,30 @@ class RoomClient {
     final s = state.value;
     switch (message['type']) {
       case 'welcome':
-        _update(s.copyWith(
-          status: ClientStatus.lobby,
-          seat: message['seat'] as int,
-          game: Game.values.asNameMap()[message['game']],
-          poolName: message['pool'] as String?,
-          players: _players(message),
-        ));
+        _update(
+          s.copyWith(
+            status: ClientStatus.lobby,
+            seat: message['seat'] as int,
+            game: Game.values.asNameMap()[message['game']],
+            poolName: message['pool'] as String?,
+            players: _players(message),
+          ),
+        );
       case 'players':
         _update(s.copyWith(players: _players(message)));
       case 'game':
         _update(s.copyWith(game: Game.values.asNameMap()[message['game']], poolName: message['pool'] as String?));
       case 'sealed':
-        _update(s.copyWith(
-          status: ClientStatus.sealed,
-          packs: [for (final pack in message['packs'] as List) cardsFromJson(pack)],
-        ));
+        _update(
+          s.copyWith(
+            status: ClientStatus.sealed,
+            packs: [for (final pack in message['packs'] as List) cardsFromJson(pack)],
+            sealedOverview: [
+              for (final o in (message['overview'] as List? ?? const []).cast<Map<String, dynamic>>())
+                SeatPool.fromJson(o),
+            ],
+          ),
+        );
       case 'draft':
         _update(s.copyWith(status: ClientStatus.draft, draft: SeatView.fromJson(message)));
       case 'error':
@@ -130,8 +146,9 @@ class RoomClient {
     }
   }
 
-  List<RoomPlayer> _players(Map<String, dynamic> message) =>
-      [for (final p in (message['players'] as List? ?? const []).cast<Map<String, dynamic>>()) playerFromJson(p)];
+  List<RoomPlayer> _players(Map<String, dynamic> message) => [
+    for (final p in (message['players'] as List? ?? const []).cast<Map<String, dynamic>>()) playerFromJson(p),
+  ];
 
   /// Tells the host this player is [ready] for the game to start, or not
   /// any more.
@@ -142,6 +159,9 @@ class RoomClient {
 
   /// Picks (or burns) [cardId] from the pack in hand.
   void pick(String cardId) => _socket?.add(encodeMessage('pick', {'card': cardId}));
+
+  /// Takes the last pick back, while the host allows.
+  void undo() => _socket?.add(encodeMessage('undo', const {}));
 
   Future<void> close() async {
     if (_closed) return;

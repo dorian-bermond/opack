@@ -58,27 +58,35 @@ class PlayersList extends StatelessWidget {
             subtitle: p.bot
                 ? Text(leanings[p.seat] ?? l10n.bot, key: ValueKey('leaning-${p.seat}'))
                 : p.connected
-                    ? null
-                    : Text(l10n.disconnected, style: TextStyle(color: theme.colorScheme.error)),
+                ? null
+                : Text(l10n.disconnected, style: TextStyle(color: theme.colorScheme.error)),
             // Who said they are ready for the host to start; a bot, how it
             // leans.
             trailing: p.bot
                 ? (onTune == null
-                    ? null
-                    : IconButton(
-                        key: ValueKey('tuneBot-${p.seat}'),
-                        tooltip: l10n.botBias,
-                        icon: Icon(biased.contains(p.seat) ? Icons.tune : Icons.tune_outlined,
-                            color: biased.contains(p.seat) ? theme.colorScheme.primary : null),
-                        onPressed: canTune ? () => onTune!(p.seat) : null,
-                      ))
+                      ? null
+                      : IconButton(
+                          key: ValueKey('tuneBot-${p.seat}'),
+                          tooltip: l10n.botBias,
+                          icon: Icon(
+                            biased.contains(p.seat) ? Icons.tune : Icons.tune_outlined,
+                            color: biased.contains(p.seat) ? theme.colorScheme.primary : null,
+                          ),
+                          onPressed: canTune ? () => onTune!(p.seat) : null,
+                        ))
                 : p.ready
-                    ? Icon(Icons.check_circle,
-                        key: ValueKey('ready-${p.seat}'), color: theme.colorScheme.primary, semanticLabel: l10n.ready)
-                    : Icon(Icons.hourglass_empty,
-                        key: ValueKey('notReady-${p.seat}'),
-                        color: theme.colorScheme.outline,
-                        semanticLabel: l10n.notReady),
+                ? Icon(
+                    Icons.check_circle,
+                    key: ValueKey('ready-${p.seat}'),
+                    color: theme.colorScheme.primary,
+                    semanticLabel: l10n.ready,
+                  )
+                : Icon(
+                    Icons.hourglass_empty,
+                    key: ValueKey('notReady-${p.seat}'),
+                    color: theme.colorScheme.outline,
+                    semanticLabel: l10n.notReady,
+                  ),
           ),
       ],
     );
@@ -99,6 +107,7 @@ class SeatTable extends StatelessWidget {
     this.onSeatTap,
     this.onSeatHold,
     this.size = 300,
+    this.ticked = const {},
   });
 
   final List<RoomPlayer> players;
@@ -106,6 +115,9 @@ class SeatTable extends StatelessWidget {
 
   /// The seat picked first for a swap, ringed until the second is tapped.
   final int? selected;
+
+  /// Seats shown with a green tick: the people done with their pick.
+  final Set<int> ticked;
   final void Function(int seat)? onSeatTap;
   final void Function(int seat)? onSeatHold;
   final double size;
@@ -158,10 +170,28 @@ class SeatTable extends StatelessWidget {
                           width: p.seat == selected ? 4 : 1,
                         ),
                       ),
-                      child: Icon(
-                        p.bot ? Icons.smart_toy : Icons.person,
-                        key: ValueKey('seatIcon-${p.seat}-${p.bot ? 'bot' : 'person'}'),
-                        color: Colors.black87,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Center(
+                            child: Icon(
+                              p.bot ? Icons.smart_toy : Icons.person,
+                              key: ValueKey('seatIcon-${p.seat}-${p.bot ? 'bot' : 'person'}'),
+                              color: Colors.black87,
+                            ),
+                          ),
+                          if (ticked.contains(p.seat))
+                            Positioned(
+                              right: -6,
+                              bottom: -6,
+                              child: CircleAvatar(
+                                key: ValueKey('seatTick-${p.seat}'),
+                                radius: 10,
+                                backgroundColor: Colors.green,
+                                child: const Icon(Icons.check, size: 14, color: Colors.white),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -206,7 +236,10 @@ Future<int?> pickSeatColor(BuildContext context, {required Set<int> taken, int? 
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: Color(color),
-                    border: Border.all(color: color == current ? Colors.black : Colors.black26, width: color == current ? 3 : 1),
+                    border: Border.all(
+                      color: color == current ? Colors.black : Colors.black26,
+                      width: color == current ? 3 : 1,
+                    ),
                   ),
                 ),
               ),
@@ -227,11 +260,10 @@ Future<BotBias?> botBiasDialog(
   List<String> tags = const [],
   Game? game,
   MtgCardInfo? Function(CardData card)? infoOf,
-}) =>
-    showDialog<BotBias>(
-      context: context,
-      builder: (context) => _BotBiasDialog(current: current, cards: cards, tags: tags, game: game, infoOf: infoOf),
-    );
+}) => showDialog<BotBias>(
+  context: context,
+  builder: (context) => _BotBiasDialog(current: current, cards: cards, tags: tags, game: game, infoOf: infoOf),
+);
 
 class _BotBiasDialog extends ConsumerStatefulWidget {
   const _BotBiasDialog({required this.current, required this.cards, this.tags = const [], this.game, this.infoOf});
@@ -264,11 +296,11 @@ class _BotBiasDialogState extends ConsumerState<_BotBiasDialog> {
 
   /// A change of leaning: the name follows unless the host wrote it.
   void _lean(BotBias next) => setState(() {
-        _bias = next;
-        if (!_nameEdited) {
-          _name.text = botAutoName(AppLocalizations.of(context), next, nameOf: _cardName) ?? '';
-        }
-      });
+    _bias = next;
+    if (!_nameEdited) {
+      _name.text = botAutoName(AppLocalizations.of(context), next, nameOf: _cardName) ?? '';
+    }
+  });
 
   String _cardName(String id) {
     final card = widget.cards.where((c) => c.id == id).firstOrNull;
@@ -291,7 +323,10 @@ class _BotBiasDialogState extends ConsumerState<_BotBiasDialog> {
     final query = _search.trim().toLowerCase();
     final found = query.length < 2
         ? const <CardData>[]
-        : widget.cards.where((c) => !_bias.cards.contains(c.id) && nameOf(c).toLowerCase().contains(query)).take(8).toList();
+        : widget.cards
+              .where((c) => !_bias.cards.contains(c.id) && nameOf(c).toLowerCase().contains(query))
+              .take(8)
+              .toList();
     return AlertDialog(
       title: Text(l10n.botBias),
       content: SizedBox(
@@ -414,7 +449,11 @@ class _BotBiasDialogState extends ConsumerState<_BotBiasDialog> {
           child: Text(l10n.botNoBias),
         ),
         TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.cancel)),
-        FilledButton(key: const Key('biasApply'), onPressed: () => Navigator.pop(context, _result), child: Text(l10n.apply)),
+        FilledButton(
+          key: const Key('biasApply'),
+          onPressed: () => Navigator.pop(context, _result),
+          child: Text(l10n.apply),
+        ),
       ],
     );
   }
@@ -424,8 +463,10 @@ class _BotBiasDialogState extends ConsumerState<_BotBiasDialog> {
 /// (the first of them named by [nameOf]), the thing it leans towards.
 String? _leaningThing(AppLocalizations l10n, BotBias bias, {required String Function(String id) nameOf}) {
   if (bias.colors.isNotEmpty) {
-    return [for (final c in const ['W', 'U', 'B', 'R', 'G']) if (bias.colors.contains(c)) valueLabel(l10n, c, game: Game.mtg)]
-        .join('-');
+    return [
+      for (final c in const ['W', 'U', 'B', 'R', 'G'])
+        if (bias.colors.contains(c)) valueLabel(l10n, c, game: Game.mtg),
+    ].join('-');
   }
   if (bias.tags.isNotEmpty) return tagLabel(l10n, bias.tags.first);
   if (bias.cards.isNotEmpty) return nameOf(bias.cards.first);
@@ -447,11 +488,17 @@ String? botAutoName(AppLocalizations l10n, BotBias bias, {required String Functi
 /// A leaning in a line: how strongly, what colors, what tags, what cards.
 String? botLeaningLine(AppLocalizations l10n, BotBias bias, {required String Function(String id) nameOf}) {
   if (bias.colors.isEmpty && bias.tags.isEmpty && bias.cards.isEmpty) return null;
-  final how = switch (bias.degree) { 0 => l10n.leansSlightly, 1 => l10n.leansPlainly, _ => l10n.leansStrongly };
+  final how = switch (bias.degree) {
+    0 => l10n.leansSlightly,
+    1 => l10n.leansPlainly,
+    _ => l10n.leansStrongly,
+  };
   final parts = [
     if (bias.colors.isNotEmpty)
-      [for (final c in const ['W', 'U', 'B', 'R', 'G']) if (bias.colors.contains(c)) valueLabel(l10n, c, game: Game.mtg)]
-          .join(', '),
+      [
+        for (final c in const ['W', 'U', 'B', 'R', 'G'])
+          if (bias.colors.contains(c)) valueLabel(l10n, c, game: Game.mtg),
+      ].join(', '),
     if (bias.tags.isNotEmpty) bias.tags.map((t) => tagLabel(l10n, t)).join(', '),
     if (bias.cards.isNotEmpty) l10n.forcesCards(bias.cards.map(nameOf).join(', ')),
   ];

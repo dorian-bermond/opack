@@ -35,6 +35,7 @@ class RoomState {
     this.format,
     this.hostPacks,
     this.hostSeat,
+    this.sealedOverview = const [],
   });
 
   final RoomPhase phase;
@@ -43,6 +44,9 @@ class RoomState {
 
   /// The host's packs once sealed is dealt.
   final List<List<CardData>>? hostPacks;
+
+  /// Everyone's sealed packs, to look over.
+  final List<SeatPool> sealedOverview;
 
   /// The host's seat once a draft runs.
   final SeatView? hostSeat;
@@ -137,8 +141,12 @@ class RoomHost {
   }
 
   /// The colors held so far, by whoever holds them.
-  Set<int> get _colorsHeld =>
-      {_hostColor, ..._localColors.values, ..._botColors.values, for (final c in _clients.values) c.color};
+  Set<int> get _colorsHeld => {
+    _hostColor,
+    ..._localColors.values,
+    ..._botColors.values,
+    for (final c in _clients.values) c.color,
+  };
 
   /// The first color of the palette no seat holds (the first, failing that).
   int freeColor() {
@@ -174,6 +182,7 @@ class RoomHost {
       if (va != null) map[b] = va;
       if (vb != null) map[a] = vb;
     }
+
     if (hostSeat == a) {
       hostSeat = b;
     } else if (hostSeat == b) {
@@ -252,7 +261,10 @@ class RoomHost {
   Future<List<String>> addresses() async {
     if (_server == null) return const [];
     final interfaces = await NetworkInterface.list(type: InternetAddressType.IPv4, includeLoopback: false);
-    return [for (final i in interfaces) for (final a in i.addresses) '${a.address}:$port'];
+    return [
+      for (final i in interfaces)
+        for (final a in i.addresses) '${a.address}:$port',
+    ];
   }
 
   /// A plain request, from a browser: the page at the root, a card's
@@ -322,60 +334,68 @@ class RoomHost {
     if (!WebSocketTransformer.isUpgradeRequest(request)) return _serveFile(request);
     final socket = await WebSocketTransformer.upgrade(request);
     _Client? client;
-    socket.listen((data) {
-      final message = decodeMessage(data);
-      if (message == null) return;
-      switch (message['type']) {
-        case 'join':
-          if (client != null) return;
-          if (message['code'] != code) {
-            socket.add(encodeMessage('error', {'message': 'code'}));
-            socket.close();
-            return;
-          }
-          if (state.value.phase != RoomPhase.lobby) {
-            socket.add(encodeMessage('error', {'message': 'started'}));
-            socket.close();
-            return;
-          }
-          final seat = _freeSeat();
-          client = _Client(seat, '${message['name'] ?? 'Player $seat'}', socket, color: freeColor());
-          _clients[seat] = client!;
-          socket.add(encodeMessage('welcome', {
-            'version': protocolVersion,
-            'seat': seat,
-            'game': game.name,
-            'pool': name,
-            'players': [for (final p in players) playerToJson(p)],
-          }));
-          _publishPlayers();
-        case 'ready':
-          // Said in the lobby, before the game: who is set for the host to start.
-          if (client case final c? when state.value.phase == RoomPhase.lobby) {
-            c.ready = message['ready'] == true;
+    socket.listen(
+      (data) {
+        final message = decodeMessage(data);
+        if (message == null) return;
+        switch (message['type']) {
+          case 'join':
+            if (client != null) return;
+            if (message['code'] != code) {
+              socket.add(encodeMessage('error', {'message': 'code'}));
+              socket.close();
+              return;
+            }
+            if (state.value.phase != RoomPhase.lobby) {
+              socket.add(encodeMessage('error', {'message': 'started'}));
+              socket.close();
+              return;
+            }
+            final seat = _freeSeat();
+            client = _Client(seat, '${message['name'] ?? 'Player $seat'}', socket, color: freeColor());
+            _clients[seat] = client!;
+            socket.add(
+              encodeMessage('welcome', {
+                'version': protocolVersion,
+                'seat': seat,
+                'game': game.name,
+                'pool': name,
+                'players': [for (final p in players) playerToJson(p)],
+              }),
+            );
             _publishPlayers();
-          }
-        case 'pick':
-          if (client case final c?) pick(c.seat, '${message['card']}');
-        case 'color':
-          // A joiner picks their own color, from what is free.
-          if (client case final c? when message['color'] is int) setColor(c.seat, message['color'] as int);
-      }
-    }, onDone: () {
-      if (client case final c?) {
-        c.connected = false;
-        if (state.value.phase == RoomPhase.lobby) {
-          // Gone before the game: the seat is free again, nobody is dealt in for it.
-          _clients.remove(c.seat);
-        } else if (_draft case final draft?) {
-          // Gone during a draft: the seat is played for them, the others go on.
-          draft.leave(c.seat).then((_) {
-            if (!_closed) _publishDraft();
-          });
+          case 'ready':
+            // Said in the lobby, before the game: who is set for the host to start.
+            if (client case final c? when state.value.phase == RoomPhase.lobby) {
+              c.ready = message['ready'] == true;
+              _publishPlayers();
+            }
+          case 'pick':
+            if (client case final c?) pick(c.seat, '${message['card']}');
+          case 'undo':
+            if (client case final c?) undo(c.seat);
+          case 'color':
+            // A joiner picks their own color, from what is free.
+            if (client case final c? when message['color'] is int) setColor(c.seat, message['color'] as int);
         }
-        _publishPlayers();
-      }
-    }, onError: (_) {});
+      },
+      onDone: () {
+        if (client case final c?) {
+          c.connected = false;
+          if (state.value.phase == RoomPhase.lobby) {
+            // Gone before the game: the seat is free again, nobody is dealt in for it.
+            _clients.remove(c.seat);
+          } else if (_draft case final draft?) {
+            // Gone during a draft: the seat is played for them, the others go on.
+            draft.leave(c.seat).then((_) {
+              if (!_closed) _publishDraft();
+            });
+          }
+          _publishPlayers();
+        }
+      },
+      onError: (_) {},
+    );
   }
 
   /// The seats held by people: the host's, the locals', the joiners'.
@@ -408,7 +428,7 @@ class RoomHost {
             bot: true,
             connected: true,
             ready: true,
-            color: _colorOfBot(seat)
+            color: _colorOfBot(seat),
           ),
     ]..sort((a, b) => a.seat - b.seat);
   }
@@ -419,11 +439,22 @@ class RoomHost {
 
   void _publishPlayers() {
     final list = players;
-    _broadcast(encodeMessage('players', {'players': [for (final p in list) playerToJson(p)]}));
+    _broadcast(
+      encodeMessage('players', {
+        'players': [for (final p in list) playerToJson(p)],
+      }),
+    );
     _set(players: list);
   }
 
-  void _set({RoomPhase? phase, List<RoomPlayer>? players, PlayFormat? format, List<List<CardData>>? hostPacks, SeatView? hostSeat}) {
+  void _set({
+    RoomPhase? phase,
+    List<RoomPlayer>? players,
+    PlayFormat? format,
+    List<List<CardData>>? hostPacks,
+    SeatView? hostSeat,
+    List<SeatPool>? sealedOverview,
+  }) {
     if (_closed) return;
     final s = state.value;
     state.value = RoomState(
@@ -432,6 +463,7 @@ class RoomHost {
       format: format ?? s.format,
       hostPacks: hostPacks ?? s.hostPacks,
       hostSeat: hostSeat ?? s.hostSeat,
+      sealedOverview: sealedOverview ?? s.sealedOverview,
     );
   }
 
@@ -449,27 +481,45 @@ class RoomHost {
       dealt.add(packs);
     }
     _sealed = dealt;
+    // Everyone's packs, for everyone to look over.
+    final names = {for (final p in players) p.seat: p};
+    final overview = [
+      for (final (i, seat) in seats.indexed)
+        SeatPool(
+          seat: seat,
+          name: names[seat]?.name ?? 'Player $seat',
+          bot: false,
+          cards: [for (final pack in dealt[i]) ...pack],
+        ),
+    ];
     for (final (i, seat) in seats.indexed) {
       if (i < locals.length) continue;
-      _clients[seat]?.send(encodeMessage('sealed', {
-        'packs': [for (final pack in dealt[i]) cardsToJson(pack)],
-      }));
+      _clients[seat]?.send(
+        encodeMessage('sealed', {
+          'packs': [for (final pack in dealt[i]) cardsToJson(pack)],
+          'overview': [for (final o in overview) o.toJson()],
+        }),
+      );
     }
-    _set(phase: RoomPhase.sealed, format: format, hostPacks: dealt.first);
+    _set(phase: RoomPhase.sealed, format: format, hostPacks: dealt.first, sealedOverview: overview);
   }
 
   /// Starts a draft of [rounds] with [seats] seats: the people, bots for
   /// the rest; [format] names the game when one does.
-  void startDraft(List<DraftRound> rounds, {required int seats, PlayFormat? format, BotPicker? picker}) {
+  void startDraft(
+    List<DraftRound> rounds, {
+    required int seats,
+    PlayFormat? format,
+    BotPicker? picker,
+    bool synchronous = true,
+  }) {
     final humans = _humanSeats;
     final total = [seats, humans.length, humans.reduce(max) + 1, _plannedSeats].reduce(max);
     _draft = MultiDraft(
-      [
-        for (final round in rounds)
-          DraftRound(_Noted(round.source, know), picks: round.picks, burn: round.burn),
-      ],
+      [for (final round in rounds) DraftRound(_Noted(round.source, know), picks: round.picks, burn: round.burn)],
       seats: total,
       humans: humans,
+      synchronous: synchronous,
       random: _random,
       picker: picker,
       biases: botBiases,
@@ -488,20 +538,19 @@ class RoomHost {
     if (took) _publishDraft();
   }
 
+  /// [seat] takes its last pick back, while it still can.
+  Future<void> undo(int seat) async {
+    final draft = _draft;
+    if (draft == null) return;
+    final undone = await draft.undoFor(seat);
+    if (_closed) return;
+    if (undone) _publishDraft();
+  }
+
   SeatView seatView(int seat) {
     final draft = _draft!;
     final names = {for (final p in players) p.seat: p.name};
-    return SeatView(
-      round: min(draft.round, draft.rounds.length),
-      rounds: draft.rounds.length,
-      pick: draft.pick,
-      phase: draft.isFinished ? DraftPhase.pick : draft.phaseFor(seat),
-      remaining: draft.remainingFor(seat),
-      pack: draft.packFor(seat),
-      pool: draft.pools[seat],
-      waiting: [for (final s in draft.waitingOn) if (s != seat) names[s] ?? 'Player $s'],
-      finished: draft.isFinished,
-    );
+    return draft.seatView(seat, nameOf: (s) => names[s] ?? 'Player $s');
   }
 
   void _publishDraft() {
@@ -542,7 +591,10 @@ class RoomHost {
   /// The local seats the draft waits on: the ones still to pick.
   Set<int> get waitingLocal {
     final locals = localSeatList.toSet();
-    return {for (final s in _draft?.waitingOn ?? const <int>{}) if (locals.contains(s)) s};
+    return {
+      for (final s in _draft?.waitingOn ?? const <int>{})
+        if (locals.contains(s)) s,
+    };
   }
 
   bool get draftFinished => _draft?.isFinished ?? false;

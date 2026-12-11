@@ -20,6 +20,8 @@ class DraftTableView extends StatelessWidget {
     this.play,
     this.label = '',
     this.layout,
+    this.players,
+    this.onUndo,
   });
 
   /// The seat as the room last told it, `null` until it does.
@@ -34,6 +36,12 @@ class DraftTableView extends StatelessWidget {
 
   /// The seat's piles as sorted so far, kept by the screen across picks.
   final DraftPoolLayout? layout;
+
+  /// The people at the table, for the synchronous view.
+  final List<RoomPlayer>? players;
+
+  /// Takes the seat's last pick back.
+  final VoidCallback? onUndo;
 
   @override
   Widget build(BuildContext context) {
@@ -60,6 +68,14 @@ class DraftTableView extends StatelessWidget {
       enabled: !waiting,
       exitMessage: l10n.exitDraft,
       layout: layout,
+      pickedNow: waiting ? view.history.lastOrNull?.taken ?? const [] : const [],
+      wheel: view.wheel,
+      history: view.history,
+      overview: view.overview,
+      players: players,
+      done: view.done.toSet(),
+      synchronous: view.synchronous,
+      onUndo: view.canUndo && onUndo != null ? onUndo : null,
       onPick: (card) => onPick(card.id),
     );
   }

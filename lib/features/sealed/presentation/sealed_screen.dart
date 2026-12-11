@@ -10,6 +10,8 @@ import '../../../core/settings/card_languages.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/card_tile.dart';
 import '../../../shared/widgets/exit_button.dart';
+import '../../draft/presentation/draft_extras.dart';
+import '../../multiplayer/domain/protocol.dart';
 import '../../card_info/data/card_info_repository.dart';
 import '../../card_info/domain/card_filter.dart';
 import '../../card_info/domain/card_info.dart';
@@ -39,27 +41,31 @@ class SealedScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PoolLoader(
-        poolId: poolId,
-        builder: (context, pool) {
-          final l10n = AppLocalizations.of(context);
-          final formats = pool.pool.playFormats.where((f) => f.kind == FormatKind.sealed);
-          final format = formats.where((f) => f.id == formatId).firstOrNull ?? formats.firstOrNull;
-          if (format == null || !pool.canPlay(format)) {
-            return PoolTooSmall(pool: pool, neededPacks: format?.rounds.length ?? game.sealedPackCount);
-          }
-          final sources = <String, PackSource>{};
-          return SealedView(
-            game: pool.pool.game,
-            play: pool,
-            title: l10n.sealedPool,
-            subtitle: [pool.name, pool.config.label(AppLocalizations.of(context)), l10n.packsCount(format.rounds.length)].join(' · '),
-            deal: () => [
-              for (final round in format.rounds)
-                (sources[round.booster] ??= pool.boosterPlay(round.booster)!.newSource()).nextPack(),
-            ],
-          );
-        },
+    poolId: poolId,
+    builder: (context, pool) {
+      final l10n = AppLocalizations.of(context);
+      final formats = pool.pool.playFormats.where((f) => f.kind == FormatKind.sealed);
+      final format = formats.where((f) => f.id == formatId).firstOrNull ?? formats.firstOrNull;
+      if (format == null || !pool.canPlay(format)) {
+        return PoolTooSmall(pool: pool, neededPacks: format?.rounds.length ?? game.sealedPackCount);
+      }
+      final sources = <String, PackSource>{};
+      return SealedView(
+        game: pool.pool.game,
+        play: pool,
+        title: l10n.sealedPool,
+        subtitle: [
+          pool.name,
+          pool.config.label(AppLocalizations.of(context)),
+          l10n.packsCount(format.rounds.length),
+        ].join(' · '),
+        deal: () => [
+          for (final round in format.rounds)
+            (sources[round.booster] ??= pool.boosterPlay(round.booster)!.newSource()).nextPack(),
+        ],
       );
+    },
+  );
 }
 
 /// One card of a sealed deal: which pack it came in and its place in it.
@@ -79,12 +85,13 @@ List<SealedCard> sealedOrder(List<List<CardData>> packs, SealedOrder order) {
     case SealedOrder.bySlot:
       return cards..sort((a, b) => a.slot != b.slot ? a.slot - b.slot : a.pack - b.pack);
     case SealedOrder.byQuality:
-      return cards
-        ..sort((a, b) => a.card.rarity != b.card.rarity
+      return cards..sort(
+        (a, b) => a.card.rarity != b.card.rarity
             ? b.card.rarity.index - a.card.rarity.index
             : a.pack != b.pack
-                ? a.pack - b.pack
-                : a.slot - b.slot);
+            ? a.pack - b.pack
+            : a.slot - b.slot,
+      );
   }
 }
 
@@ -101,11 +108,15 @@ class SealedView extends ConsumerStatefulWidget {
     this.canRedeal = true,
     this.game,
     this.play,
+    this.overview = const [],
   });
 
   final String title;
   final String subtitle;
   final List<List<CardData>> Function() deal;
+
+  /// Everyone's packs, in a room, to look over; nothing alone.
+  final List<SeatPool> overview;
 
   /// Whether "deal again" makes sense: not with packs dealt elsewhere.
   final bool canRedeal;
@@ -148,22 +159,22 @@ class _SealedViewState extends ConsumerState<SealedView> {
 
   /// The booster in hand is open: its first card was seen in the tear.
   void _tearOpen() => setState(() {
-        _torn = true;
-        _revealed.add((_opening!, 0));
-      });
+    _torn = true;
+    _revealed.add((_opening!, 0));
+  });
 
   /// On to the next booster; after the last, to the whole pool, face up.
   void _nextBooster() => setState(() {
-        _advance?.cancel();
-        _advance = null;
-        final next = _opening! + 1;
-        _torn = false;
-        if (next < _packs.length) {
-          _opening = next;
-        } else {
-          _endOpening();
-        }
-      });
+    _advance?.cancel();
+    _advance = null;
+    final next = _opening! + 1;
+    _torn = false;
+    if (next < _packs.length) {
+      _opening = next;
+    } else {
+      _endOpening();
+    }
+  });
 
   /// Every booster open at once: the whole pool, face up.
   void _endOpening() {
@@ -210,6 +221,13 @@ class _SealedViewState extends ConsumerState<SealedView> {
             icon: const Icon(Icons.skip_next),
             onPressed: () => setState(_endOpening),
           ),
+          if (widget.overview.isNotEmpty)
+            IconButton(
+              key: const Key('sealedOverviewButton'),
+              tooltip: l10n.poolsOverview,
+              icon: const Icon(Icons.public),
+              onPressed: () => showPoolsOverview(context, widget.overview, play: widget.play),
+            ),
           ExitButton(message: l10n.exitSealed),
         ],
       ),
@@ -227,20 +245,20 @@ class _SealedViewState extends ConsumerState<SealedView> {
               ],
             )
           : swipe
-              ? PackStack(
-                  key: ValueKey('sealedOpen-$_deals-$index'),
-                  cards: pack,
-                  asideHint: true,
-                  onFlyOut: (i, {required left}) => setState(() {
-                    _revealed.add((index, i));
-                    if (left) _aside.add((index, i));
-                  }),
-                )
-              : CardGrid(
-                  key: ValueKey('sealedOpen-$_deals-$index'),
-                  itemCount: pack.length,
-                  itemBuilder: (context, i) => _tile((pack: index, slot: i, card: pack[i])),
-                ),
+          ? PackStack(
+              key: ValueKey('sealedOpen-$_deals-$index'),
+              cards: pack,
+              asideHint: true,
+              onFlyOut: (i, {required left}) => setState(() {
+                _revealed.add((index, i));
+                if (left) _aside.add((index, i));
+              }),
+            )
+          : CardGrid(
+              key: ValueKey('sealedOpen-$_deals-$index'),
+              itemCount: pack.length,
+              itemBuilder: (context, i) => _tile((pack: index, slot: i, card: pack[i])),
+            ),
       bottomNavigationBar: !_torn
           ? null
           : SafeArea(
@@ -252,7 +270,8 @@ class _SealedViewState extends ConsumerState<SealedView> {
                       child: OutlinedButton(
                         onPressed: swipe || [for (var i = 0; i < pack.length; i++) (index, i)].every(_revealed.contains)
                             ? null
-                            : () => setState(() => _revealed.addAll([for (var i = 0; i < pack.length; i++) (index, i)])),
+                            : () =>
+                                  setState(() => _revealed.addAll([for (var i = 0; i < pack.length; i++) (index, i)])),
                         child: Text(l10n.revealAll),
                       ),
                     ),
@@ -276,9 +295,9 @@ class _SealedViewState extends ConsumerState<SealedView> {
   final Set<(int, int)> _aside = {};
 
   void _toggleAside(SealedCard c) => setState(() {
-        final key = (c.pack, c.slot);
-        _aside.contains(key) ? _aside.remove(key) : _aside.add(key);
-      });
+    final key = (c.pack, c.slot);
+    _aside.contains(key) ? _aside.remove(key) : _aside.add(key);
+  });
 
   CardSort _sort = CardSort.rarity;
   GroupBy _groupBy = GroupBy.none;
@@ -291,33 +310,33 @@ class _SealedViewState extends ConsumerState<SealedView> {
   final Set<String> _collapsed = {};
 
   Future<void> _showSizeOptions() => showDialog<void>(
-        context: context,
-        builder: (context) {
-          final l10n = AppLocalizations.of(context);
-          return AlertDialog(
-            title: Text(l10n.sizeOptions),
-            content: const Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                GalleryColumnsControl(settingKey: 'sealed'),
-                SizedBox(height: 8),
-                GallerySizeControls(settingKey: 'sealed'),
-              ],
-            ),
-            actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.close))],
-          );
-        },
+    context: context,
+    builder: (context) {
+      final l10n = AppLocalizations.of(context);
+      return AlertDialog(
+        title: Text(l10n.sizeOptions),
+        content: const Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            GalleryColumnsControl(settingKey: 'sealed'),
+            SizedBox(height: 8),
+            GallerySizeControls(settingKey: 'sealed'),
+          ],
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.close))],
       );
+    },
+  );
 
   /// A tile of the deal: face down until its (pack, slot) is turned; a
   /// right-click (a long press) moves it to the sideboard, or back.
   Widget _tile(SealedCard c) => CardTile(
-        card: c.card,
-        revealed: _revealed.contains((c.pack, c.slot)),
-        onTap: () => setState(() => _revealed.add((c.pack, c.slot))),
-        onMenu: _revealed.contains((c.pack, c.slot)) ? (_) => _toggleAside(c) : null,
-      );
+    card: c.card,
+    revealed: _revealed.contains((c.pack, c.slot)),
+    onTap: () => setState(() => _revealed.add((c.pack, c.slot))),
+    onMenu: _revealed.contains((c.pack, c.slot)) ? (_) => _toggleAside(c) : null,
+  );
 
   /// [group] as stacks: one column per value of [_stackBy], the cards in
   /// the sort's order, cut into stacks of a few cards, as the editor lays
@@ -337,12 +356,20 @@ class _SealedViewState extends ConsumerState<SealedView> {
       }
     }
     final ordered = [for (final MapEntry(:key, :value) in columns.entries) (key, value)]
-      ..sort((a, b) => compareGroups(_stackBy, pool, language,
-          a: (a.$1, [for (final e in a.$2) e.item]), b: (b.$1, [for (final e in b.$2) e.item])));
+      ..sort(
+        (a, b) => compareGroups(
+          _stackBy,
+          pool,
+          language,
+          a: (a.$1, [for (final e in a.$2) e.item]),
+          b: (b.$1, [for (final e in b.$2) e.item]),
+        ),
+      );
     final width = ref.watch(galleryCardWidthProvider('sealed'));
     final height = width / gameCardAspect(widget.game ?? Game.ygo);
-    final step = (width * PoolStacksSliver.step / PoolStacksSliver.cardWidth + ref.watch(gallerySpacingProvider('sealed')))
-        .clamp(6.0, height);
+    final step =
+        (width * PoolStacksSliver.step / PoolStacksSliver.cardWidth + ref.watch(gallerySpacingProvider('sealed')))
+            .clamp(6.0, height);
     const perStack = PoolStacksSliver.maxPerStack;
     return Padding(
       padding: const EdgeInsets.all(12),
@@ -363,8 +390,10 @@ class _SealedViewState extends ConsumerState<SealedView> {
                   children: [
                     Padding(
                       padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
-                      child: Text('${groupHeader(l10n, _stackBy, label, game: widget.game)} · ${cards.length}',
-                          style: theme.textTheme.titleSmall),
+                      child: Text(
+                        '${groupHeader(l10n, _stackBy, label, game: widget.game)} · ${cards.length}',
+                        style: theme.textTheme.titleSmall,
+                      ),
                     ),
                     Wrap(
                       spacing: 8,
@@ -396,15 +425,15 @@ class _SealedViewState extends ConsumerState<SealedView> {
   List<SealedCard> _sequence = const [];
 
   void _dealAgain() => setState(() {
-        _packs = widget.deal();
-        _revealed.clear();
-        _aside.clear();
-        _deals++;
-        _allAtOnce = false;
-        _opening = ref.read(openBoostersProvider) && _packs.isNotEmpty ? 0 : null;
-        _torn = false;
-        _stop();
-      });
+    _packs = widget.deal();
+    _revealed.clear();
+    _aside.clear();
+    _deals++;
+    _allAtOnce = false;
+    _opening = ref.read(openBoostersProvider) && _packs.isNotEmpty ? 0 : null;
+    _torn = false;
+    _stop();
+  });
 
   @override
   void dispose() {
@@ -437,31 +466,31 @@ class _SealedViewState extends ConsumerState<SealedView> {
   }
 
   void _togglePlay(List<SealedCard> cards) => setState(() {
-        if (_playing) {
-          _stop();
-        } else {
-          _playing = true;
-          _play(cards);
-        }
-      });
+    if (_playing) {
+      _stop();
+    } else {
+      _playing = true;
+      _play(cards);
+    }
+  });
 
   /// Faster: the next pace; paused, starts over at slow.
   void _faster(List<SealedCard> cards) => setState(() {
-        if (!_playing) {
-          _pace = SealedPace.slow;
-          _playing = true;
-        } else {
-          _pace = SealedPace.values[(_pace.index + 1) % SealedPace.values.length];
-        }
-        _play(cards);
-      });
+    if (!_playing) {
+      _pace = SealedPace.slow;
+      _playing = true;
+    } else {
+      _pace = SealedPace.values[(_pace.index + 1) % SealedPace.values.length];
+    }
+    _play(cards);
+  });
 
   /// Everything face up at once.
   void _revealAll(List<SealedCard> cards) => setState(() {
-        _stop();
-        _revealed.addAll([for (final c in cards) (c.pack, c.slot)]);
-        _allAtOnce = true;
-      });
+    _stop();
+    _revealed.addAll([for (final c in cards) (c.pack, c.slot)]);
+    _allAtOnce = true;
+  });
 
   /// The cards dealt as a plain list, `n Name` per line, names in the data
   /// language, sorted by name.
@@ -545,20 +574,23 @@ class _SealedViewState extends ConsumerState<SealedView> {
     // The cards as the grid shows them: the details known, sorted and
     // filtered as asked; the reveal keeps the chosen order.
     final play = widget.play;
-    final infos = play == null ? const <String, CardInfo>{} : ref.watch(poolCardInfoProvider(play.pool.id)).value?.infos ?? const {};
+    final infos = play == null
+        ? const <String, CardInfo>{}
+        : ref.watch(poolCardInfoProvider(play.pool.id)).value?.infos ?? const {};
     String nameOf(CardData card) => shownName(ref, card, language);
-    final items = [
-      for (final c in cards)
-        (
-          sealed: c,
-          item: (
-            card: c.card,
-            info: play?.customizedInfo(c.card.id, localizedYgoInfo(ref, c.card, infos[c.card.id])),
-            tags: play?.tagsOfCard(c.card.id) ?? const <String>{},
-          ),
-        ),
-    ].where((e) => _filter.matches(e.item)).toList()
-      ..sort((a, b) => _sort.compare(a.item, b.item, language, nameOf: nameOf));
+    final items =
+        [
+            for (final c in cards)
+              (
+                sealed: c,
+                item: (
+                  card: c.card,
+                  info: play?.customizedInfo(c.card.id, localizedYgoInfo(ref, c.card, infos[c.card.id])),
+                  tags: play?.tagsOfCard(c.card.id) ?? const <String>{},
+                ),
+              ),
+          ].where((e) => _filter.matches(e.item)).toList()
+          ..sort((a, b) => _sort.compare(a.item, b.item, language, nameOf: nameOf));
     // Grouped as asked, the groups in their grouping's order.
     final groups = <String, List<({SealedCard sealed, CardWithInfo item})>>{};
     for (final e in items) {
@@ -569,17 +601,37 @@ class _SealedViewState extends ConsumerState<SealedView> {
     // Without a pool behind (packs a host sent), an empty one orders them.
     final pool = play?.pool ?? Pool.empty(widget.game ?? Game.ygo, name: '', id: '');
     final ordered = [for (final MapEntry(:key, :value) in groups.entries) (key, value)];
-    ordered.sort((a, b) => compareGroups(_groupBy, pool, language,
-        a: (a.$1, [for (final e in a.$2) e.item]), b: (b.$1, [for (final e in b.$2) e.item])));
+    ordered.sort(
+      (a, b) => compareGroups(
+        _groupBy,
+        pool,
+        language,
+        a: (a.$1, [for (final e in a.$2) e.item]),
+        b: (b.$1, [for (final e in b.$2) e.item]),
+      ),
+    );
     // The sideboard apart, last, folded like any group.
     const asideLabel = '\u0000aside';
-    final aside = [for (final (_, group) in ordered) for (final e in group) if (_aside.contains((e.sealed.pack, e.sealed.slot))) e];
+    final aside = [
+      for (final (_, group) in ordered)
+        for (final e in group)
+          if (_aside.contains((e.sealed.pack, e.sealed.slot))) e,
+    ];
     for (var i = 0; i < ordered.length; i++) {
-      ordered[i] = (ordered[i].$1, [for (final e in ordered[i].$2) if (!_aside.contains((e.sealed.pack, e.sealed.slot))) e]);
+      ordered[i] = (
+        ordered[i].$1,
+        [
+          for (final e in ordered[i].$2)
+            if (!_aside.contains((e.sealed.pack, e.sealed.slot))) e,
+        ],
+      );
     }
     ordered.removeWhere((g) => g.$2.isEmpty);
     if (aside.isNotEmpty) ordered.add((asideLabel, aside));
-    _sequence = [for (final (_, group) in ordered) for (final e in group) e.sealed];
+    _sequence = [
+      for (final (_, group) in ordered)
+        for (final e in group) e.sealed,
+    ];
     final done = _revealed.length == total;
 
     return Scaffold(
@@ -627,7 +679,11 @@ class _SealedViewState extends ConsumerState<SealedView> {
             style: const ButtonStyle(visualDensity: VisualDensity.compact),
             segments: [
               ButtonSegment(value: false, icon: const Icon(Icons.grid_view, size: 18), tooltip: l10n.viewGallery),
-              ButtonSegment(value: true, icon: const Icon(Icons.view_column_outlined, size: 18), tooltip: l10n.viewStacks),
+              ButtonSegment(
+                value: true,
+                icon: const Icon(Icons.view_column_outlined, size: 18),
+                tooltip: l10n.viewStacks,
+              ),
             ],
             selected: {_stacks},
             onSelectionChanged: (selection) => setState(() => _stacks = selection.single),
@@ -640,10 +696,13 @@ class _SealedViewState extends ConsumerState<SealedView> {
             onPressed: _export,
           ),
           if (widget.canRedeal)
+            IconButton(tooltip: l10n.dealAgain, icon: const Icon(Icons.refresh), onPressed: _dealAgain),
+          if (widget.overview.isNotEmpty)
             IconButton(
-              tooltip: l10n.dealAgain,
-              icon: const Icon(Icons.refresh),
-              onPressed: _dealAgain,
+              key: const Key('sealedOverviewButton'),
+              tooltip: l10n.poolsOverview,
+              icon: const Icon(Icons.public),
+              onPressed: () => showPoolsOverview(context, widget.overview, play: widget.play),
             ),
           ExitButton(message: l10n.exitSealed),
         ],
@@ -682,7 +741,10 @@ class _SealedViewState extends ConsumerState<SealedView> {
                           items: [
                             for (final group in GroupBy.forGame(widget.game ?? Game.ygo))
                               if (!group.byTags && group != GroupBy.none)
-                                DropdownMenuItem(value: group, child: Text(groupLabel(l10n, group, game: widget.game))),
+                                DropdownMenuItem(
+                                  value: group,
+                                  child: Text(groupLabel(l10n, group, game: widget.game)),
+                                ),
                           ],
                           onChanged: (group) => setState(() => _stackBy = group!),
                         ),
@@ -694,7 +756,10 @@ class _SealedViewState extends ConsumerState<SealedView> {
                         value: _sort,
                         items: [
                           for (final sort in CardSort.forGame(widget.game ?? Game.ygo))
-                            DropdownMenuItem(value: sort, child: Text(sortLabel(l10n, sort, game: widget.game ?? Game.ygo))),
+                            DropdownMenuItem(
+                              value: sort,
+                              child: Text(sortLabel(l10n, sort, game: widget.game ?? Game.ygo)),
+                            ),
                         ],
                         onChanged: (sort) => setState(() => _sort = sort!),
                       ),
@@ -714,7 +779,10 @@ class _SealedViewState extends ConsumerState<SealedView> {
                           // qualities mean nothing to a deal.
                           for (final group in GroupBy.forGame(widget.game ?? Game.ygo))
                             if (!group.byTags)
-                              DropdownMenuItem(value: group, child: Text(groupLabel(l10n, group, game: widget.game))),
+                              DropdownMenuItem(
+                                value: group,
+                                child: Text(groupLabel(l10n, group, game: widget.game)),
+                              ),
                         ],
                         onChanged: (group) => setState(() => _groupBy = group!),
                       ),
@@ -751,12 +819,17 @@ class _SealedViewState extends ConsumerState<SealedView> {
                             // Folded on a tap.
                             child: InkWell(
                               key: ValueKey('sealedGroup-$label'),
-                              onTap: () => setState(() => _collapsed.contains(label) ? _collapsed.remove(label) : _collapsed.add(label)),
+                              onTap: () => setState(
+                                () => _collapsed.contains(label) ? _collapsed.remove(label) : _collapsed.add(label),
+                              ),
                               child: Padding(
                                 padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
                                 child: Row(
                                   children: [
-                                    Icon(_collapsed.contains(label) ? Icons.chevron_right : Icons.expand_more, size: 20),
+                                    Icon(
+                                      _collapsed.contains(label) ? Icons.chevron_right : Icons.expand_more,
+                                      size: 20,
+                                    ),
                                     const SizedBox(width: 4),
                                     Expanded(
                                       child: Text(

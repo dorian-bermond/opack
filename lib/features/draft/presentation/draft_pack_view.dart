@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,7 +12,9 @@ import '../../../shared/widgets/size_sliders.dart';
 import '../../catalog/domain/models.dart';
 import '../../packs/presentation/booster_to_open.dart';
 import '../../pools/domain/play_pool.dart';
+import '../../multiplayer/domain/protocol.dart';
 import '../../pools/presentation/pool_view.dart';
+import 'draft_extras.dart';
 import 'draft_pool_panel.dart';
 
 /// Whether the pack's cards size themselves to the room left above the
@@ -41,6 +44,14 @@ class DraftPackView extends ConsumerStatefulWidget {
     this.enabled = true,
     this.actions = const [],
     this.layout,
+    this.pickedNow = const [],
+    this.wheel = const [],
+    this.history,
+    this.overview,
+    this.players,
+    this.done = const {},
+    this.synchronous = true,
+    this.onUndo,
   });
 
   final String title;
@@ -67,6 +78,30 @@ class DraftPackView extends ConsumerStatefulWidget {
 
   /// The pool's piles as sorted so far, kept by the owner across screens.
   final DraftPoolLayout? layout;
+
+  /// The cards just taken from the pack in hand, kept in view while the
+  /// pass waits on others; taken back by [onUndo] when it allows.
+  final List<CardData> pickedNow;
+
+  /// The cards others took from the pack in hand since it was last held,
+  /// shown after it, greyed, on demand.
+  final List<CardData> wheel;
+
+  /// The packs held so far; none, no history to show.
+  final List<PackSnapshot>? history;
+
+  /// Everyone's pool; none, nothing to look over.
+  final List<SeatPool>? overview;
+
+  /// The people at the table, for the synchronous view; none, no table.
+  final List<RoomPlayer>? players;
+
+  /// The seats done with their pick.
+  final Set<int> done;
+  final bool synchronous;
+
+  /// Takes the last pick back; null when it cannot be.
+  final VoidCallback? onUndo;
 
   @override
   ConsumerState<DraftPackView> createState() => _DraftPackViewState();
@@ -97,6 +132,9 @@ class _DraftPackViewState extends ConsumerState<DraftPackView> with TickerProvid
   /// The card a click set apart; a second click on it commits the pick.
   CardData? _preselected;
 
+  /// Whether the cards that went round are shown after the pack.
+  bool _showWheel = false;
+
   /// The pack's cards in the order shown: the drafter's own, by dragging
   /// a card before another, kept while the pack is passed on, never seen
   /// by the other seats.
@@ -114,10 +152,10 @@ class _DraftPackViewState extends ConsumerState<DraftPackView> with TickerProvid
   }
 
   void _moveBefore(CardData card, CardData target) => setState(() {
-        final order = List.of(_shown)..remove(card);
-        order.insert(order.indexOf(target), card);
-        _shown = order;
-      });
+    final order = List.of(_shown)..remove(card);
+    order.insert(order.indexOf(target), card);
+    _shown = order;
+  });
 
   /// A picked card flying from [from] to the pool zone, over the whole
   /// screen, shrinking and fading on its way.
@@ -138,7 +176,10 @@ class _DraftPackViewState extends ConsumerState<DraftPackView> with TickerProvid
           child: IgnorePointer(
             child: Opacity(
               opacity: 1 - Curves.easeIn.transform(curve.value) * 0.6,
-              child: Material(color: Colors.transparent, child: CardTile(key: const Key('draftFlight'), card: card)),
+              child: Material(
+                color: Colors.transparent,
+                child: CardTile(key: const Key('draftFlight'), card: card),
+              ),
             ),
           ),
         ),
@@ -165,151 +206,238 @@ class _DraftPackViewState extends ConsumerState<DraftPackView> with TickerProvid
   /// The card size and spacing of the pack: automatic (the cards fill
   /// the room above the pool zone) or set by the sliders.
   Future<void> _showSizeOptions() => showDialog<void>(
-        context: context,
-        builder: (context) => Consumer(
-          builder: (context, ref, _) {
-            final l10n = AppLocalizations.of(context);
-            final auto = ref.watch(draftAutoSizeProvider);
-            final cardWidth = ref.watch(galleryCardWidthProvider('draft'));
-            final spacing = ref.watch(gallerySpacingProvider('draft'));
-            return AlertDialog(
-              title: Text(l10n.sizeOptions),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SwitchListTile(
-                    key: const Key('draftAutoSize'),
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(l10n.autoFit),
-                    value: auto,
-                    onChanged: ref.read(draftAutoSizeProvider.notifier).set,
-                  ),
-                  CardSizeSlider(
-                    sliderKey: const Key('draftCardSize'),
-                    min: GalleryCardWidthSetting.min,
-                    max: GalleryCardWidthSetting.max,
-                    value: cardWidth,
-                    onChanged: auto ? null : ref.read(galleryCardWidthProvider('draft').notifier).set,
-                  ),
-                  CardSpacingSlider(
-                    sliderKey: const Key('draftSpacing'),
-                    min: GallerySpacingSetting.min,
-                    max: GallerySpacingSetting.max,
-                    value: spacing,
-                    onChanged: ref.read(gallerySpacingProvider('draft').notifier).set,
-                  ),
-                ],
+    context: context,
+    builder: (context) => Consumer(
+      builder: (context, ref, _) {
+        final l10n = AppLocalizations.of(context);
+        final auto = ref.watch(draftAutoSizeProvider);
+        final cardWidth = ref.watch(galleryCardWidthProvider('draft'));
+        final spacing = ref.watch(gallerySpacingProvider('draft'));
+        return AlertDialog(
+          title: Text(l10n.sizeOptions),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SwitchListTile(
+                key: const Key('draftAutoSize'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n.autoFit),
+                value: auto,
+                onChanged: ref.read(draftAutoSizeProvider.notifier).set,
               ),
-              actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.close))],
-            );
-          },
-        ),
-      );
+              CardSizeSlider(
+                sliderKey: const Key('draftCardSize'),
+                min: GalleryCardWidthSetting.min,
+                max: GalleryCardWidthSetting.max,
+                value: cardWidth,
+                onChanged: auto ? null : ref.read(galleryCardWidthProvider('draft').notifier).set,
+              ),
+              CardSpacingSlider(
+                sliderKey: const Key('draftSpacing'),
+                min: GallerySpacingSetting.min,
+                max: GallerySpacingSetting.max,
+                value: spacing,
+                onChanged: ref.read(gallerySpacingProvider('draft').notifier).set,
+              ),
+            ],
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.close))],
+        );
+      },
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final pack = _order(widget.pack);
+    // After the pack: what was just taken (while the pass waits), then
+    // what went round, both greyed and out of reach.
+    final after = [
+      for (final c in widget.pickedNow) (card: c, taken: true),
+      if (_showWheel)
+        for (final c in widget.wheel) (card: c, taken: false),
+    ];
     final game = widget.play?.pool.game ?? Game.mtg;
-    final sealed = ref.watch(openBoostersProvider) &&
+    final sealed =
+        ref.watch(openBoostersProvider) &&
         widget.pick == 1 &&
         _openedRound < widget.round &&
         widget.enabled &&
         widget.pack.isNotEmpty;
-    return Scaffold(
-      appBar: AppBar(
-        // No way back by the corner: the red exit asks first.
-        automaticallyImplyLeading: false,
-        title: Text(widget.title),
-        bottom: widget.status == null
-            ? null
-            : PreferredSize(
-                preferredSize: const Size.fromHeight(24),
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(widget.status!, key: const Key('draftStatus'), style: theme.textTheme.labelLarge),
-                ),
-              ),
-        actions: [
-          ...widget.actions,
-          IconButton(
-            key: const Key('draftSize'),
-            tooltip: l10n.sizeOptions,
-            icon: const Icon(Icons.photo_size_select_large),
-            onPressed: _showSizeOptions,
-          ),
-          ExitButton(message: widget.exitMessage),
-        ],
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: sealed
-                ? BoosterToOpen(
-                    play: widget.play,
-                    label: widget.play?.name ?? widget.label,
-                    game: game,
-                    packKey: ValueKey('draftBooster-${widget.round}'),
-                    onOpen: () => setState(() => _openedRound = widget.round),
-                    onTear: () => CardTile(card: widget.pack.first),
-                  )
-                : Opacity(
-                    opacity: widget.enabled ? 1 : 0.6,
-                    child: DraftPackGrid(
-                      aspect: gameCardAspect(game),
-                      itemCount: pack.length,
-                      itemBuilder: (context, i) {
-                        final card = pack[i];
-                        final chosen = _preselected == card;
-                        // Dragged before another card to reorder the pack as shown.
-                        return DragTarget<CardData>(
-                          onWillAcceptWithDetails: (d) => d.data != card,
-                          onAcceptWithDetails: (d) => _moveBefore(d.data, card),
-                          builder: (context, candidates, _) => Container(
-                            key: ValueKey('draftPick-${card.id}'),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(10),
-                              border: chosen
-                                  ? Border.all(color: theme.colorScheme.primary, width: 3)
-                                  : candidates.isNotEmpty
-                                      ? Border(left: BorderSide(color: theme.colorScheme.primary, width: 4))
-                                      : null,
-                            ),
-                            child: DraggableCard(
-                              card: card,
-                              enabled: true,
-                              child: CardTile(
-                                card: card,
-                                // A click sets the card apart, a second one picks it;
-                                // a right-click opens its details, as anywhere.
-                                onTap: !widget.enabled
-                                    ? null
-                                    : () => chosen ? _pick(card, context) : setState(() => _preselected = card),
-                              ),
-                            ),
-                          ),
-                        );
-                      },
+    return CallbackShortcuts(
+      bindings: {
+        if (widget.onUndo case final undo?) const SingleActivator(LogicalKeyboardKey.keyZ, control: true): undo,
+      },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
+          appBar: AppBar(
+            // No way back by the corner: the red exit asks first.
+            automaticallyImplyLeading: false,
+            title: Text(widget.title),
+            bottom: widget.status == null
+                ? null
+                : PreferredSize(
+                    preferredSize: const Size.fromHeight(24),
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(widget.status!, key: const Key('draftStatus'), style: theme.textTheme.labelLarge),
                     ),
                   ),
+            actions: [
+              ...widget.actions,
+              if (widget.history case final history?)
+                IconButton(
+                  key: const Key('draftHistoryButton'),
+                  tooltip: l10n.draftHistory,
+                  icon: const Icon(Icons.history),
+                  onPressed: () => showDraftHistory(context, history, play: widget.play),
+                ),
+              if (widget.wheel.isNotEmpty || _showWheel)
+                IconButton(
+                  key: const Key('draftWheelButton'),
+                  tooltip: l10n.draftWheel,
+                  isSelected: _showWheel,
+                  icon: Icon(_showWheel ? Icons.visibility : Icons.visibility_outlined),
+                  onPressed: () => setState(() => _showWheel = !_showWheel),
+                ),
+              if (widget.overview case final overview?)
+                IconButton(
+                  key: const Key('draftOverviewButton'),
+                  tooltip: l10n.poolsOverview,
+                  icon: const Icon(Icons.public),
+                  onPressed: () => showPoolsOverview(context, overview, play: widget.play),
+                ),
+              if (widget.players case final players? when widget.synchronous)
+                IconButton(
+                  key: const Key('draftSyncButton'),
+                  tooltip: l10n.synchronousDraft,
+                  icon: Badge(
+                    isLabelVisible: widget.done.isNotEmpty,
+                    label: Text('${widget.done.length}'),
+                    child: const Icon(Icons.sync),
+                  ),
+                  onPressed: () => showSyncTable(context, players, widget.done),
+                ),
+              if (widget.onUndo != null)
+                IconButton(
+                  key: const Key('draftUndo'),
+                  tooltip: l10n.undoPick,
+                  icon: const Icon(Icons.undo),
+                  onPressed: widget.onUndo,
+                ),
+              IconButton(
+                key: const Key('draftSize'),
+                tooltip: l10n.sizeOptions,
+                icon: const Icon(Icons.photo_size_select_large),
+                onPressed: _showSizeOptions,
+              ),
+              ExitButton(message: widget.exitMessage),
+            ],
           ),
-          // The pool picked so far, in its zone along the bottom.
-          DraftPoolPanel(
-            key: _panelKey,
-            cards: widget.pool,
-            play: widget.play,
-            layout: widget.layout,
-            // A card of the pack dragged into the zone: picked, placed there.
-            onDrop: widget.enabled
-                ? (card) {
-                    setState(() => _preselected = null);
-                    widget.onPick(card);
-                  }
-                : null,
+          body: Column(
+            children: [
+              Expanded(
+                child: sealed
+                    ? BoosterToOpen(
+                        play: widget.play,
+                        label: widget.play?.name ?? widget.label,
+                        game: game,
+                        packKey: ValueKey('draftBooster-${widget.round}'),
+                        onOpen: () => setState(() => _openedRound = widget.round),
+                        onTear: () => CardTile(card: widget.pack.first),
+                      )
+                    : Opacity(
+                        opacity: widget.enabled || after.isNotEmpty ? 1 : 0.6,
+                        child: DraftPackGrid(
+                          aspect: gameCardAspect(game),
+                          itemCount: pack.length + after.length,
+                          itemBuilder: (context, i) {
+                            if (i >= pack.length) {
+                              // Taken or gone: shown, greyed, out of reach.
+                              final (:card, :taken) = after[i - pack.length];
+                              return IgnorePointer(
+                                child: Stack(
+                                  fit: StackFit.passthrough,
+                                  children: [
+                                    Opacity(
+                                      opacity: taken ? 0.8 : 0.45,
+                                      child: ColorFiltered(
+                                        colorFilter: taken
+                                            ? const ColorFilter.mode(Colors.transparent, BlendMode.dst)
+                                            : greyscaleFilter,
+                                        child: CardTile(key: ValueKey('draftAfter-${card.id}'), card: card),
+                                      ),
+                                    ),
+                                    if (taken)
+                                      Positioned(
+                                        right: 6,
+                                        top: 6,
+                                        child: CircleAvatar(
+                                          key: ValueKey('draftTaken-${card.id}'),
+                                          radius: 12,
+                                          backgroundColor: theme.colorScheme.primary,
+                                          child: const Icon(Icons.check, size: 16, color: Colors.white),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              );
+                            }
+                            final card = pack[i];
+                            final chosen = _preselected == card;
+                            // Dragged before another card to reorder the pack as shown.
+                            return DragTarget<CardData>(
+                              onWillAcceptWithDetails: (d) => d.data != card,
+                              onAcceptWithDetails: (d) => _moveBefore(d.data, card),
+                              builder: (context, candidates, _) => Container(
+                                key: ValueKey('draftPick-${card.id}'),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: chosen
+                                      ? Border.all(color: theme.colorScheme.primary, width: 3)
+                                      : candidates.isNotEmpty
+                                      ? Border(left: BorderSide(color: theme.colorScheme.primary, width: 4))
+                                      : null,
+                                ),
+                                child: DraggableCard(
+                                  card: card,
+                                  enabled: true,
+                                  child: CardTile(
+                                    card: card,
+                                    // A click sets the card apart, a second one picks it;
+                                    // a right-click opens its details, as anywhere.
+                                    onTap: !widget.enabled
+                                        ? null
+                                        : () => chosen ? _pick(card, context) : setState(() => _preselected = card),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+              ),
+              // The pool picked so far, in its zone along the bottom.
+              DraftPoolPanel(
+                key: _panelKey,
+                cards: widget.pool,
+                play: widget.play,
+                layout: widget.layout,
+                // A card of the pack dragged into the zone: picked, placed there.
+                onDrop: widget.enabled
+                    ? (card) {
+                        setState(() => _preselected = null);
+                        widget.onPick(card);
+                      }
+                    : null,
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -340,6 +468,7 @@ class DraftPackGrid extends ConsumerWidget {
       final stride = (cardHeight + g).clamp(cardHeight * 0.2, double.infinity);
       return cardHeight + (rows - 1) * stride <= height;
     }
+
     for (var columns = 1; columns <= itemCount; columns++) {
       final g = gap.clamp(-width / columns * 0.8, gap.abs());
       final cardWidth = (width - g * (columns - 1)) / columns;
