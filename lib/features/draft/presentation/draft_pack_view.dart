@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -306,21 +308,26 @@ class DraftPackGrid extends ConsumerWidget {
   final int itemCount;
   final IndexedWidgetBuilder itemBuilder;
 
+  /// The widest a card gets: what the size slider allows, and no taller
+  /// than the room.
+  double _cap(double height) => min(GalleryCardWidthSetting.max, height * aspect);
+
   /// The columns and card width showing all [itemCount] cards at once in
-  /// [width] by [height], [gap] apart: the widest cards that fit.
+  /// [width] by [height], [gap] apart: the widest cards that fit, never
+  /// past [_cap]; failing every count, cards as tall as the room, as
+  /// many a row as fit.
   (int, double) fit(double width, double height, double gap) {
-    var best = (itemCount.clamp(1, 1 << 16), 1.0);
+    final cap = _cap(height);
     for (var columns = 1; columns <= itemCount; columns++) {
       final g = gap.clamp(-width / columns * 0.8, gap.abs());
-      final cardWidth = (width - g * (columns - 1)) / columns;
+      final cardWidth = min(cap, (width - g * (columns - 1)) / columns);
       if (cardWidth <= 0) continue;
       final cardHeight = cardWidth / aspect;
       final rows = (itemCount / columns).ceil();
       final stride = (cardHeight + g).clamp(cardHeight * 0.2, double.infinity);
       if (cardHeight + (rows - 1) * stride <= height) return (columns, cardWidth);
-      best = (columns, cardWidth);
     }
-    return best;
+    return (0, max(1.0, cap));
   }
 
   @override

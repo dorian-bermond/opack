@@ -12,6 +12,8 @@ import 'package:opack/features/draft/domain/card_query.dart';
 import 'package:opack/features/draft/domain/draft_session.dart';
 import 'package:opack/features/draft/presentation/draft_pool_panel.dart';
 import 'package:opack/features/draft/presentation/draft_screen.dart';
+import 'package:opack/features/draft/presentation/draft_pack_view.dart';
+import 'package:opack/features/pools/presentation/pool_view.dart';
 import 'package:opack/features/packs/domain/pack_source.dart';
 import 'package:opack/features/pools/domain/play_pool.dart';
 import 'package:opack/features/pools/domain/pool.dart';
@@ -46,6 +48,7 @@ CardWithInfo _mtg(String id, {required double mv, String? power, String text = '
     );
 
 void main() {
+  packGridTests();
   mtgPiles();
   test('a query reads words and comparisons, every one of which a card must satisfy', () {
     final bolt = _mtg('Bolt', mv: 1, text: 'Deals 3 damage.');
@@ -410,3 +413,23 @@ void mtgPiles() {
     }
   });
 }
+
+void packGridTests() {
+  test('the pack fits the room: never wider than the slider allows, never taller than the room', () {
+    const grid = DraftPackGrid(aspect: 63 / 88, itemCount: 2, itemBuilder: _noTile);
+    // Two cards in a wide, tall room: capped by the slider's top.
+    expect(grid.fit(1200, 900, 8), (2, GalleryCardWidthSetting.max));
+    // A low room: no taller than it.
+    final (columns, width) = grid.fit(1200, 300, 8);
+    expect(columns, 2);
+    expect(width, closeTo(300 * 63 / 88, 0.01));
+    // Fifteen cards in a tiny room: small enough to all show, never taller than it.
+    final (many, small) = const DraftPackGrid(aspect: 63 / 88, itemCount: 15, itemBuilder: _noTile).fit(200, 100, 8);
+    expect(many, greaterThan(0));
+    expect(small, lessThanOrEqualTo(100 * 63 / 88));
+    // Nothing fits (a wide gap in no room): as tall as the room, as many a row as fit.
+    expect(const DraftPackGrid(aspect: 63 / 88, itemCount: 15, itemBuilder: _noTile).fit(50, 10, 24).$1, 0);
+  });
+}
+
+Widget _noTile(BuildContext context, int index) => const SizedBox();
