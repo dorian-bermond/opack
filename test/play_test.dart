@@ -171,6 +171,9 @@ void main() {
     await settleLoading(tester);
     expect(find.textContaining('Round 1/3 · Pick 1 · Me'), findsOneWidget);
     expect(find.byType(CardTile), findsNWidgets(9));
+    // A click sets the card apart, a second one picks it.
+    await tester.tap(find.byType(CardTile).first);
+    await tester.pumpAndSettle();
     await tester.tap(find.byType(CardTile).first);
     await tester.pumpAndSettle();
     // Player 2's turn, same pick; once they pick too, the packs pass.
@@ -178,6 +181,9 @@ void main() {
     await tester.tap(find.byKey(const Key('hotseatShow')));
     await settleLoading(tester);
     expect(find.textContaining('Round 1/3 · Pick 1 · Player 2'), findsOneWidget);
+    // A click sets the card apart, a second one picks it.
+    await tester.tap(find.byType(CardTile).first);
+    await tester.pumpAndSettle();
     await tester.tap(find.byType(CardTile).first);
     await tester.pumpAndSettle();
     expect(find.text('Player 1 of 2'), findsWidgets);
