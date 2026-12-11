@@ -13,6 +13,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../shared/images/card_image_cache.dart';
 import '../../../shared/widgets/folding_card.dart';
 import '../../catalog/domain/models.dart';
+import '../../draft/presentation/draft_pool_panel.dart';
 import '../../pools/domain/play_pool.dart';
 import '../../pools/domain/pool.dart';
 import '../../play/domain/play_setup.dart';
@@ -88,6 +89,9 @@ class _RoomState extends ConsumerState<_Room> {
 
   /// The seat tapped first for a swap; the next tap swaps them.
   int? _selectedSeat;
+
+  /// The host's piles, the same from the first pick to the draft complete.
+  final _draftLayout = DraftPoolLayout();
 
   void _tapSeat(RoomHost host, int seat) => setState(() {
     if (_selectedSeat case final first?) {
@@ -382,6 +386,7 @@ class _RoomState extends ConsumerState<_Room> {
                         )
                       : DraftTableView(
                           seat: state.hostSeat,
+                          layout: _draftLayout,
                           onPick: (id) => host.pick(host.hostSeat, id),
                           play: _setup.mainPlay(plays),
                           label: _setup.label(l10n, plays),

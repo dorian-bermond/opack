@@ -5,6 +5,7 @@ import '../../../core/router.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/exit_button.dart';
 import '../../catalog/domain/models.dart';
+import '../../draft/presentation/draft_pool_panel.dart';
 import '../../play/presentation/hotseat_cover.dart';
 import '../../pools/domain/play_pool.dart';
 import '../../sealed/presentation/sealed_screen.dart';
@@ -116,6 +117,10 @@ class _HotseatRoomDraftState extends State<HotseatRoomDraft> {
   /// The seat holding the device, shown its pack; null between two.
   int? _shown;
 
+  /// Each local seat's piles, as its player sorted them.
+  final _layouts = <int, DraftPoolLayout>{};
+  DraftPoolLayout _layoutOf(int seat) => _layouts[seat] ??= DraftPoolLayout();
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -150,6 +155,7 @@ class _HotseatRoomDraftState extends State<HotseatRoomDraft> {
       title: '$header · ${host.nameOf(next)}',
       label: widget.label,
       play: widget.play,
+      layout: _layoutOf(next),
       onPick: (id) async {
         await host.pick(next, id);
         // Done for the pass: the device goes to the next one waited on.
@@ -175,7 +181,12 @@ class _HotseatRoomDraftState extends State<HotseatRoomDraft> {
                 subtitle: Text(l10n.cardsCount(host.seatView(seat).pool.length)),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (context) => DraftTableView(seat: host.seatView(seat), play: widget.play, onPick: (_) {}),
+                  builder: (context) => DraftTableView(
+                    seat: host.seatView(seat),
+                    play: widget.play,
+                    layout: _layoutOf(seat),
+                    onPick: (_) {},
+                  ),
                 )),
               ),
             Padding(

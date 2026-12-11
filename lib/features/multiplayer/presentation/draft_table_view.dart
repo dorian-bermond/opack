@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
-import '../../../shared/widgets/card_tile.dart';
 import '../../draft/domain/draft_session.dart';
 import '../../draft/presentation/draft_pack_view.dart';
 import '../../draft/presentation/draft_pool_panel.dart';
@@ -13,7 +12,15 @@ import '../domain/protocol.dart';
 /// it is over. The same for the host and for a player, fed by a
 /// [SeatView].
 class DraftTableView extends StatelessWidget {
-  const DraftTableView({super.key, required this.seat, required this.onPick, this.title, this.play, this.label = ''});
+  const DraftTableView({
+    super.key,
+    required this.seat,
+    required this.onPick,
+    this.title,
+    this.play,
+    this.label = '',
+    this.layout,
+  });
 
   /// The seat as the room last told it, `null` until it does.
   final SeatView? seat;
@@ -25,6 +32,9 @@ class DraftTableView extends StatelessWidget {
   final PlayPool? play;
   final String label;
 
+  /// The seat's piles as sorted so far, kept by the screen across picks.
+  final DraftPoolLayout? layout;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -33,7 +43,7 @@ class DraftTableView extends StatelessWidget {
     if (view.finished) {
       return Scaffold(
         appBar: AppBar(title: Text('${l10n.draftDone} · ${l10n.cardsCount(view.pool.length)}')),
-        body: DraftPoolPanel(cards: view.pool, play: play, fill: true),
+        body: DraftPoolPanel(cards: view.pool, play: play, layout: layout, fill: true),
       );
     }
     final waiting = view.remaining == 0;
@@ -49,6 +59,7 @@ class DraftTableView extends StatelessWidget {
       label: label,
       enabled: !waiting,
       exitMessage: l10n.exitDraft,
+      layout: layout,
       onPick: (card) => onPick(card.id),
     );
   }

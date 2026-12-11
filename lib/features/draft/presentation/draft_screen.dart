@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
-import '../../../shared/widgets/card_tile.dart';
 import '../../../shared/widgets/exit_button.dart';
 import '../../catalog/domain/models.dart';
 import '../../packs/domain/pack_source.dart';
@@ -70,6 +69,9 @@ class DraftView extends StatefulWidget {
 class _DraftViewState extends State<DraftView> {
   late DraftSession _session = widget.newSession();
 
+  /// The pool's piles, the same from the first pick to the draft complete.
+  var _layout = DraftPoolLayout();
+
   // Every way back asks first, as the red exit does.
   @override
   Widget build(BuildContext context) {
@@ -94,12 +96,15 @@ class _DraftViewState extends State<DraftView> {
             IconButton(
               tooltip: l10n.restart,
               icon: const Icon(Icons.refresh),
-              onPressed: () => setState(() => _session = widget.newSession()),
+              onPressed: () => setState(() {
+                _session = widget.newSession();
+                _layout = DraftPoolLayout();
+              }),
             ),
             ExitButton(message: l10n.exitDraftDone),
           ],
         ),
-        body: DraftPoolPanel(cards: pool, play: widget.play, fill: true),
+        body: DraftPoolPanel(cards: pool, play: widget.play, layout: _layout, fill: true),
       );
     }
 
@@ -116,6 +121,7 @@ class _DraftViewState extends State<DraftView> {
       pool: session.userPool,
       play: widget.play,
       exitMessage: l10n.exitDraft,
+      layout: _layout,
       onPick: (card) => setState(() => session.pickCard(card)),
     );
   }

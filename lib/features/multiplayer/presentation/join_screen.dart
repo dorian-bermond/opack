@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../card_text/data/card_text_repository.dart';
 import '../../sealed/presentation/sealed_screen.dart';
+import '../../draft/presentation/draft_pool_panel.dart';
 import '../data/room_client.dart';
 import 'draft_table_view.dart';
 import 'room_widgets.dart';
@@ -19,6 +20,9 @@ class JoinScreen extends ConsumerStatefulWidget {
 }
 
 class _JoinScreenState extends ConsumerState<JoinScreen> {
+  /// The piles as sorted, the same from the first pick to the draft complete.
+  final _draftLayout = DraftPoolLayout();
+
   static const _nameKey = 'playerName';
 
   late final _name = TextEditingController(text: ref.read(sharedPreferencesProvider).getString(_nameKey) ?? '');
@@ -111,7 +115,12 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
             deal: () => state.packs!,
             canRedeal: false,
           ),
-        ClientStatus.draft => DraftTableView(seat: state.draft, onPick: client.pick, label: state.poolName ?? ''),
+        ClientStatus.draft => DraftTableView(
+            seat: state.draft,
+            onPick: client.pick,
+            label: state.poolName ?? '',
+            layout: _draftLayout,
+          ),
         ClientStatus.error || ClientStatus.closed => Scaffold(
             appBar: AppBar(title: Text(l10n.joinRoom)),
             body: Center(

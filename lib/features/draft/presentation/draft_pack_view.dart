@@ -40,6 +40,7 @@ class DraftPackView extends ConsumerStatefulWidget {
     this.label = '',
     this.enabled = true,
     this.actions = const [],
+    this.layout,
   });
 
   final String title;
@@ -63,6 +64,9 @@ class DraftPackView extends ConsumerStatefulWidget {
 
   /// More app bar actions, before the size and exit buttons.
   final List<Widget> actions;
+
+  /// The pool's piles as sorted so far, kept by the owner across screens.
+  final DraftPoolLayout? layout;
 
   @override
   ConsumerState<DraftPackView> createState() => _DraftPackViewState();
@@ -292,7 +296,7 @@ class _DraftPackViewState extends ConsumerState<DraftPackView> with TickerProvid
                   ),
           ),
           // The pool picked so far, in its zone along the bottom.
-          DraftPoolPanel(key: _panelKey, cards: widget.pool, play: widget.play),
+          DraftPoolPanel(key: _panelKey, cards: widget.pool, play: widget.play, layout: widget.layout),
         ],
       ),
     );

@@ -6,6 +6,7 @@ import '../../../core/settings/card_languages.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/images/card_image_cache.dart';
 import '../../../shared/widgets/card_tile.dart';
+import '../../../shared/widgets/size_sliders.dart';
 import '../../card_info/data/card_info_repository.dart';
 import '../../card_info/domain/card_filter.dart';
 import '../../card_info/domain/card_info.dart';
@@ -13,8 +14,75 @@ import '../../card_render/generated_card.dart';
 import '../../card_text/presentation/card_details_sheet.dart';
 import '../../catalog/domain/models.dart';
 import '../../pools/domain/play_pool.dart';
+import '../../pools/presentation/pool_view.dart';
 import '../domain/card_query.dart';
 import 'advanced_search_dialog.dart';
+
+/// A pile of the pool: cards as indexes into the picks; the mana value
+/// or the Yu-Gi-Oh! kind it stands for when it is one of the default
+/// piles, by which a card picked finds it.
+class DraftPile {
+  DraftPile({this.manaValue, this.kind});
+
+  final num? manaValue;
+  final YgoKind? kind;
+  final cards = <int>[];
+}
+
+/// How a drafter sorted their pool: the rows of piles and the trash,
+/// kept by the screen that owns the draft so the zone shows the same
+/// piles from the first pick to the draft complete.
+class DraftPoolLayout {
+  final rows = <List<DraftPile>>[];
+  final trash = DraftPile();
+
+  /// Each row's share of the zone's height, resized by the divider
+  /// between two rows.
+  final weights = <double>[];
+
+  /// How many of the picks are placed in a pile already.
+  int placed = 0;
+
+  Iterable<DraftPile> get piles => [for (final row in rows) ...row, trash];
+
+  /// Starts over: the default piles of [game] in one row (one per mana
+  /// value from 0 to 9 for Magic, one per kind for Yu-Gi-Oh!, one plain
+  /// pile otherwise), the trash empty, nothing placed.
+  void reset(Game? game) {
+    rows
+      ..clear()
+      ..add(switch (game) {
+        Game.mtg => [for (var mv = 0; mv < 10; mv++) DraftPile(manaValue: mv)],
+        Game.ygo => [for (final kind in [YgoKind.monster, YgoKind.spell, YgoKind.trap]) DraftPile(kind: kind)],
+        _ => [DraftPile()],
+      });
+    weights
+      ..clear()
+      ..add(1);
+    trash.cards.clear();
+    placed = 0;
+  }
+
+  /// A row's share; rows added since take one share each.
+  double weightOf(int row) {
+    while (weights.length <= row) {
+      weights.add(1);
+    }
+    return weights[row];
+  }
+
+  /// The divider under [row] dragged by [fraction] of the zone's height:
+  /// that row grows, the next shrinks, neither below a fifth of a share.
+  void resize(int row, double fraction) {
+    if (row + 1 >= rows.length) return;
+    final total = [for (var r = 0; r < rows.length; r++) weightOf(r)].fold(0.0, (a, b) => a + b);
+    final d = fraction * total;
+    final a = weightOf(row), b = weightOf(row + 1);
+    final moved = d.clamp(0.2 - a, b - 0.2);
+    weights[row] = a + moved;
+    weights[row + 1] = b - moved;
+  }
+}
 
 /// The drafter's pool, in a zone along the bottom of the draft as the
 /// tierlist keeps its unsorted cards: resized by its top edge, folded to
@@ -25,15 +93,21 @@ import 'advanced_search_dialog.dart';
 /// a trash pile on the right takes what is set aside. A search lights the
 /// cards it matches: words of the name or text, comparisons such as
 /// `mv>4` or `power=5`, typed or built in the advanced search. Magic
-/// cards go by default each to the pile of its mana value.
+/// cards go by default each to the pile of its mana value, Yu-Gi-Oh!
+/// cards to the pile of their kind. The piles live in [layout] when
+/// given, to outlast the zone.
 class DraftPoolPanel extends ConsumerStatefulWidget {
-  const DraftPoolPanel({super.key, required this.cards, this.play, this.fill = false});
+  const DraftPoolPanel({super.key, required this.cards, this.play, this.layout, this.fill = false});
 
   /// The cards picked so far, in the order picked.
   final List<CardData> cards;
 
   /// The pool drafted from, for the cards' details.
   final PlayPool? play;
+
+  /// The piles as sorted so far, the owner's; the zone keeps its own
+  /// without.
+  final DraftPoolLayout? layout;
 
   /// Whether the zone fills the room given, open and unfolding (the
   /// draft over); else it hangs folded at the bottom, pulled open.
@@ -53,36 +127,25 @@ class DraftPoolPanel extends ConsumerStatefulWidget {
   ConsumerState<DraftPoolPanel> createState() => _DraftPoolPanelState();
 }
 
-/// A pile: cards as indexes into the picks, and the mana value it stands
-/// for when it is one of the default Magic columns.
-class _Pile {
-  _Pile([this.manaValue]);
-
-  final num? manaValue;
-  final cards = <int>[];
-}
-
 class _DraftPoolPanelState extends ConsumerState<DraftPoolPanel> {
   /// How tall the zone is pulled, the header apart.
   double _height = 220;
   late bool _collapsed = !widget.fill;
-
-  /// The rows of piles: the first with, for Magic, one pile per mana
-  /// value from 0 to 9 from the start (more beyond on demand), otherwise
-  /// one pile. A card picked goes to its mana value's pile or the first
-  /// one until moved.
-  late final List<List<_Pile>> _rows = [
-    [if (_byManaValue) for (var mv = 0; mv < 10; mv++) _Pile(mv)],
-  ];
-
-  /// The cards set aside, in a pile of their own on the right.
-  final _trash = _Pile();
   bool _trashOpen = false;
-  int _placed = 0;
+
+  late final DraftPoolLayout _layout = widget.layout ?? DraftPoolLayout();
+  List<List<DraftPile>> get _rows => _layout.rows;
+  DraftPile get _trash => _layout.trash;
 
   final _search = TextEditingController();
   final _scrolls = <ScrollController>[];
   String get _query => _search.text;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_layout.rows.isEmpty) _layout.reset(widget.play?.pool.game);
+  }
 
   @override
   void dispose() {
@@ -117,40 +180,53 @@ class _DraftPoolPanelState extends ConsumerState<DraftPoolPanel> {
     if (target != position.pixels) scroll.jumpTo(target);
   }
 
-  bool get _byManaValue => widget.play?.pool.game == Game.mtg;
+  Game? get _game => widget.play?.pool.game;
+  bool get _byDetails => _game == Game.mtg || _game == Game.ygo;
 
-  Iterable<_Pile> get _piles => [for (final row in _rows) ...row, _trash];
-
-  /// Places the cards picked since the last build; Magic cards wait for
-  /// their details when [ready] is false.
+  /// Places the cards picked since the last build; the cards sorted by
+  /// their details wait for them when [ready] is false.
   void _placeNew(CardInfo? Function(CardData) infoOf, {required bool ready}) {
-    if (_byManaValue && !ready) return;
-    while (_placed < widget.cards.length) {
-      final card = widget.cards[_placed];
-      final mv = _byManaValue ? CardQuery.numberOf(infoOf(card), 'manaValue') : null;
-      _pileFor(mv).cards.add(_placed++);
+    if (_byDetails && !ready) return;
+    while (_layout.placed < widget.cards.length) {
+      final card = widget.cards[_layout.placed];
+      _pileFor(infoOf(card)).cards.add(_layout.placed++);
     }
   }
 
-  /// The pile of mana value [mv] in the first row (made in its place
-  /// among the columns if missing), the first pile when there is none.
-  _Pile _pileFor(num? mv) {
+  /// The default pile of a card by its details: its mana value's (made
+  /// in its place among the columns if missing), its kind's, else the
+  /// first pile.
+  DraftPile _pileFor(CardInfo? info) {
     final row = _rows.first;
-    if (mv == null) {
-      if (row.isEmpty) row.add(_Pile());
+    DraftPile first() {
+      if (row.isEmpty) row.add(DraftPile());
       return row.first;
     }
-    for (final pile in _piles) {
-      if (pile.manaValue == mv) return pile;
+    switch (_game) {
+      case Game.mtg:
+        final mv = CardQuery.numberOf(info, 'manaValue');
+        if (mv == null) return first();
+        for (final pile in _layout.piles) {
+          if (pile.manaValue == mv) return pile;
+        }
+        final pile = DraftPile(manaValue: mv);
+        final at = row.indexWhere((p) => p.manaValue == null || p.manaValue! > mv);
+        row.insert(at < 0 ? row.length : at, pile);
+        return pile;
+      case Game.ygo:
+        final kind = switch (info) {
+          YgoCardInfo(:final kind) => kind == YgoKind.skill ? YgoKind.monster : kind,
+          _ => null,
+        };
+        if (kind == null) return first();
+        return _layout.piles.where((p) => p.kind == kind).firstOrNull ?? first();
+      default:
+        return first();
     }
-    final pile = _Pile(mv);
-    final at = row.indexWhere((p) => p.manaValue == null || p.manaValue! > mv);
-    row.insert(at < 0 ? row.length : at, pile);
-    return pile;
   }
 
-  void _move(int index, _Pile pile) => setState(() {
-        for (final p in _piles) {
+  void _move(int index, DraftPile pile) => setState(() {
+        for (final p in _layout.piles) {
           p.cards.remove(index);
         }
         pile.cards.add(index);
@@ -158,13 +234,13 @@ class _DraftPoolPanelState extends ConsumerState<DraftPoolPanel> {
 
   /// A card dropped in a row's void: a pile of its own at the row's end.
   void _moveToNew(int index, int row) {
-    final pile = _Pile();
+    final pile = DraftPile();
     _rows[row].add(pile);
     _move(index, pile);
   }
 
   /// A whole pile held and dropped on another row: moved there, to its end.
-  void _movePile(_Pile pile, int row) => setState(() {
+  void _movePile(DraftPile pile, int row) => setState(() {
         for (final r in _rows) {
           r.remove(pile);
         }
@@ -266,9 +342,17 @@ class _DraftPoolPanelState extends ConsumerState<DraftPoolPanel> {
     required CardQuery query,
     required double height,
   }) {
-    // The cards sized by the row: a pile shows a card and a half.
-    final rowHeight = (height - 56) / _rows.length;
-    final cardWidth = ((rowHeight - 44) / 1.5 * aspect).clamp(60.0, 200.0);
+    // The rows share the height by their weights, a divider between two
+    // dragged to change them; the cards sized by the slider when the
+    // zone fills the screen, else by the smallest row: a pile shows a
+    // card and a half.
+    const dividers = 8.0;
+    final roomForRows = height - 56 - dividers * (_rows.length - 1);
+    final total = [for (var r = 0; r < _rows.length; r++) _layout.weightOf(r)].fold(0.0, (a, b) => a + b);
+    final rowHeights = [for (var r = 0; r < _rows.length; r++) roomForRows * _layout.weightOf(r) / total];
+    final cardWidth = widget.fill
+        ? ref.watch(galleryCardWidthProvider('draftPool')).clamp(60.0, 200.0)
+        : ((rowHeights.reduce((a, b) => a < b ? a : b) - 44) / 1.5 * aspect).clamp(60.0, 200.0);
     final step = cardWidth * 0.3;
     return SizedBox(
       height: height,
@@ -305,6 +389,15 @@ class _DraftPoolPanelState extends ConsumerState<DraftPoolPanel> {
                   tooltip: '${l10n.newRow} · ${l10n.holdToMovePile}',
                   onPressed: () => setState(() => _rows.add([])),
                 ),
+                if (widget.fill)
+                  CardSizeSlider(
+                    sliderKey: const Key('draftPoolSize'),
+                    width: 170,
+                    min: 60,
+                    max: 200,
+                    value: cardWidth,
+                    onChanged: ref.read(galleryCardWidthProvider('draftPool').notifier).set,
+                  ),
               ],
             ),
           ),
@@ -315,15 +408,52 @@ class _DraftPoolPanelState extends ConsumerState<DraftPoolPanel> {
                 Expanded(
                   child: Column(
                     children: [
-                      for (final (r, row) in _rows.indexed)
-                        Expanded(
+                      for (final (r, row) in _rows.indexed) ...[
+                        if (r > 0)
+                          // The divider: dragged to give a row more or less.
+                          MouseRegion(
+                            cursor: SystemMouseCursors.resizeUpDown,
+                            child: GestureDetector(
+                              key: ValueKey('draftRowDivider-$r'),
+                              behavior: HitTestBehavior.opaque,
+                              onVerticalDragUpdate: (d) =>
+                                  setState(() => _layout.resize(r - 1, d.delta.dy / roomForRows)),
+                              child: SizedBox(
+                                height: dividers,
+                                child: Center(
+                                  child: Container(
+                                    width: 48,
+                                    height: 3,
+                                    decoration: BoxDecoration(
+                                      color: theme.colorScheme.outlineVariant,
+                                      borderRadius: BorderRadius.circular(2),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        SizedBox(
+                          height: rowHeights[r],
                           child: _rowZone(context, l10n, theme, r, row,
-                              aspect: aspect, lit: lit, query: query, cardWidth: cardWidth, step: step),
+                              aspect: aspect,
+                              lit: lit,
+                              query: query,
+                              cardWidth: cardWidth,
+                              step: step,
+                              pileHeight: rowHeights[r] - 18 - 28),
                         ),
+                      ],
                     ],
                   ),
                 ),
-                _trashZone(context, l10n, theme, aspect: aspect, lit: lit, query: query, cardWidth: cardWidth, step: step),
+                _trashZone(context, l10n, theme,
+                    aspect: aspect,
+                    lit: lit,
+                    query: query,
+                    cardWidth: cardWidth,
+                    step: step,
+                    pileHeight: height - 56 - 48 - 14 - 28),
               ],
             ),
           ),
@@ -339,19 +469,20 @@ class _DraftPoolPanelState extends ConsumerState<DraftPoolPanel> {
     AppLocalizations l10n,
     ThemeData theme,
     int r,
-    List<_Pile> row, {
+    List<DraftPile> row, {
     required double aspect,
     required bool Function(CardData) lit,
     required CardQuery query,
     required double cardWidth,
     required double step,
+    required double pileHeight,
   }) {
     final scroll = _scrollOf(r);
     var number = 0;
     for (var i = 0; i < r; i++) {
       number += _rows[i].length;
     }
-    return DragTarget<_Pile>(
+    return DragTarget<DraftPile>(
       onWillAcceptWithDetails: (d) => !row.contains(d.data),
       onAcceptWithDetails: (d) => _movePile(d.data, r),
       builder: (context, piles, _) => DragTarget<int>(
@@ -379,7 +510,8 @@ class _DraftPoolPanelState extends ConsumerState<DraftPoolPanel> {
                         lit: lit,
                         query: query,
                         cardWidth: cardWidth,
-                        step: step),
+                        step: step,
+                        pileHeight: pileHeight),
                   if (row.isEmpty)
                     SizedBox(
                       width: cardWidth + 16,
@@ -395,25 +527,39 @@ class _DraftPoolPanelState extends ConsumerState<DraftPoolPanel> {
     );
   }
 
-  /// A pile: its count above, its cards fanned below; a drop target for
+  /// A pile: its kind and count above, its cards fanned below in as many
+  /// columns as [pileHeight] needs, nothing to scroll; a drop target for
   /// cards, and lifted whole by a long hold to another row.
   Widget _pileZone(
     BuildContext context,
     AppLocalizations l10n,
     ThemeData theme,
-    _Pile pile, {
+    DraftPile pile, {
     required Key key,
     required double aspect,
     required bool Function(CardData) lit,
     required CardQuery query,
     required double cardWidth,
     required double step,
+    required double pileHeight,
     bool movable = true,
   }) {
+    // How many cards a column fans before the next starts beside it.
+    final cardHeight = cardWidth / aspect;
+    final perColumn = (((pileHeight - cardHeight) / step).floor() + 1).clamp(1, 1 << 16);
+    final columns = pile.cards.isEmpty ? 1 : (pile.cards.length / perColumn).ceil();
+    const gap = 6.0;
+    final fanWidth = columns * cardWidth + (columns - 1) * gap;
+    final fanHeight = cardHeight + step * ((pile.cards.length.clamp(1, perColumn)) - 1);
     final header = Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         if (movable) Icon(Icons.drag_indicator, size: 14, color: theme.colorScheme.outline),
+        if (pile.kind case final kind?)
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: Text(kind.label, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.outline)),
+          ),
         Text('${pile.cards.length}', style: theme.textTheme.labelSmall),
       ],
     );
@@ -421,7 +567,7 @@ class _DraftPoolPanelState extends ConsumerState<DraftPoolPanel> {
       onAcceptWithDetails: (d) => _move(d.data, pile),
       builder: (context, candidates, _) => Container(
         key: key,
-        width: cardWidth + 16,
+        width: fanWidth + 16,
         margin: const EdgeInsets.only(right: 8),
         decoration: BoxDecoration(
           color: candidates.isNotEmpty ? theme.colorScheme.secondaryContainer : theme.colorScheme.surfaceContainerLow,
@@ -432,7 +578,7 @@ class _DraftPoolPanelState extends ConsumerState<DraftPoolPanel> {
           children: [
             // No tooltip here: its own long press would win over the hold.
             movable
-                ? LongPressDraggable<_Pile>(
+                ? LongPressDraggable<DraftPile>(
                     data: pile,
                     delay: DraftPoolPanel.holdToMove,
                     feedback: Material(
@@ -447,15 +593,17 @@ class _DraftPoolPanelState extends ConsumerState<DraftPoolPanel> {
                         child: Text(l10n.pileOf(pile.cards.length), textAlign: TextAlign.center),
                       ),
                     ),
-                    child: SizedBox(width: cardWidth, height: 18, child: header),
+                    child: SizedBox(width: fanWidth, height: 18, child: header),
                   )
-                : SizedBox(width: cardWidth, height: 18, child: header),
+                : SizedBox(width: fanWidth, height: 18, child: header),
             Expanded(
-              child: SingleChildScrollView(
+              child: Align(
+                alignment: Alignment.topLeft,
                 child: SizedBox(
-                  width: cardWidth,
-                  height: cardWidth / aspect + step * (pile.cards.length - 1).clamp(0, 1 << 16),
+                  width: fanWidth,
+                  height: fanHeight,
                   child: Stack(
+                    clipBehavior: Clip.none,
                     children: [
                       if (pile.cards.isEmpty)
                         Center(
@@ -463,7 +611,8 @@ class _DraftPoolPanelState extends ConsumerState<DraftPoolPanel> {
                         ),
                       for (final (i, index) in pile.cards.indexed)
                         Positioned(
-                          top: i * step,
+                          left: (i / perColumn).floor() * (cardWidth + gap),
+                          top: (i % perColumn) * step,
                           width: cardWidth,
                           height: cardWidth / cardAspectRatio(widget.cards[index]),
                           child: _PoolCard(
@@ -496,6 +645,7 @@ class _DraftPoolPanelState extends ConsumerState<DraftPoolPanel> {
     required CardQuery query,
     required double cardWidth,
     required double step,
+    required double pileHeight,
   }) {
     final toggle = IconButton(
       key: const Key('draftTrashToggle'),
@@ -532,6 +682,7 @@ class _DraftPoolPanelState extends ConsumerState<DraftPoolPanel> {
                 query: query,
                 cardWidth: cardWidth,
                 step: step,
+                pileHeight: pileHeight,
                 movable: false),
           ),
         ],

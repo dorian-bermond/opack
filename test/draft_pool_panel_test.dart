@@ -374,6 +374,65 @@ void mtgPiles() {
     expect(pick('X-1'), findsOneWidget);
   });
 
+  testWidgets('Yu-Gi-Oh! picks go to the pile of their kind: monsters, spells, traps', (tester) async {
+    tester.view.physicalSize = const Size(1000, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    YgoCardInfo info(String name, String type, String frame) => YgoCardInfo.fromYgoprodeck({
+          'id': 1,
+          'name': name,
+          'type': type,
+          'frameType': frame,
+          'desc': '.',
+          if (frame == 'effect') ...{'race': 'Zombie', 'attribute': 'EARTH', 'level': 4, 'atk': 1, 'def': 1} else 'race': 'Normal',
+        });
+    const cards = [
+      CardData(id: 'Y-1', names: {'en': 'Mezuki'}, rarity: Rarity.common),
+      CardData(id: 'Y-2', names: {'en': 'Pot'}, rarity: Rarity.common),
+      CardData(id: 'Y-3', names: {'en': 'Hole'}, rarity: Rarity.common),
+      CardData(id: 'Y-4', names: {'en': 'Gozuki'}, rarity: Rarity.common),
+    ];
+    final pool = Pool.empty(Game.ygo, name: 'p', id: 'p').withSource(const CardsSource(cards), cards: cards);
+    final container = await _mtgContainer(tester, {
+      'Y-1': info('Mezuki', 'Effect Monster', 'effect'),
+      'Y-2': info('Pot', 'Spell Card', 'spell'),
+      'Y-3': info('Hole', 'Trap Card', 'trap'),
+      'Y-4': info('Gozuki', 'Effect Monster', 'effect'),
+    });
+    final play = PlayPool.resolve(pool, sets: const {}, cubes: const {});
+    // The layout handed in: the piles outlast the zone.
+    final layout = DraftPoolLayout();
+    await tester.pumpWidget(_app(
+      container,
+      Scaffold(body: DraftPoolPanel(cards: cards, play: play, layout: layout, fill: true)),
+    ));
+    await tester.pumpAndSettle();
+    Finder inPile(int pile, int card) =>
+        find.descendant(of: find.byKey(ValueKey('draftPile-$pile')), matching: find.byKey(ValueKey('draftPoolCard-$card')));
+    expect(inPile(0, 0), findsOneWidget, reason: 'a monster');
+    expect(inPile(0, 3), findsOneWidget);
+    expect(inPile(1, 1), findsOneWidget, reason: 'a spell');
+    expect(inPile(2, 2), findsOneWidget, reason: 'a trap');
+    expect(find.text('Monster'), findsOneWidget);
+    expect(layout.rows.single.map((p) => p.cards.length), [2, 1, 1]);
+    // Two rows: the divider dragged gives the first row more.
+    await tester.tap(find.byKey(const Key('draftPoolNewRow')));
+    await tester.pumpAndSettle();
+    final before = tester.getSize(find.byKey(const ValueKey('draftPoolVoid-0'))).height;
+    await tester.drag(find.byKey(const ValueKey('draftRowDivider-1')), const Offset(0, 80));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byKey(const ValueKey('draftPoolVoid-0'))).height, greaterThan(before + 60));
+    expect(layout.weights.first, greaterThan(layout.weights.last));
+    // The same layout in a new zone: the piles as they were.
+    await tester.pumpWidget(_app(container, const SizedBox()));
+    await tester.pumpWidget(_app(
+      container,
+      Scaffold(body: DraftPoolPanel(cards: cards, play: play, layout: layout, fill: true)),
+    ));
+    await tester.pumpAndSettle();
+    expect(inPile(2, 2), findsOneWidget, reason: 'kept');
+  });
+
   testWidgets('a click sets a card of the pack apart, a second click picks it, a right-click shows it', (tester) async {
     tester.view.physicalSize = const Size(1000, 900);
     tester.view.devicePixelRatio = 1;
