@@ -306,13 +306,22 @@ class _RoomState extends ConsumerState<_Room> {
     return null;
   }
 
+  /// The tags a card carries, in whichever pool holds it.
+  Iterable<String> _tagsOf(CardData card) => {for (final play in _plays) ...play.tagsOfCard(card.id)};
+
   /// How the bots choose: CubeCobra's bot for a Magic draft when asked
   /// for and reachable, the built-in one otherwise.
   BotPicker _picker(List<PlayPool> plays) {
-    final heuristic = HeuristicPicker(infoOf: _infoOf);
+    final heuristic = HeuristicPicker(infoOf: _infoOf, tagsOf: _tagsOf);
     final client = ref.read(botClientProvider);
     if (client == null || !ref.read(cubeCobraBotsProvider) || plays.first.pool.game != Game.mtg) return heuristic;
-    return CubeCobraPicker(client: client, oracleOf: (c) => _infoOf(c)?.oracleId, infoOf: _infoOf, fallback: heuristic);
+    return CubeCobraPicker(
+      client: client,
+      oracleOf: (c) => _infoOf(c)?.oracleId,
+      infoOf: _infoOf,
+      tagsOf: _tagsOf,
+      fallback: heuristic,
+    );
   }
 
   void _start(List<PlayPool> plays) {
@@ -339,6 +348,8 @@ class _RoomState extends ConsumerState<_Room> {
       context,
       current: host.botBiases[seat] ?? const BotBias(),
       cards: [for (final play in _plays) for (final e in play.entries) e.card],
+      tags: {for (final play in _plays) ...play.pool.tags.keys}.toList()..sort(),
+      game: _plays.firstOrNull?.pool.game,
       infoOf: _infoOf,
     );
     if (bias != null) host.setBotBias(seat, bias);

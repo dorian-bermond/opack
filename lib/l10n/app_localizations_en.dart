@@ -222,6 +222,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get botStrength => 'How strongly';
 
   @override
+  String get botTags => 'Tags it favors';
+
+  @override
+  String get botTagsHint =>
+      'A card carrying one of these tags of the pool is rated up.';
+
+  @override
   String get botForced => 'Cards it forces';
 
   @override

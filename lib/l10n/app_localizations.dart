@@ -491,6 +491,18 @@ abstract class AppLocalizations {
   /// **'How strongly'**
   String get botStrength;
 
+  /// No description provided for @botTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags it favors'**
+  String get botTags;
+
+  /// No description provided for @botTagsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A card carrying one of these tags of the pool is rated up.'**
+  String get botTagsHint;
+
   /// No description provided for @botForced.
   ///
   /// In en, this message translates to:

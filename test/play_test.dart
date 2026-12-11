@@ -153,7 +153,9 @@ void main() {
     // The bot at seat 0 made to lean red, with a forced card found by name.
     await tester.tap(find.byKey(const ValueKey('tuneBot-0')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('biasColor-R')));
+    // Yu-Gi-Oh!: no colors to favor; the pool's tags instead.
+    expect(find.byKey(const ValueKey('biasColor-R')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('biasTag-rarity:rare')));
     await tester.enterText(find.byKey(const Key('biasSearch')), 'gateway');
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('biasFound-CIBR-FR007')), findsOneWidget, reason: 'a card of the pool');

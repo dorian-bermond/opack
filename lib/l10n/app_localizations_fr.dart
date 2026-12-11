@@ -226,6 +226,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get botStrength => 'À quel point';
 
   @override
+  String get botTags => 'Étiquettes qu\'il privilégie';
+
+  @override
+  String get botTagsHint =>
+      'Une carte portant l\'une de ces étiquettes du pool est mieux notée.';
+
+  @override
   String get botForced => 'Cartes qu\'il force';
 
   @override

@@ -31,6 +31,11 @@ void main() {
     expect(bias.factor(_card('a'), null), 1, reason: 'no details: as it is');
     expect(bias.factor(_card('forced'), _info(['U'])), 3 * 0.5, reason: 'forced, yet off color');
     expect(const BotBias().isEmpty, isTrue);
+    // A tag favored lifts the cards carrying it, whatever the game.
+    const tagged = BotBias(tags: {'rarity:rare'}, strength: 1);
+    expect(tagged.factor(_card('a'), null, cardTags: ['rarity:rare', 'mine']), 2);
+    expect(tagged.factor(_card('a'), null, cardTags: ['rarity:common']), 1);
+    expect(tagged.isEmpty, isFalse);
   });
 
   test('the built-in bot takes the best by score or rarity, the worst to burn, the leaning on top', () async {

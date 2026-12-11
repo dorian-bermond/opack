@@ -210,18 +210,24 @@ Future<BotBias?> botBiasDialog(
   BuildContext context, {
   required BotBias current,
   required List<CardData> cards,
+  List<String> tags = const [],
+  Game? game,
   MtgCardInfo? Function(CardData card)? infoOf,
 }) =>
     showDialog<BotBias>(
       context: context,
-      builder: (context) => _BotBiasDialog(current: current, cards: cards, infoOf: infoOf),
+      builder: (context) => _BotBiasDialog(current: current, cards: cards, tags: tags, game: game, infoOf: infoOf),
     );
 
 class _BotBiasDialog extends ConsumerStatefulWidget {
-  const _BotBiasDialog({required this.current, required this.cards, this.infoOf});
+  const _BotBiasDialog({required this.current, required this.cards, this.tags = const [], this.game, this.infoOf});
 
   final BotBias current;
   final List<CardData> cards;
+
+  /// The pools' tags the bot may favor.
+  final List<String> tags;
+  final Game? game;
   final MtgCardInfo? Function(CardData card)? infoOf;
 
   @override
@@ -252,25 +258,51 @@ class _BotBiasDialogState extends ConsumerState<_BotBiasDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(l10n.botColors, style: theme.textTheme.labelLarge),
-              const SizedBox(height: 4),
-              Wrap(
-                spacing: 4,
-                children: [
-                  for (final c in const ['W', 'U', 'B', 'R', 'G'])
-                    FilterChip(
-                      key: ValueKey('biasColor-$c'),
-                      label: Text(valueLabel(l10n, c, game: Game.mtg)),
-                      selected: _bias.colors.contains(c),
-                      onSelected: (on) => setState(() {
-                        final next = {..._bias.colors};
-                        on ? next.add(c) : next.remove(c);
-                        _bias = _bias.copyWith(colors: next);
-                      }),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 12),
+              // Colors are Magic's; the pool's tags serve every game.
+              if (widget.game == null || widget.game == Game.mtg) ...[
+                Text(l10n.botColors, style: theme.textTheme.labelLarge),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 4,
+                  children: [
+                    for (final c in const ['W', 'U', 'B', 'R', 'G'])
+                      FilterChip(
+                        key: ValueKey('biasColor-$c'),
+                        label: Text(valueLabel(l10n, c, game: Game.mtg)),
+                        selected: _bias.colors.contains(c),
+                        onSelected: (on) => setState(() {
+                          final next = {..._bias.colors};
+                          on ? next.add(c) : next.remove(c);
+                          _bias = _bias.copyWith(colors: next);
+                        }),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (widget.tags.isNotEmpty) ...[
+                Text(l10n.botTags, style: theme.textTheme.labelLarge),
+                Text(l10n.botTagsHint, style: theme.textTheme.bodySmall),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 4,
+                  runSpacing: 4,
+                  children: [
+                    for (final tag in widget.tags)
+                      FilterChip(
+                        key: ValueKey('biasTag-$tag'),
+                        label: Text(tagLabel(l10n, tag)),
+                        selected: _bias.tags.contains(tag),
+                        onSelected: (on) => setState(() {
+                          final next = {..._bias.tags};
+                          on ? next.add(tag) : next.remove(tag);
+                          _bias = _bias.copyWith(tags: next);
+                        }),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+              ],
               Text(l10n.botStrength, style: theme.textTheme.labelLarge),
               Slider(
                 key: const Key('biasStrength'),

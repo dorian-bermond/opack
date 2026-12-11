@@ -77,6 +77,8 @@
   "botBias": "What the bot leans towards",
   "botColors": "Colors it favors",
   "botStrength": "How strongly",
+  "botTags": "Tags it favors",
+  "botTagsHint": "A card carrying one of these tags of the pool is rated up.",
   "botForced": "Cards it forces",
   "botForcedHint": "Taken over anything else when seen in a pack.",
   "botSearchCards": "Find a card of the pools",

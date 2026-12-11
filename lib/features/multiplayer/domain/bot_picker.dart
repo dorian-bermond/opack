@@ -6,29 +6,40 @@ import 'package:http/http.dart' as http;
 import '../../card_info/domain/card_info.dart';
 import '../../catalog/domain/models.dart';
 
-/// What a bot leans towards, set by the host: colors it favors, cards it
-/// forces, and how strongly ([strength] from 0, not at all, to 1).
+/// What a bot leans towards, set by the host: colors it favors (Magic),
+/// tags of the pool it favors (any game: a quality's value, a tag of
+/// the host's own), cards it forces, and how strongly ([strength] from
+/// 0, not at all, to 1).
 class BotBias {
-  const BotBias({this.colors = const {}, this.cards = const {}, this.strength = 0.5});
+  const BotBias({this.colors = const {}, this.tags = const {}, this.cards = const {}, this.strength = 0.5});
 
   /// Color letters (W, U, B, R, G) the bot favors; nothing, no leaning.
   final Set<String> colors;
+
+  /// Tags of the pool the bot favors: a card carrying one is rated up.
+  final Set<String> tags;
 
   /// Ids of cards the bot takes over anything, when it sees them.
   final Set<String> cards;
   final double strength;
 
-  bool get isEmpty => colors.isEmpty && cards.isEmpty;
+  bool get isEmpty => colors.isEmpty && tags.isEmpty && cards.isEmpty;
 
-  BotBias copyWith({Set<String>? colors, Set<String>? cards, double? strength}) =>
-      BotBias(colors: colors ?? this.colors, cards: cards ?? this.cards, strength: strength ?? this.strength);
+  BotBias copyWith({Set<String>? colors, Set<String>? tags, Set<String>? cards, double? strength}) => BotBias(
+        colors: colors ?? this.colors,
+        tags: tags ?? this.tags,
+        cards: cards ?? this.cards,
+        strength: strength ?? this.strength,
+      );
 
   /// What a card's rating is multiplied by: a forced card well above
   /// everything, a card of the favored colors up, one of other colors
-  /// down, colorless and partly on-color cards as they are.
-  double factor(CardData card, MtgCardInfo? info) {
+  /// down, colorless and partly on-color cards as they are; a card
+  /// carrying a favored tag ([cardTags]) up.
+  double factor(CardData card, MtgCardInfo? info, {Iterable<String> cardTags = const []}) {
     var f = 1.0;
     if (cards.contains(card.id)) f *= 1 + 4 * strength;
+    if (tags.isNotEmpty && cardTags.any(tags.contains)) f *= 1 + strength;
     final cardColors = info?.colors ?? const <String>[];
     if (colors.isNotEmpty && cardColors.isNotEmpty) {
       final on = cardColors.where(colors.contains).length;
@@ -68,13 +79,18 @@ List<CardData> takeByRating(List<CardData> pack, Map<String, double> ratings, {r
 /// The built-in bot: a card's score when it has one (a cube's rating),
 /// else its rarity, the leaning applied on top.
 class HeuristicPicker implements BotPicker {
-  HeuristicPicker({this.infoOf, Random? random}) : _random = random ?? Random();
+  HeuristicPicker({this.infoOf, this.tagsOf, Random? random}) : _random = random ?? Random();
 
   final MtgCardInfo? Function(CardData card)? infoOf;
+
+  /// The tags a card carries in its pool, for the leaning.
+  final Iterable<String> Function(CardData card)? tagsOf;
   final Random _random;
 
   Map<String, double> ratings(BotTurn turn) => {
-        for (final c in turn.pack) c.id: (c.score ?? c.rarity.index.toDouble() + 1) * turn.bias.factor(c, infoOf?.call(c)),
+        for (final c in turn.pack)
+          c.id: (c.score ?? c.rarity.index.toDouble() + 1) *
+              turn.bias.factor(c, infoOf?.call(c), cardTags: tagsOf?.call(c) ?? const []),
       };
 
   @override
@@ -92,6 +108,7 @@ class CubeCobraPicker implements BotPicker {
     required this.oracleOf,
     required this.fallback,
     this.infoOf,
+    this.tagsOf,
     http.Client? client,
     Uri? endpoint,
     this.timeout = const Duration(seconds: 8),
@@ -106,6 +123,7 @@ class CubeCobraPicker implements BotPicker {
   /// card): the turn then goes to [fallback].
   final String? Function(CardData card) oracleOf;
   final MtgCardInfo? Function(CardData card)? infoOf;
+  final Iterable<String> Function(CardData card)? tagsOf;
   final BotPicker fallback;
   final http.Client _client;
   final Uri endpoint;
@@ -132,7 +150,9 @@ class CubeCobraPicker implements BotPicker {
         final byOracle = ratings[j];
         if (byOracle.isEmpty) continue;
         final byId = {
-          for (final c in turn.pack) c.id: (byOracle[oracleOf(c)] ?? 0) * turn.bias.factor(c, infoOf?.call(c)),
+          for (final c in turn.pack)
+            c.id: (byOracle[oracleOf(c)] ?? 0) *
+                turn.bias.factor(c, infoOf?.call(c), cardTags: tagsOf?.call(c) ?? const []),
         };
         answers[i] = takeByRating(turn.pack, byId, count: turn.count, best: turn.best, random: _random);
       }
