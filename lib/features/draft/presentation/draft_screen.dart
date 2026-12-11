@@ -10,6 +10,7 @@ import '../../pools/domain/play_pool.dart';
 import '../../pools/presentation/pool_loader.dart';
 import '../domain/draft_session.dart';
 import 'draft_pack_view.dart';
+import 'draft_pool_panel.dart';
 
 export 'draft_pack_view.dart' show draftAutoSizeProvider;
 
@@ -84,7 +85,7 @@ class _DraftViewState extends State<DraftView> {
     final session = _session;
 
     if (session.isFinished) {
-      final pool = [...session.userPool]..sort((a, b) => b.rarity.index.compareTo(a.rarity.index));
+      final pool = session.userPool;
       return Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: false,
@@ -98,10 +99,7 @@ class _DraftViewState extends State<DraftView> {
             ExitButton(message: l10n.exitDraftDone),
           ],
         ),
-        body: CardGrid(
-          itemCount: pool.length,
-          itemBuilder: (context, i) => CardTile(card: pool[i]),
-        ),
+        body: DraftPoolPanel(cards: pool, play: widget.play, fill: true),
       );
     }
 

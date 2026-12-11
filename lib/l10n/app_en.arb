@@ -177,6 +177,15 @@
   "searchWords": "Words of the name or text",
   "addCondition": "Add a condition",
   "emptyPile": "Drop cards here",
+  "newRow": "New row of piles",
+  "trashPile": "Trash",
+  "holdToMovePile": "Hold to move the whole pile to another row",
+  "pileOf": "{count, plural, =0{Empty pile} =1{1 card} other{{count} cards}}",
+  "@pileOf": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
   "restart": "Restart",
   "exitGame": "Leave",
   "exitTitle": "Leave?",

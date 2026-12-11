@@ -486,6 +486,28 @@ class AppLocalizationsFr extends AppLocalizations {
   String get emptyPile => 'Déposez des cartes ici';
 
   @override
+  String get newRow => 'Nouvelle rangée de piles';
+
+  @override
+  String get trashPile => 'Défausse';
+
+  @override
+  String get holdToMovePile =>
+      'Maintenez pour déplacer toute la pile vers une autre rangée';
+
+  @override
+  String pileOf(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cartes',
+      one: '1 carte',
+      zero: 'Pile vide',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get restart => 'Recommencer';
 
   @override

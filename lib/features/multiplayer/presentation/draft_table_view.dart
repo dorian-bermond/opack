@@ -4,6 +4,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/card_tile.dart';
 import '../../draft/domain/draft_session.dart';
 import '../../draft/presentation/draft_pack_view.dart';
+import '../../draft/presentation/draft_pool_panel.dart';
 import '../../pools/domain/play_pool.dart';
 import '../domain/protocol.dart';
 
@@ -30,10 +31,9 @@ class DraftTableView extends StatelessWidget {
     final view = seat;
     if (view == null) return const Center(child: CircularProgressIndicator());
     if (view.finished) {
-      final pool = [...view.pool]..sort((a, b) => b.rarity.index.compareTo(a.rarity.index));
       return Scaffold(
-        appBar: AppBar(title: Text('${l10n.draftDone} · ${l10n.cardsCount(pool.length)}')),
-        body: CardGrid(itemCount: pool.length, itemBuilder: (context, i) => CardTile(card: pool[i])),
+        appBar: AppBar(title: Text('${l10n.draftDone} · ${l10n.cardsCount(view.pool.length)}')),
+        body: DraftPoolPanel(cards: view.pool, play: play, fill: true),
       );
     }
     final waiting = view.remaining == 0;

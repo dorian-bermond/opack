@@ -161,6 +161,15 @@
   "searchWords": "Mots du nom ou du texte",
   "addCondition": "Ajouter une condition",
   "emptyPile": "Déposez des cartes ici",
+  "newRow": "Nouvelle rangée de piles",
+  "trashPile": "Défausse",
+  "holdToMovePile": "Maintenez pour déplacer toute la pile vers une autre rangée",
+  "pileOf": "{count, plural, =0{Pile vide} =1{1 carte} other{{count} cartes}}",
+  "@pileOf": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
   "restart": "Recommencer",
   "exitGame": "Quitter",
   "exitTitle": "Quitter ?",

@@ -156,7 +156,7 @@ void main() {
     expect(find.byKey(const ValueKey('draftPile-1')), findsNothing);
 
     // A card dropped in the void beside the pile starts a pile of its own.
-    final voidSpot = tester.getTopRight(find.byKey(const Key('draftPoolVoid'))) + const Offset(-40, 60);
+    final voidSpot = tester.getTopRight(find.byKey(const ValueKey('draftPoolVoid-0'))) + const Offset(-100, 60);
     // Grabbed by its top strip: the card after it covers its middle.
     final drop = await tester.startGesture(tester.getTopLeft(find.byKey(const ValueKey('draftPoolCard-0'))) + const Offset(20, 10));
     await tester.pump(const Duration(milliseconds: 100));
@@ -228,6 +228,37 @@ void main() {
     expect(tester.widget<FilterChip>(find.byKey(const ValueKey('color-g'))).selected, isTrue, reason: 'read back');
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
+
+    // A card dragged onto the trash, folded on the right: set aside, counted.
+    final trashed = await tester.startGesture(tester.getTopLeft(find.byKey(const ValueKey('draftPoolCard-2'))) + const Offset(20, 10));
+    await tester.pump(const Duration(milliseconds: 100));
+    await trashed.moveTo(tester.getCenter(find.byKey(const Key('draftTrash'))));
+    await tester.pump();
+    await trashed.up();
+    await tester.pumpAndSettle();
+    expect(find.text('Your pool: 2'), findsOneWidget, reason: 'the trash does not count');
+    expect(find.descendant(of: find.byKey(const Key('draftTrash')), matching: find.text('1')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('draftTrashToggle')));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byKey(const Key('draftTrash')), matching: find.byKey(const ValueKey('draftPoolCard-2'))),
+        findsOneWidget, reason: 'opened: the card shows');
+    await tester.tap(find.byKey(const Key('draftTrashToggle')));
+    await tester.pumpAndSettle();
+    // A new row; the second pile held long enough lifts off to it.
+    await tester.tap(find.byKey(const Key('draftPoolNewRow')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('draftPoolVoid-1')), findsOneWidget);
+    final pileHandle = find.descendant(of: find.byKey(const ValueKey('draftPile-1')), matching: find.byIcon(Icons.drag_indicator));
+    final hold = await tester.startGesture(tester.getCenter(pileHandle));
+    await tester.pump(DraftPoolPanel.holdToMove + const Duration(milliseconds: 100));
+    await hold.moveTo(tester.getCenter(find.byKey(const ValueKey('draftPoolVoid-1'))));
+    await tester.pump();
+    await hold.up();
+    await tester.pumpAndSettle();
+    // The piles are numbered row by row: the moved one is last now, holding its two cards.
+    expect(find.descendant(of: find.byKey(const ValueKey('draftPoolVoid-1')), matching: find.byKey(const ValueKey('draftPile-1'))),
+        findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('draftPile-1')), matching: find.text('2')), findsOneWidget);
 
     // Folded again by the button, opened again at the same height.
     await tester.tap(find.byKey(const Key('draftPoolToggle')));

@@ -917,6 +917,30 @@ abstract class AppLocalizations {
   /// **'Drop cards here'**
   String get emptyPile;
 
+  /// No description provided for @newRow.
+  ///
+  /// In en, this message translates to:
+  /// **'New row of piles'**
+  String get newRow;
+
+  /// No description provided for @trashPile.
+  ///
+  /// In en, this message translates to:
+  /// **'Trash'**
+  String get trashPile;
+
+  /// No description provided for @holdToMovePile.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold to move the whole pile to another row'**
+  String get holdToMovePile;
+
+  /// No description provided for @pileOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Empty pile} =1{1 card} other{{count} cards}}'**
+  String pileOf(int count);
+
   /// No description provided for @restart.
   ///
   /// In en, this message translates to:
