@@ -417,11 +417,12 @@ void mtgPiles() {
 void packGridTests() {
   test('the pack fits the room: never wider than the slider allows, never taller than the room', () {
     const grid = DraftPackGrid(aspect: 63 / 88, itemCount: 2, itemBuilder: _noTile);
-    // Two cards in a wide, tall room: capped by the slider's top.
-    expect(grid.fit(1200, 900, 8), (2, GalleryCardWidthSetting.max));
-    // A low room: no taller than it.
+    // Two cards in a wide, tall room: capped by the slider's top, laid
+    // out from that width.
+    expect(grid.fit(1200, 900, 8), (0, GalleryCardWidthSetting.max));
+    // A low room: no taller than it, laid out from that width.
     final (columns, width) = grid.fit(1200, 300, 8);
-    expect(columns, 2);
+    expect(columns, 0);
     expect(width, closeTo(300 * 63 / 88, 0.01));
     // Fifteen cards in a tiny room: small enough to all show, never taller than it.
     final (many, small) = const DraftPackGrid(aspect: 63 / 88, itemCount: 15, itemBuilder: _noTile).fit(200, 100, 8);

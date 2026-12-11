@@ -318,14 +318,24 @@ class DraftPackGrid extends ConsumerWidget {
   /// many a row as fit.
   (int, double) fit(double width, double height, double gap) {
     final cap = _cap(height);
-    for (var columns = 1; columns <= itemCount; columns++) {
-      final g = gap.clamp(-width / columns * 0.8, gap.abs());
-      final cardWidth = min(cap, (width - g * (columns - 1)) / columns);
-      if (cardWidth <= 0) continue;
+    bool fits(double cardWidth, int columns, double g) {
       final cardHeight = cardWidth / aspect;
       final rows = (itemCount / columns).ceil();
       final stride = (cardHeight + g).clamp(cardHeight * 0.2, double.infinity);
-      if (cardHeight + (rows - 1) * stride <= height) return (columns, cardWidth);
+      return cardHeight + (rows - 1) * stride <= height;
+    }
+    for (var columns = 1; columns <= itemCount; columns++) {
+      final g = gap.clamp(-width / columns * 0.8, gap.abs());
+      final cardWidth = (width - g * (columns - 1)) / columns;
+      if (cardWidth <= 0) continue;
+      if (cardWidth > cap) {
+        // Capped: cards of the cap's width, as many a row as fit (the
+        // grid lays "as many as fit" out from the width, not a count).
+        final perRow = max(1, ((width + g) / (cap + g)).floor());
+        if (fits(cap, perRow, g)) return (0, cap);
+        continue;
+      }
+      if (fits(cardWidth, columns, g)) return (columns, cardWidth);
     }
     return (0, max(1.0, cap));
   }
