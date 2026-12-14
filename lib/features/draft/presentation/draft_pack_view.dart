@@ -46,6 +46,7 @@ class DraftPackView extends ConsumerStatefulWidget {
     this.layout,
     this.pickedNow = const [],
     this.wheel = const [],
+    this.wheelUnseen = 0,
     this.history,
     this.overview,
     this.players,
@@ -86,6 +87,10 @@ class DraftPackView extends ConsumerStatefulWidget {
   /// The cards others took from the pack in hand since it was last held,
   /// shown after it, greyed, on demand.
   final List<CardData> wheel;
+
+  /// How many cards others took from the pack in hand before it was ever
+  /// seen: shown as unknown cards after [wheel].
+  final int wheelUnseen;
 
   /// The packs held so far; none, no history to show.
   final List<PackSnapshot>? history;
@@ -255,10 +260,13 @@ class _DraftPackViewState extends ConsumerState<DraftPackView> with TickerProvid
     final pack = _order(widget.pack);
     // After the pack: what was just taken (while the pass waits), then
     // what went round, both greyed and out of reach.
-    final after = [
+    final after = <({CardData? card, bool taken})>[
       for (final c in widget.pickedNow) (card: c, taken: true),
-      if (_showWheel)
+      if (_showWheel) ...[
         for (final c in widget.wheel) (card: c, taken: false),
+        // Taken before the pack was ever seen: unknown.
+        for (var i = 0; i < widget.wheelUnseen; i++) (card: null, taken: false),
+      ],
     ];
     final game = widget.play?.pool.game ?? Game.mtg;
     final sealed =
@@ -269,7 +277,7 @@ class _DraftPackViewState extends ConsumerState<DraftPackView> with TickerProvid
         widget.pack.isNotEmpty;
     return CallbackShortcuts(
       bindings: {
-        if (widget.onUndo case final undo?) const SingleActivator(LogicalKeyboardKey.keyZ, control: true): undo,
+        const SingleActivator(LogicalKeyboardKey.keyZ, control: true): ?widget.onUndo,
       },
       child: Focus(
         autofocus: true,
@@ -289,14 +297,14 @@ class _DraftPackViewState extends ConsumerState<DraftPackView> with TickerProvid
                   ),
             actions: [
               ...widget.actions,
-              if (widget.history case final history?)
+              if (widget.history case final history? when history.isNotEmpty)
                 IconButton(
                   key: const Key('draftHistoryButton'),
                   tooltip: l10n.draftHistory,
                   icon: const Icon(Icons.history),
                   onPressed: () => showDraftHistory(context, history, play: widget.play),
                 ),
-              if (widget.wheel.isNotEmpty || _showWheel)
+              if (widget.wheel.isNotEmpty || widget.wheelUnseen > 0 || _showWheel)
                 IconButton(
                   key: const Key('draftWheelButton'),
                   tooltip: l10n.draftWheel,
@@ -304,7 +312,7 @@ class _DraftPackViewState extends ConsumerState<DraftPackView> with TickerProvid
                   icon: Icon(_showWheel ? Icons.visibility : Icons.visibility_outlined),
                   onPressed: () => setState(() => _showWheel = !_showWheel),
                 ),
-              if (widget.overview case final overview?)
+              if (widget.overview case final overview? when overview.isNotEmpty)
                 IconButton(
                   key: const Key('draftOverviewButton'),
                   tooltip: l10n.poolsOverview,
@@ -359,6 +367,7 @@ class _DraftPackViewState extends ConsumerState<DraftPackView> with TickerProvid
                             if (i >= pack.length) {
                               // Taken or gone: shown, greyed, out of reach.
                               final (:card, :taken) = after[i - pack.length];
+                              if (card == null) return const IgnorePointer(child: UnknownCard());
                               return IgnorePointer(
                                 child: Stack(
                                   fit: StackFit.passthrough,
@@ -506,4 +515,52 @@ class DraftPackGrid extends ConsumerWidget {
       },
     );
   }
+}
+
+/// A card that cannot be known: taken from the pack before it was ever
+/// seen. Black, patterned with question marks.
+class UnknownCard extends StatelessWidget {
+  const UnknownCard({super.key});
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(8),
+    child: const ColoredBox(
+      color: Colors.black,
+      child: CustomPaint(painter: _QuestionMarks()),
+    ),
+  );
+}
+
+class _QuestionMarks extends CustomPainter {
+  const _QuestionMarks();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final step = size.width / 4;
+    final painter = TextPainter(
+      text: TextSpan(
+        text: '?',
+        style: TextStyle(color: Colors.white24, fontSize: step * 0.8, fontWeight: FontWeight.bold),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    var row = 0;
+    for (var y = 0.0; y < size.height; y += step, row++) {
+      for (var x = row.isEven ? 0.0 : step / 2; x < size.width; x += step) {
+        painter.paint(canvas, Offset(x + (step - painter.width) / 2, y + (step - painter.height) / 2));
+      }
+    }
+    final big = TextPainter(
+      text: TextSpan(
+        text: '?',
+        style: TextStyle(color: Colors.white70, fontSize: size.width * 0.6, fontWeight: FontWeight.bold),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    big.paint(canvas, Offset((size.width - big.width) / 2, (size.height - big.height) / 2));
+  }
+
+  @override
+  bool shouldRepaint(_QuestionMarks oldDelegate) => false;
 }

@@ -18,6 +18,7 @@ import '../../draft/presentation/draft_pool_panel.dart';
 import '../../pools/domain/play_pool.dart';
 import '../../pools/domain/pool.dart';
 import '../../play/domain/play_setup.dart';
+import '../../play/presentation/draft_options_card.dart';
 import '../../play/presentation/play_setup_fields.dart';
 import '../../pools/presentation/pool_loader.dart';
 import '../../sealed/presentation/sealed_screen.dart';
@@ -320,16 +321,17 @@ class _RoomState extends ConsumerState<_Room> {
     final setup = _setup;
     final format = _format(plays);
     if (host == null || (setup.single && format == null)) return;
+    final options = ProviderScope.containerOf(context, listen: false).read(draftOptionsProvider);
     switch (setup.kind) {
       case FormatKind.sealed:
-        host.startSealed(setup.sealedDeal(plays, format: format), format: format);
+        host.startSealed(setup.sealedDeal(plays, format: format), format: format, showOverview: options.overview);
       case FormatKind.draft:
         host.startDraft(
           setup.draftRounds(plays, format: format)(),
           seats: setup.seats,
           format: format,
           picker: _picker(plays),
-          synchronous: setup.synchronous,
+          options: options,
         );
     }
   }
@@ -639,6 +641,8 @@ class _RoomState extends ConsumerState<_Room> {
             title: l10n.playFormat,
             children: [PlaySetupFields(initial: widget.setup, onChanged: (setup) => _changeSetup(host, setup))],
           ),
+          const SizedBox(height: 8),
+          const DraftOptionsCard(),
           const SizedBox(height: 8),
           Center(
             child: SeatTable(

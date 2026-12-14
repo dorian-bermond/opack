@@ -44,7 +44,6 @@ class _PlaySetupFieldsState extends ConsumerState<PlaySetupFields> {
   /// Custom: the booster of each pack, in order, by game.
   final Map<Game, List<PlayBooster>> _sequence = {};
   late int _seats = widget.initial.seats;
-  late bool _synchronous = widget.initial.synchronous;
   late int _packs = widget.initial.ordered ? widget.initial.boosters.length : 6;
   late int _rounds = widget.initial.ordered ? widget.initial.boosters.length : 3;
 
@@ -111,7 +110,6 @@ class _PlaySetupFieldsState extends ConsumerState<PlaySetupFields> {
       count: _count,
       seats: _seats,
       players: widget.initial.players,
-      synchronous: _synchronous,
     );
   }
 
@@ -345,14 +343,6 @@ class _PlaySetupFieldsState extends ConsumerState<PlaySetupFields> {
       onChanged: (v) => _change(pools, () => _seats = v),
     ),
     Text(l10n.seatsHint, style: theme.textTheme.bodySmall),
-    SwitchListTile(
-      key: const Key('playSynchronous'),
-      contentPadding: EdgeInsets.zero,
-      title: Text(l10n.synchronousDraft),
-      subtitle: Text(l10n.synchronousDraftHint),
-      value: _synchronous,
-      onChanged: (on) => _change(pools, () => _synchronous = on),
-    ),
   ];
 
   /// A number stepped by two buttons, `<name>-less`, `<name>-more`, the

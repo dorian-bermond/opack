@@ -29,7 +29,6 @@ class PlaySetup {
     this.count = 6,
     this.seats = 8,
     this.players = 1,
-    this.synchronous = true,
   });
 
   /// Read back from a route's query, as [toQuery] wrote it.
@@ -54,7 +53,6 @@ class PlaySetup {
     count: int.tryParse(query['count'] ?? '') ?? 6,
     seats: int.tryParse(query['seats'] ?? '') ?? 8,
     players: int.tryParse(query['players'] ?? '') ?? 1,
-    synchronous: query['sync'] != '0',
   );
 
   final FormatKind kind;
@@ -65,10 +63,6 @@ class PlaySetup {
   final int count;
   final int seats;
   final int players;
-
-  /// Whether a draft's packs move on together, everyone waited for; else
-  /// each pack moves on as its holder is done, queueing up.
-  final bool synchronous;
 
   /// One pool, one of its formats.
   bool get single => poolId != null;
@@ -95,7 +89,6 @@ class PlaySetup {
     int? count,
     int? seats,
     int? players,
-    bool? synchronous,
   }) => PlaySetup(
     kind: kind ?? this.kind,
     poolId: poolId ?? this.poolId,
@@ -105,7 +98,6 @@ class PlaySetup {
     count: count ?? this.count,
     seats: seats ?? this.seats,
     players: players ?? this.players,
-    synchronous: synchronous ?? this.synchronous,
   );
 
   Map<String, String> toQuery() => {
@@ -121,7 +113,6 @@ class PlaySetup {
     'count': '$count',
     'seats': '$seats',
     'players': '$players',
-    if (!synchronous) 'sync': '0',
   };
 
   /// The format of [play] this plays: the one asked for, else its first

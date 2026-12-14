@@ -67,13 +67,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playHotseat => 'Hot seat';
 
   @override
-  String get playHotseatHint => 'Several players on this device, taking it in turn.';
+  String get playHotseatHint =>
+      'Several players on this device, taking it in turn.';
 
   @override
   String get playOnline => 'Online';
 
   @override
-  String get playOnlineHint => 'A room others join from their device or browser; you play from this one too.';
+  String get playOnlineHint =>
+      'A room others join from their device or browser; you play from this one too.';
 
   @override
   String get playFormat => 'Format';
@@ -104,7 +106,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sourceChaos => 'Chaos';
 
   @override
-  String get chaosHint => 'Each booster comes from a pool drawn at random among the ones ticked.';
+  String get chaosHint =>
+      'Each booster comes from a pool drawn at random among the ones ticked.';
 
   @override
   String get chaosPools => 'Pools to draw from';
@@ -113,7 +116,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get choosePool => 'Pool';
 
   @override
-  String get noFormatOfKind => 'This pool has no format of that kind: add one from its formats page.';
+  String get noFormatOfKind =>
+      'This pool has no format of that kind: add one from its formats page.';
 
   @override
   String get boostersPerPlayer => 'Boosters per player';
@@ -141,7 +145,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get takeDevice => 'Take the device; the others look away.';
 
   @override
-  String get seatTableHint => 'Tap a seat, then another, to swap them; hold a seat to pick its color.';
+  String get seatTableHint =>
+      'Tap a seat, then another, to swap them; hold a seat to pick its color.';
 
   @override
   String get seatColorHint => 'Hold your seat to pick your color.';
@@ -217,10 +222,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get botStrength => 'How strongly';
 
   @override
+  String get advancedSettings => 'Advanced settings';
+
+  @override
   String get draftHistory => 'History';
 
   @override
-  String get draftWheel => 'What went round: the cards others took from this pack since you last held it';
+  String get draftHistoryHint =>
+      'A button to look back on every pack held, with the card taken from it.';
+
+  @override
+  String get draftWheelTitle => 'Wheel';
+
+  @override
+  String get draftWheelHint =>
+      'An eye to show, after the pack, the cards others took from it since it was last held; those taken before it was first seen as unknown cards.';
+
+  @override
+  String get poolsOverviewHint =>
+      'A button to look over everyone\'s pool at any time.';
+
+  @override
+  String get undoPickTitle => 'Cancel a pick';
+
+  @override
+  String get undoPickHint =>
+      'A button (or Ctrl+Z) to take the last pick back while the pack is still in hand.';
+
+  @override
+  String get draftWheel =>
+      'What went round: the cards others took from this pack since you last held it';
 
   @override
   String get poolsOverview => 'Everyone\'s pool';
@@ -282,7 +313,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get botTags => 'Tags it favors';
 
   @override
-  String get botTagsHint => 'A card carrying one of these tags of the pool is rated up.';
+  String get botTagsHint =>
+      'A card carrying one of these tags of the pool is rated up.';
 
   @override
   String get botForced => 'Cards it forces';
@@ -362,7 +394,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roomClosed => 'The room closed.';
 
   @override
-  String get roomTooSmall => 'The pool cannot deal enough packs for this many players.';
+  String get roomTooSmall =>
+      'The pool cannot deal enough packs for this many players.';
 
   @override
   String connectionFailed(String error) {
@@ -425,11 +458,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get swipeToReveal => 'Tap or swipe the card away to see the next one';
 
   @override
-  String get swipeAsideHint => 'Swipe left to set the card aside, right (or tap) to keep it';
+  String get swipeAsideHint =>
+      'Swipe left to set the card aside, right (or tap) to keep it';
 
   @override
   String cardsLeft(int count) {
-    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count cards left', one: '1 card left');
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cards left',
+      one: '1 card left',
+    );
     return '$_temp0';
   }
 
@@ -462,13 +501,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String cardsCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count cards', one: '1 card');
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cards',
+      one: '1 card',
+    );
     return '$_temp0';
   }
 
   @override
   String packsCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count packs', one: '1 pack');
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count packs',
+      one: '1 pack',
+    );
     return '$_temp0';
   }
 
@@ -550,13 +599,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exitTitle => 'Leave?';
 
   @override
-  String get exitSealed => 'This sealed pool goes with you: its cards are not kept. Leave anyway?';
+  String get exitSealed =>
+      'This sealed pool goes with you: its cards are not kept. Leave anyway?';
 
   @override
-  String get exitDraft => 'This draft stops here: your picks are not kept. Leave anyway?';
+  String get exitDraft =>
+      'This draft stops here: your picks are not kept. Leave anyway?';
 
   @override
-  String get exitDraftDone => 'This drafted pool is not kept once left. Leave anyway?';
+  String get exitDraftDone =>
+      'This drafted pool is not kept once left. Leave anyway?';
 
   @override
   String get rarityCommon => 'Common';
@@ -653,7 +705,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get poolCustom => 'Custom';
 
   @override
-  String get poolOpenDescription => 'Preset: every card unlimited, as in sealed boosters';
+  String get poolOpenDescription =>
+      'Preset: every card unlimited, as in sealed boosters';
 
   @override
   String get poolClosedDescription =>
@@ -687,11 +740,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get poolNoSources => 'No cards yet';
 
   @override
-  String get poolEmptyHint => 'This pool has no cards yet. Edit it to add a set or a cube.';
+  String get poolEmptyHint =>
+      'This pool has no cards yet. Edit it to add a set or a cube.';
 
   @override
   String packsLeft(int count) {
-    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count packs left', one: '1 pack left');
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count packs left',
+      one: '1 pack left',
+    );
     return '$_temp0';
   }
 
@@ -760,7 +819,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String packsAvailable(int count, int packSize) {
-    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count packs', one: '1 pack');
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count packs',
+      one: '1 pack',
+    );
     return '$_temp0 of $packSize cards available';
   }
 
@@ -975,10 +1039,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statsTable => 'Table';
 
   @override
-  String get statsAveragesHint => 'The averages of a characteristic over the cards that have it, by group.';
+  String get statsAveragesHint =>
+      'The averages of a characteristic over the cards that have it, by group.';
 
   @override
-  String get statsTableHint => 'Card counts and shares along two groupings. Click a cell to list its cards.';
+  String get statsTableHint =>
+      'Card counts and shares along two groupings. Click a cell to list its cards.';
 
   @override
   String get statsCharacteristic => 'Characteristic';
@@ -1048,7 +1114,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fetchingCardData => 'Downloading card details…';
 
   @override
-  String get fetchCardDataFailed => 'Download failed. Check the connection and try again.';
+  String get fetchCardDataFailed =>
+      'Download failed. Check the connection and try again.';
 
   @override
   String averageValue(String value) {
@@ -1344,7 +1411,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cardName => 'Card name';
 
   @override
-  String get editCardHint => 'Change any field for this pool; the original stays and comes back on demand.';
+  String get editCardHint =>
+      'Change any field for this pool; the original stays and comes back on demand.';
 
   @override
   String revertField(String value) {
@@ -1457,7 +1525,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importPoolInvalid => 'This is not an Opack pool file.';
 
   @override
-  String get boosterPictureHint => 'The pack shown when opening: the set\'s own picture, or one of yours.';
+  String get boosterPictureHint =>
+      'The pack shown when opening: the set\'s own picture, or one of yours.';
 
   @override
   String get choosePicture => 'Choose a picture';
@@ -1469,7 +1538,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rarityColorsSetting => 'Rarity colors';
 
   @override
-  String get rarityColorsHint => 'The color of each rarity\'s marker and tier. Tap one to change it.';
+  String get rarityColorsHint =>
+      'The color of each rarity\'s marker and tier. Tap one to change it.';
 
   @override
   String get colorDefault => 'Default';
@@ -1563,7 +1633,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get batchTags => 'Tags for the whole batch';
 
   @override
-  String get batchTagsHint => 'Every imported card gets each tag ticked; type a name to make a new one.';
+  String get batchTagsHint =>
+      'Every imported card gets each tag ticked; type a name to make a new one.';
 
   @override
   String get batchAdd => 'Add to the pool';
@@ -1590,7 +1661,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deleteValue => 'Delete the value';
 
   @override
-  String get qualityValuesHintAscending => 'Lowest first, the order they will show in.';
+  String get qualityValuesHintAscending =>
+      'Lowest first, the order they will show in.';
 
   @override
   String get qualityOrder => 'Value order';
@@ -1614,7 +1686,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rarityMarkerDot => 'Small dot at the bottom';
 
   @override
-  String get tagsHint => 'A tag is a yes/no trait, like having facial hair: a card carries any number of tags.';
+  String get tagsHint =>
+      'A tag is a yes/no trait, like having facial hair: a card carries any number of tags.';
 
   @override
   String get qualitiesTitle => 'Qualities';
@@ -1730,7 +1803,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tagModes => 'Tags and values';
 
   @override
-  String get basketsHint => 'Drag a card onto a basket to give it that tag. Ctrl+Z undoes the last drop.';
+  String get basketsHint =>
+      'Drag a card onto a basket to give it that tag. Ctrl+Z undoes the last drop.';
 
   @override
   String get undo => 'Undo';
@@ -1757,7 +1831,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchPanel => 'Search cards to add';
 
   @override
-  String get searchPanelHint => 'Tap a card to add it to the pool; tap it again to take it out.';
+  String get searchPanelHint =>
+      'Tap a card to add it to the pool; tap it again to take it out.';
 
   @override
   String get cardInPool => 'In the pool';
@@ -1790,7 +1865,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bestVersions => 'Deal the most valuable versions';
 
   @override
-  String get bestVersionsHint => 'Every card pulled is replaced by the rarest version of the same card in the pool';
+  String get bestVersionsHint =>
+      'Every card pulled is replaced by the rarest version of the same card in the pool';
 
   @override
   String slotRow(int count, String tag) {
@@ -1836,13 +1912,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get taggingHint => 'Tap cards to toggle the tag. Green: added, red: removed, blue: kept, grey: not tagged.';
+  String get taggingHint =>
+      'Tap cards to toggle the tag. Green: added, red: removed, blue: kept, grey: not tagged.';
 
   @override
   String get cardTags => 'Tags of this card';
 
   @override
-  String get noUserSlots => 'No slot of yours yet. A slot pulls cards from one or more tags, each with its chance.';
+  String get noUserSlots =>
+      'No slot of yours yet. A slot pulls cards from one or more tags, each with its chance.';
 
   @override
   String get editSlot => 'Edit slot';
@@ -1867,7 +1945,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String filtersCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count filters', one: '1 filter');
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count filters',
+      one: '1 filter',
+    );
     return '$_temp0';
   }
 
@@ -1889,7 +1972,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get deleteTagAffects => 'These booster slots pull from it and will change:';
+  String get deleteTagAffects =>
+      'These booster slots pull from it and will change:';
 
   @override
   String get prefillFrom => 'Prefill again';
@@ -1952,19 +2036,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String pickPhase(int count) {
-    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: 'Pick $count cards', one: 'Pick 1 card');
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Pick $count cards',
+      one: 'Pick 1 card',
+    );
     return '$_temp0';
   }
 
   @override
   String burnPhase(int count) {
-    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: 'Burn $count cards', one: 'Burn 1 card');
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Burn $count cards',
+      one: 'Burn 1 card',
+    );
     return '$_temp0';
   }
 
   @override
   String formatSummary(String kind, int packs) {
-    String _temp0 = intl.Intl.pluralLogic(packs, locale: localeName, other: '$packs packs', one: '1 pack');
+    String _temp0 = intl.Intl.pluralLogic(
+      packs,
+      locale: localeName,
+      other: '$packs packs',
+      one: '1 pack',
+    );
     return '$kind · $_temp0';
   }
 
@@ -2028,7 +2127,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cropArtworkTitle => 'Frame the artwork';
 
   @override
-  String get cropArtworkHint => 'Drag and zoom: what the square shows is the artwork.';
+  String get cropArtworkHint =>
+      'Drag and zoom: what the square shows is the artwork.';
 
   @override
   String get artworkOwn => 'Own artwork';
@@ -2093,7 +2193,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateUpToDate => 'This is the latest version';
 
   @override
-  String get updateDebugBuild => 'A debug build: updates are only looked for by release builds';
+  String get updateDebugBuild =>
+      'A debug build: updates are only looked for by release builds';
 
   @override
   String get updateChecking => 'Checking…';
@@ -2218,7 +2319,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get roomInternetDropped => 'The internet link was dropped. Open it again for a new link.';
+  String get roomInternetDropped =>
+      'The internet link was dropped. Open it again for a new link.';
 
   @override
   String get ready => 'Ready';
@@ -2235,5 +2337,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get roomWaitingReady => 'The game can start once every player is ready.';
+  String get roomWaitingReady =>
+      'The game can start once every player is ready.';
 }

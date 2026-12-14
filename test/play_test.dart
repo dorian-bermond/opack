@@ -187,8 +187,19 @@ void main() {
     await tester.tap(find.byKey(const Key('biasApply')));
     await tester.pumpAndSettle();
     expect(find.text('Rarity Rick'), findsNWidgets(2));
-    // The draft waits on everyone by default; the switch is there to change it.
-    expect(tester.widget<SwitchListTile>(find.byKey(const Key('playSynchronous'))).value, isTrue);
+    // The advanced settings: every option on by default, saved for the
+    // next draft; the wheel turned off here.
+    await tester.ensureVisible(find.byKey(const Key('advancedSection')));
+    await tester.tap(find.text('Advanced settings'));
+    await tester.pumpAndSettle();
+    for (final key in ['history', 'wheel', 'overview', 'synchronous', 'undo']) {
+      expect(tester.widget<SwitchListTile>(find.byKey(Key('option-$key'))).value, isTrue, reason: key);
+    }
+    await tester.ensureVisible(find.byKey(const Key('option-wheel')));
+    await tester.tap(find.byKey(const Key('option-wheel')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(find.byKey(const Key('option-wheel'))).value, isFalse);
+    await tester.ensureVisible(find.byKey(const Key('hostStart')));
     await tester.tap(find.byKey(const Key('hostStart')));
     await settleLoading(tester);
     expect(find.text('Player 1 of 2'), findsWidgets);

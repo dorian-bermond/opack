@@ -112,6 +112,7 @@ class SeatView {
     this.canUndo = false,
     this.synchronous = true,
     this.wheel = const [],
+    this.wheelUnseen = 0,
     this.history = const [],
     this.overview = const [],
   });
@@ -130,6 +131,7 @@ class SeatView {
     canUndo: json['canUndo'] as bool? ?? false,
     synchronous: json['synchronous'] as bool? ?? true,
     wheel: cardsFromJson(json['wheel']),
+    wheelUnseen: json['wheelUnseen'] as int? ?? 0,
     history: [
       for (final h in (json['history'] as List? ?? const []).cast<Map<String, dynamic>>()) PackSnapshot.fromJson(h),
     ],
@@ -164,6 +166,10 @@ class SeatView {
   /// The cards others took from the pack in hand since it was last held.
   final List<CardData> wheel;
 
+  /// How many cards others took from the pack in hand before it was ever
+  /// seen: cards that cannot be known.
+  final int wheelUnseen;
+
   /// The packs held so far, as they came, with what was taken from each.
   final List<PackSnapshot> history;
 
@@ -184,6 +190,7 @@ class SeatView {
     'canUndo': canUndo,
     'synchronous': synchronous,
     'wheel': cardsToJson(wheel),
+    'wheelUnseen': wheelUnseen,
     'history': [for (final h in history) h.toJson()],
     'overview': [for (final o in overview) o.toJson()],
   };

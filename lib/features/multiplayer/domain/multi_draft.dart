@@ -9,10 +9,13 @@ import 'protocol.dart';
 /// A pack going round the table: its cards, and a number to know it
 /// again when it comes back.
 class _Pack {
-  _Pack(this.id, this.cards);
+  _Pack(this.id, this.cards) : size = cards.length;
 
   final int id;
   final List<CardData> cards;
+
+  /// How many cards it came with.
+  final int size;
 }
 
 /// A booster draft where any seat may be a person ([humans]) and the
@@ -87,6 +90,10 @@ class MultiDraft {
   /// held it; nothing for a pack never seen.
   final _wheel = <int, List<CardData>>{};
 
+  /// How many cards the pack in hand had lost before [seat] first saw it:
+  /// unknown to the seat, by (pack, seat).
+  final _unseen = <(int, int), int>{};
+
   bool get isFinished => round > rounds.length;
 
   DraftRound get currentRound => rounds[round - 1];
@@ -104,6 +111,13 @@ class MultiDraft {
   int get pick => isFinished ? 1 : [for (var s = 0; s < seats; s++) pickOf(s)].reduce(min);
 
   List<CardData> wheelFor(int seat) => _wheel[seat] ?? const [];
+
+  /// How many cards others took from the pack in hand before [seat] ever
+  /// saw it: cards it cannot know.
+  int unseenFor(int seat) {
+    final pack = _inHand(seat);
+    return pack == null ? 0 : _unseen[(pack.id, seat)] ?? 0;
+  }
 
   int _picksDue(int seat) => min(currentRound.picks, packFor(seat).length + (_picked[seat] ?? 0));
   int _burnsDue(int seat) => min(currentRound.burn, packFor(seat).length + (_burned[seat] ?? 0));
@@ -336,6 +350,7 @@ class MultiDraft {
     final pack = _inHand(seat);
     if (pack == null) return;
     final seen = _lastSeen[(pack.id, seat)];
+    _unseen[(pack.id, seat)] ??= pack.size - pack.cards.length;
     if (seen != null) {
       final now = {for (final c in pack.cards) c.id};
       _wheel[seat] = [
@@ -376,7 +391,16 @@ class MultiDraft {
 /// as a hot seat shows it: the pack in hand, the pool, who is waited on,
 /// the history and the wheel, everyone's pool.
 extension MultiDraftViews on MultiDraft {
-  SeatView seatView(int seat, {required String Function(int seat) nameOf, Set<int> botSeats = const {}}) => SeatView(
+  /// What [seat] sees; [history], [wheel], [overview] and [undo] left out
+  /// when the host does not offer them.
+  SeatView seatView(
+    int seat, {
+    required String Function(int seat) nameOf,
+    bool history = true,
+    bool wheel = true,
+    bool overview = true,
+    bool undo = true,
+  }) => SeatView(
     round: min(round, rounds.length),
     rounds: rounds.length,
     pick: isFinished ? 1 : pickOf(seat),
@@ -390,12 +414,14 @@ extension MultiDraftViews on MultiDraft {
     ],
     finished: isFinished,
     done: doneSeats.toList()..sort(),
-    canUndo: canUndo(seat),
+    canUndo: undo && canUndo(seat),
     synchronous: synchronous,
-    wheel: wheelFor(seat),
-    history: history[seat] ?? const [],
+    wheel: wheel ? wheelFor(seat) : const [],
+    wheelUnseen: wheel ? unseenFor(seat) : 0,
+    history: history ? this.history[seat] ?? const [] : const [],
     overview: [
-      for (var s = 0; s < seats; s++) SeatPool(seat: s, name: nameOf(s), bot: !humans.contains(s), cards: pools[s]),
+      if (overview)
+        for (var s = 0; s < seats; s++) SeatPool(seat: s, name: nameOf(s), bot: !humans.contains(s), cards: pools[s]),
     ],
   );
 }

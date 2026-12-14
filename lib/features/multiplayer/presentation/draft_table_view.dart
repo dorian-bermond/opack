@@ -70,6 +70,7 @@ class DraftTableView extends StatelessWidget {
       layout: layout,
       pickedNow: waiting ? view.history.lastOrNull?.taken ?? const [] : const [],
       wheel: view.wheel,
+      wheelUnseen: view.wheelUnseen,
       history: view.history,
       overview: view.overview,
       players: players,

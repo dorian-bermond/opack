@@ -81,6 +81,7 @@ void main() {
     // The packs passed: seat 0 holds P1, two cards left, P1-2 gone.
     expect(draft.packFor(0).map((c) => c.id), ['P1-0', 'P1-1']);
     expect(draft.wheelFor(0), isEmpty, reason: 'never held before');
+    expect(draft.unseenFor(0), 1, reason: 'one card taken before seat 0 ever saw P1');
     expect(draft.history[0]!.length, 2);
     expect(draft.history[0]!.first.taken.single.id, 'P0-0');
     await draft.pickFor(0, 'P1-0');
@@ -90,6 +91,7 @@ void main() {
     expect(draft.wheelFor(0).map((c) => c.id), ['P0-1']);
     final view = draft.seatView(0, nameOf: (s) => 'S$s');
     expect(view.wheel.single.id, 'P0-1');
+    expect(view.wheelUnseen, 0, reason: 'P0 was seat 0\x27s own pack from the start');
     expect(view.history.length, 3);
     expect(view.overview.map((p) => p.cards.length), [2, 2]);
     final back = SeatView.fromJson(decodeMessage(encodeMessage('draft', view.toJson()))!);

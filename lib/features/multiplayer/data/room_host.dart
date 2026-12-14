@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../catalog/domain/models.dart';
 import '../../draft/domain/draft_session.dart';
+import '../../play/domain/draft_options.dart';
 import '../../packs/domain/pack_source.dart';
 import '../../pools/domain/pool.dart';
 import '../domain/bot_picker.dart';
@@ -239,6 +240,9 @@ class RoomHost {
   HttpServer? _server;
   final _clients = <int, _Client>{};
   MultiDraft? _draft;
+
+  /// What the draft offers its drafters, as the host chose.
+  DraftOptions _options = const DraftOptions();
   List<List<List<CardData>>>? _sealed;
 
   /// Once stopped, nothing is published any more: sockets still close late.
@@ -469,7 +473,7 @@ class RoomHost {
 
   /// Deals everyone seated their packs by [deal] (one player's boosters a
   /// call) and sends each theirs; [format] names the game when one does.
-  void startSealed(List<List<CardData>> Function() deal, {PlayFormat? format}) {
+  void startSealed(List<List<CardData>> Function() deal, {PlayFormat? format, bool showOverview = true}) {
     final locals = localSeatList;
     final seats = [...locals, ..._clients.keys];
     final dealt = <List<List<CardData>>>[];
@@ -484,7 +488,8 @@ class RoomHost {
     // Everyone's packs, for everyone to look over.
     final names = {for (final p in players) p.seat: p};
     final overview = [
-      for (final (i, seat) in seats.indexed)
+      if (showOverview)
+        for (final (i, seat) in seats.indexed)
         SeatPool(
           seat: seat,
           name: names[seat]?.name ?? 'Player $seat',
@@ -511,15 +516,16 @@ class RoomHost {
     required int seats,
     PlayFormat? format,
     BotPicker? picker,
-    bool synchronous = true,
+    DraftOptions options = const DraftOptions(),
   }) {
+    _options = options;
     final humans = _humanSeats;
     final total = [seats, humans.length, humans.reduce(max) + 1, _plannedSeats].reduce(max);
     _draft = MultiDraft(
       [for (final round in rounds) DraftRound(_Noted(round.source, know), picks: round.picks, burn: round.burn)],
       seats: total,
       humans: humans,
-      synchronous: synchronous,
+      synchronous: options.synchronous,
       random: _random,
       picker: picker,
       biases: botBiases,
@@ -550,7 +556,14 @@ class RoomHost {
   SeatView seatView(int seat) {
     final draft = _draft!;
     final names = {for (final p in players) p.seat: p.name};
-    return draft.seatView(seat, nameOf: (s) => names[s] ?? 'Player $s');
+    return draft.seatView(
+      seat,
+      nameOf: (s) => names[s] ?? 'Player $s',
+      history: _options.history,
+      wheel: _options.wheel,
+      overview: _options.overview,
+      undo: _options.undo,
+    );
   }
 
   void _publishDraft() {
